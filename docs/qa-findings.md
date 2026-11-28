@@ -20,8 +20,8 @@ of the style ones is `fractal-wallpapers style sweep` (`data/styles/CHECKS.md`'s
   one), and re-reading this with `style sweep --tones` after any tone-pass change.
   Rows: item 039's working papers, `tone_sweep.md` (untracked). *(Matt's call)*
 - **A published mode's full frame is slow on the page**: `style wasm-speed` reads 15 to
-  91 s per 1280x800 ss2 frame on one thread (`gilded_orbs` 91, `glossy_lobes` 74, the
-  bubble traps 54 to 55, `yas` 47). The module already has the progressive route
+  91 s per 1280x800 ss2 frame on one thread (`gilded_orbs` 91, deleted by 107;
+  `glossy_lobes` 74, the bubble traps 54 to 55, `yas` 47). The module already has the progressive route
   (`measure` on a preview, tiles after). Options: tiles on several workers (the tile API
   allows it), a lower page `maxiter` for the deep seats (18,000 to 32,000 here), or
   shown keeps at shallower seats. Recommend workers first: no picture changes.
@@ -29,15 +29,6 @@ of the style ones is `fractal-wallpapers style sweep` (`data/styles/CHECKS.md`'s
 - **Multi-view flame stacks commit 2 to 3 GiB per full-size frame** (`flame_veil_violet`
   3.0, `flame_wisp_spark` 2.0, at 22 to 61 s on six threads, inside the README's times).
   Noted in `data/styles/README.md`; no change recommended.
-- **`arch-tunnel` (`teal_tunnel`) shows a keep its own `turns` knob cannot reach**: the
-  shown keep `shortlist/01_j_dendrite_beta` (and the `palettes/yas` keep) carry
-  `projection.log_polar.turns` 8 in their location, the knob's range is 3..6, and the
-  bundle hands the page that location. A knob now wins over the record on both sides,
-  so a page that sends the knob's setting draws that keep at 5 turns, not the 8 it was
-  kept at, and no setting returns it to 8. Options: widen the range to 8 (if eight turns still holds the look), drop `turns` from
-  those records (the picture was drawn at 8, so its caption would lie), or show another
-  keep. Recommend widening the range to 3..8, read off a sweep at 8. *(Matt's call)*
-  **Moot since 107**: `teal_tunnel` had no showcase pick and was deleted.
 - **Field-lines interior needs the orbit within 1e-9 of its cycle after `settle`
   steps**, so the outer part of a bulb whose multiplier is near 1 (|λ| over about 0.98 at
   period 1, 0.85 at period 8) gets no lines, where `TRAPS.md` says only a parabolic or
@@ -54,7 +45,7 @@ of the style ones is `fractal-wallpapers style sweep` (`data/styles/CHECKS.md`'s
 - **Under `log_polar`, a bubble's `largest`/`smallest` use the plane width**, not the
   projection's local scale, and the f64 resolution refusal reads only the straight grid,
   so a deep log-polar view rounds round its vanishing point. No shipped style combines a
-  bubble with a projection, and the only projected style is shallow. Recommend leaving
+  bubble with a projection, and none has drawn log-polar since 107. Recommend leaving
   both until a style needs them.
 - **A strip lattice with `radius` ≥ `spacing`/2** (or a disc lattice that covers the
   plane) is accepted and draws hit 1 at step 1 everywhere. Recommend a refusal in
@@ -135,5 +126,5 @@ of the style ones is `fractal-wallpapers style sweep` (`data/styles/CHECKS.md`'s
   (`style-wasm/README.md`'s *The style module: a custom mode in a page*: a preview of the
   same aspect), and the answer names the size measured.
 - `style cost` leaves a lab mode's shown example out of its seats once the mode has a keep
-  record (chrome_orbs since 082): the bar is the deepest *kept* seat by definition
+  record (chrome_orbs from 082 until its deletion): the bar is the deepest *kept* seat by definition
   (`data/styles/CHECKS.md`).

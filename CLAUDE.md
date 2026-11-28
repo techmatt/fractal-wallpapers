@@ -18,7 +18,8 @@ paragraph of history is the wrong name.
 a comment.
 
 **Cite a heading and a file, never a line number**: `curation/GALLERY.md`'s *What a pass
-costs is one store*, not `GALLERY.md:1487`, which drifts.
+costs is one store*, not `GALLERY.md:1487`, which drifts; a bold paragraph lead is not a
+heading, so cite it as **bold**, never *italic*.
 `tests/test_doc_citations.py` resolves every citation of that form.
 
 ## Locked conventions
@@ -45,7 +46,8 @@ costs is one store*, not `GALLERY.md:1487`, which drifts.
   `tests/test_line_endings.py` is the guard.
 - **Search with `git grep` (or `rg`), never `grep -r` from the root** (~100 GB
   untracked). Every `git grep` option goes before the pattern (`git grep -n -A4
-  PAT -- path`); after it, `-A4` reads as a revision.
+  PAT -- path`); after it, `-A4` reads as a revision. `curation/GALLERY.md` and `LEGS.md` run ~300 KB
+  each: list headings (`git grep -n "^#" -- <file>`) and read one section, never whole.
 
 ### Installs
 

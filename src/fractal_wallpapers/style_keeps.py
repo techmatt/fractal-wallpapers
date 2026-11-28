@@ -368,7 +368,7 @@ def copy_map(source: str, as_map: str, mode: str, directory: Path | None = None)
     library holds that copy already. A map of that name with other stops is refused."""
     from fractal_wallpapers.palettes import admit, library_import, produced
 
-    where = directory or admit._library_dir(None)
+    where = directory or admit.library_dir()
     original = read_json(where / f"{source}.json", f"library map {source}")
     target = where / f"{as_map}.json"
     if target.is_file():

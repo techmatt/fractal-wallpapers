@@ -187,7 +187,8 @@ def load(source: Path) -> dict:
     return document
 
 
-def _library_dir(directory: Path | None) -> Path:
+def library_dir(directory: Path | None = None) -> Path:
+    """The palette library's directory: `directory`, else `data/palettes/`."""
     from fractal_wallpapers.paths import colormap_dir
 
     return Path(directory) if directory is not None else colormap_dir()
@@ -207,7 +208,7 @@ def held(name: str, source: Path, directory: Path | None = None) -> list[str]:
     `data/palettes/<name>.json` first and hand that file over, and that is a first
     admission rather than a replacement for as long as neither table names it.
     """
-    where = _library_dir(directory)
+    where = library_dir(directory)
     found = []
     target = where / f"{name}.json"
     if target.is_file() and not _same_file(Path(source), target):
@@ -238,7 +239,7 @@ def map_text(document: dict, source: Path, directory: Path | None = None) -> tup
     """`(text to write or None, what happens to the map file)`. Writes nothing."""
     from fractal_wallpapers.palettes import library_import
 
-    target = _library_dir(directory) / f"{document['name']}.json"
+    target = library_dir(directory) / f"{document['name']}.json"
     if _same_file(Path(source), target):
         return None, "already in the library"
     text = library_import.text_of(document)
@@ -490,7 +491,7 @@ def distances(document: dict, directory: Path | None = None) -> dict:
     """
     import numpy
 
-    where = _library_dir(directory)
+    where = library_dir(directory)
     name = str(document["name"])
     others = [each for each in groups.library(directory) if each != name]
     if not others:
@@ -532,7 +533,7 @@ def run(
     source = Path(source)
     document = load(source)
     name = str(document["name"])
-    where = _library_dir(directory)
+    where = library_dir(directory)
     if source.resolve().parent == where.resolve() and source.stem != name:
         raise AddError(
             f"{source.name} is in the library but names itself {name!r}; a library map's "
@@ -610,6 +611,33 @@ def users(name: str) -> list[str]:
     return found
 
 
+def group_refusal(
+    name: str, directory: Path | None = None, leaving: set[str] | None = None
+) -> str | None:
+    """Why [`remove`] refuses `name` on the grouping (`groups.jsonl`), or None: a map
+    the grouping's own cut placed, or one another map joined, which only a re-cut could
+    move. Maps in `leaving` (removed first in the same run: `style delete`) no longer
+    count as having joined it. Reads without writing, so a dry run asks it too."""
+    leaving = leaving or set()
+    rows = groups.read(directory)
+    if not rows:
+        return None
+    admitted = [r for r in rows if r.get("kind") == "admitted" and r.get("map") == name]
+    joined = [
+        r["map"]
+        for r in rows
+        if r.get("kind") == "admitted"
+        and r.get("map") != name
+        and r.get("map") not in leaving
+        and r.get("group") == f"map:{name}"
+    ]
+    if joined:
+        return f"{', '.join(joined)} joined its group"
+    if not admitted:
+        return "the grouping's cut placed it"
+    return None
+
+
 def remove(name: str, directory: Path | None = None) -> dict:
     """Take a map out of the library: its file, produced row, carrier rows and groups
     admission row; and any keep-less entry naming it from a mode's palette set.
@@ -621,23 +649,18 @@ def remove(name: str, directory: Path | None = None) -> dict:
     """
     from fractal_wallpapers import style_catalog
 
-    where = _library_dir(directory)
+    where = library_dir(directory)
     path = where / f"{name}.json"
     if not path.is_file():
         raise AddError(f"the library holds no map {name!r}")
     using = users(name) if directory is None else []
     if using:
         raise AddError(f"{name!r} is still drawn in: {', '.join(using)}")
+    why = group_refusal(name, directory)
+    if why is not None:
+        raise AddError(f"{name!r} cannot leave {groups.RECORD_NAME} by itself: {why}")
     rows = groups.read(directory)
     admitted = [r for r in rows if r.get("kind") == "admitted" and r.get("map") == name]
-    joined = [
-        r["map"]
-        for r in rows
-        if r.get("kind") == "admitted" and r.get("map") != name and r.get("group") == f"map:{name}"
-    ]
-    if rows and (not admitted or joined):
-        why = f"{', '.join(joined)} joined its group" if joined else "the grouping's cut placed it"
-        raise AddError(f"{name!r} cannot leave {groups.RECORD_NAME} by itself: {why}")
     produced_list = produced_rows(directory)
     kept_rows = [row for row in produced_list if row[produced.NAME_COLUMN] != name]
     header, by_map, library = carrier_state(name, directory)
@@ -730,7 +753,7 @@ def rename(old: str, new: str, directory: Path | None = None) -> dict:
     from fractal_wallpapers import style_catalog, style_keeps, styles
     from fractal_wallpapers.palettes import library_import
 
-    where = _library_dir(directory)
+    where = library_dir(directory)
     path = where / f"{old}.json"
     if not path.is_file():
         raise AddError(f"the library holds no map {old!r}")

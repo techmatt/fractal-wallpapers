@@ -3,7 +3,7 @@
 The test suite, including the guard that keeps this history text-only and small.
 
 ```
-python -m pytest                                    # the fast lane, ~2m15s
+python -m pytest                                    # the fast lane, ~2m50s
 python -m pytest --slow                             # every test, ~8m
 cargo test --manifest-path engine/Cargo.toml        # ~7s warm, ~28s cold
 ```

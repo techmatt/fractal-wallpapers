@@ -86,32 +86,14 @@ def uses(mode: str, catalog: dict[str, Any] | None) -> dict[str, list[str]]:
 def cut_refusal(
     name: str, library: Path | None = None, leaving: set[str] | None = None
 ) -> str | None:
-    """Why `palettes remove` would refuse `name` on the grouping, read without writing;
-    None when it would not. The same test as `admit.remove`'s, for a dry run; maps in
-    `leaving` (removed first in the same run) no longer count as having joined it."""
-    leaving = leaving or set()
-    from fractal_wallpapers.palettes import groups
-    from fractal_wallpapers.paths import colormap_dir
+    """Why `palettes remove` would refuse `name`, read without writing; None when it
+    would not: no such map, or `admit.group_refusal` (the same test `admit.remove`
+    makes), maps in `leaving` no longer counting as having joined it."""
+    from fractal_wallpapers.palettes import admit
 
-    if not ((library or colormap_dir()) / f"{name}.json").is_file():
+    if not (admit.library_dir(library) / f"{name}.json").is_file():
         return "the library holds no such map"
-    rows = groups.read(library)
-    if not rows:
-        return None
-    admitted = [r for r in rows if r.get("kind") == "admitted" and r.get("map") == name]
-    joined = [
-        r["map"]
-        for r in rows
-        if r.get("kind") == "admitted"
-        and r.get("map") != name
-        and r.get("map") not in leaving
-        and r.get("group") == f"map:{name}"
-    ]
-    if joined:
-        return f"{', '.join(joined)} joined its group"
-    if not admitted:
-        return "the grouping's cut placed it"
-    return None
+    return admit.group_refusal(name, library, leaving)
 
 
 def naming(word: str, *, besides: tuple[str, ...] = ()) -> list[str]:

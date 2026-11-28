@@ -37,10 +37,15 @@ drawn at the same ten locations, `passes` the cells Matt picked, which rank the 
 try-again (a mode with passes may be held too); each picked cell is a keep, shown after
 the mode's earlier keeps. A mode's showcase group (`showcase_g1`..`g8`) is the `picker`
 of those keeps in `<style>.keeps.json`; a cell's drawn stack is its row in that picker's
-renders sidecar (`artifacts/pickers/showcase_g<N>/renders.jsonl`).
+renders sidecar (`artifacts/pickers/showcase_g<N>/renders.jsonl`). The modes of one group:
+`git grep -l showcase_g<N> -- data/styles/*.keeps.json`.
 
 `show` is what the website lists as a mode's **Examples** (the bundle's `shown`); each
-shown keep must be one the published stack draws ([`check_reached`]).
+shown keep must be one the published stack draws ([`check_reached`]). What the site
+shows, field by field: the mode's name is `public.name` (the row's `style` is the file
+name only); a shown `keep` is a `keeps[].id` in `<style>.keeps.json`, whose picture is the
+record's `folder` (`fractal-drive-sync/style-keeps/<style>`) plus `keeps[].image`; the
+caption is the `show` item's own `caption`.
 
 `public` is a published mode's alone, and its knobs are named here and defined in the
 style file (`data/styles/README.md`'s *Public knobs*), so `check` holds the two to
@@ -310,18 +315,21 @@ UNREACHED_SHOWN = frozenset(
 def _as_read(stack: dict[str, Any]) -> dict[str, Any]:
     """A stack as the site compares it: each layer's `blend` ("normal") and `opacity`
     (1.0), and each post stage's `opacity` (1.0), filled where left out. A knob on a post
-    stage's `opacity` (cube_facets' `facets`) spells the default a draft never did."""
+    stage's `opacity` (cube_facets' `facets`) spells the default a draft never did. The
+    defaults are `style_palettes.DEFAULTED`, the engine's own."""
     import copy
+
+    from fractal_wallpapers.style_palettes import DEFAULTED
 
     stack = copy.deepcopy(stack)
     layers = stack.get("layers")
     for layer in layers if isinstance(layers, list) else []:
-        layer.setdefault("blend", "normal")
-        layer.setdefault("opacity", 1.0)
+        for member, default in DEFAULTED.items():
+            layer.setdefault(member, default)
     post = stack.get("post")
     for stage in post if isinstance(post, list) else []:
         if isinstance(stage, dict):
-            stage.setdefault("opacity", 1.0)
+            stage.setdefault("opacity", DEFAULTED["opacity"])
     return stack
 
 
