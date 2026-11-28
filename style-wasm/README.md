@@ -118,7 +118,8 @@ style's in `parity.jsonl`, so a one-style check between whole runs costs the nex
 The native side draws beside the workers (`style_wasm.PARITY_WORKERS` and
 `PARITY_NATIVE_THREADS` have the counts and what bounds the run; never shorter than its
 longest job, one keep's tiled draw). The baseline is 119's whole run on a1b09d8 (116's
-libm view turn, knob `min` floor and `Root.offset`): 398 of 398 byte-identical. 116 had
+libm view turn, knob `min` floor and `Root.offset`): 398 of 398 byte-identical, in 85
+minutes at the default workers on an idle box. 116 had
 closed its last five misses, each read identical directly. Those five misses, multi-view flame stacks with a view turned 137°, were the platform's
 `sin`: the MSVC runtime's is one ulp off the pure-Rust one a `wasm32` build gets, so
 `style::View::point` takes `libm`'s on both (`engine/README.md`'s *The whole lib compiles

@@ -64,10 +64,10 @@ SPEED_SUPERSAMPLE = DRAFT_SUPERSAMPLE
 #: Node worker threads a parity run draws on, beside the native engine's renders, below
 #: normal priority. The whole run is as long as the longest of three things: its longest
 #: job (one keep's tiled draw), the module's work over the workers, and the native side
-#: (at `PARITY_NATIVE_THREADS`). The whole run, 398 module jobs (117), reads about two hours
-#: at `--workers 3` (six threads with the native side), and is never shorter than its
-#: longest job (`style-wasm/README.md`'s *Parity: which run is owed*). The render pool's
-#: count, and its cap as `style cost`'s (Matt, 2026-11-25).
+#: (at `PARITY_NATIVE_THREADS`), so it is never shorter than its longest job. How long the
+#: whole run takes is the baseline in `style-wasm/README.md`'s *Parity: which run is owed*,
+#: which records the last one. The render pool's count, and its cap as `style cost`'s
+#: (Matt, 2026-11-25).
 PARITY_WORKERS = engine.POOL_WORKERS
 
 #: Threads the native engine takes for its side of a parity run (`RAYON_NUM_THREADS`,
