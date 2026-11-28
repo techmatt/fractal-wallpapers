@@ -129,23 +129,11 @@ def manifest_of(choices: dict[str, Any]) -> Path:
 
 
 def read_renders(path: Path) -> dict[str, dict[str, Any]]:
-    """The renders sidecar, by option key."""
-    if not path.is_file():
-        raise KeepError(f"no renders sidecar at {path}; pass --renders")
-    rows: dict[str, dict[str, Any]] = {}
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if not line.strip():
-            continue
-        try:
-            row = json.loads(line)
-        except ValueError as unreadable:
-            raise KeepError(f"{path.name} line {number} is not JSON: {unreadable}") from None
-        if not isinstance(row, dict):
-            raise KeepError(f"{path.name} line {number}: a row is an object")
-        if "key" not in row or "location" not in row or ("style" in row) == ("mode" in row):
-            raise KeepError(f"{path.name} line {number}: a row is key, location, style or mode")
-        rows[row["key"]] = row
-    return rows
+    """The renders sidecar, by option key (`style_picker.read_sidecar`, refusing as a keep)."""
+    try:
+        return style_picker.read_sidecar(path)
+    except style_picker.PickerError as refusal:
+        raise KeepError(str(refusal)) from None
 
 
 def stack_key(style: str, stack: dict[str, Any]) -> str:

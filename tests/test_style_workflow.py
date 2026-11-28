@@ -373,7 +373,10 @@ def test_render_log_and_sidecar_rows_carry_their_schema(tmp_path):
 def test_from_key_reads_one_picker_cell(tmp_path):
     folder = tmp_path / "pickers" / "p"
     folder.mkdir(parents=True)
-    rows = [{"key": "a", "style": "yas"}, {"key": "b", "style": "yas", "colormap": "hsv"}]
+    rows = [
+        {"key": "a", "style": "yas", "location": {}},
+        {"key": "b", "style": "yas", "location": {}, "colormap": "hsv"},
+    ]
     (folder / style_picker.SIDECAR_NAME).write_text(
         "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
     )

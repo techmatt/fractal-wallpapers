@@ -136,14 +136,31 @@ def sidecar_row(named: str, resolve=None) -> dict[str, Any]:
     where = picker if ("/" in picker or "\\" in picker) else f"artifacts/pickers/{picker}"
     folder = Path(resolve(where)) if resolve else Path(where)
     path = folder / SIDECAR_NAME
+    row = read_sidecar(path).get(key)
+    if row is None:
+        raise PickerError(f"{path} has no row keyed {key!r}")
+    return row
+
+
+def read_sidecar(path: Path) -> dict[str, dict[str, Any]]:
+    """A renders sidecar, by option key, each row checked: the one reader `style keep`
+    (`style_keeps.read_renders`) and `style render --from-key` share."""
     if not path.is_file():
-        raise PickerError(f"no renders sidecar at {path}")
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
+        raise PickerError(f"no renders sidecar at {path}; pass --renders")
+    rows: dict[str, dict[str, Any]] = {}
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
             row = json.loads(line)
-            if row.get("key") == key:
-                return row
-    raise PickerError(f"{path} has no row keyed {key!r}")
+        except ValueError as unreadable:
+            raise PickerError(f"{path.name} line {number} is not JSON: {unreadable}") from None
+        if not isinstance(row, dict):
+            raise PickerError(f"{path.name} line {number}: a row is an object")
+        if "key" not in row or "location" not in row or ("style" in row) == ("mode" in row):
+            raise PickerError(f"{path.name} line {number}: a row is key, location, style or mode")
+        rows[row["key"]] = row
+    return rows
 
 
 def read_log(directory: Path) -> dict[str, dict[str, Any]]:
