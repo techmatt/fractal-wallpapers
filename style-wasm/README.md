@@ -118,8 +118,8 @@ style's in `parity.jsonl`, so a one-style check between whole runs costs the nex
 The native side draws beside the workers (`style_wasm.PARITY_WORKERS` and
 `PARITY_NATIVE_THREADS` have the counts and what bounds the run; never shorter than its
 longest job, one keep's tiled draw). No whole run has been read since 107's; 116 closed
-its last five misses, each read identical directly, and 117 read the 25 styles 116's code
-reaches (every view stack, soft_veils, the two mosaics). Those five, multi-view flame stacks with a view turned 137°, were the platform's
+its last five misses, each read identical directly, and 117 read the five styles whose bits
+116 changed and five of the twenty other view stacks, all identical. Those five misses, multi-view flame stacks with a view turned 137°, were the platform's
 `sin`: the MSVC runtime's is one ulp off the pure-Rust one a `wasm32` build gets, so
 `style::View::point` takes `libm`'s on both (`engine/README.md`'s *The whole lib compiles
 to wasm32, and draws the same bytes*). Any other miss is the change. Other engine trig still reads the
