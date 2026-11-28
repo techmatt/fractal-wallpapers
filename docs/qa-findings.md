@@ -115,8 +115,9 @@ of the style ones is `fractal-wallpapers style sweep` (`data/styles/CHECKS.md`'s
   floor on a knob target (`"min": 0`, read by `styles.knob_writes` and the module's
   twin: a module change, the whole parity run); raising the floor to 0.17 and exempting
   neon's median read-back; or the engine clamping p10 to 0 (moves no kept picture, owes
-  `identity` and the whole run). Recommend the target floor: it is the general fix, and
-  `tests/test_styles.py`'s `REFUSED_TONE_ENDS` holds this end until then. *(Matt's call)*
+  `identity` and the whole run). **Matt (113): the target floor**, in a later
+  engine/module item batched with post.rs `Root.offset`; `tests/test_styles.py`'s
+  `REFUSED_TONE_ENDS` holds this end until then.
 - **Re-filing a keep with `style keep --as` under a second copy leaves the first entry
   empty** (113): the keeps move to the new entry, the old one stays as a no-keeps
   (trial) entry and its map copy stays admitted, and shown captions still name the old
