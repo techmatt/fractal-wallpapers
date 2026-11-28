@@ -35,6 +35,9 @@ png = "0.18"
 jpeg-encoder = "0.7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Pure-Rust `sin`/`cos` for a moved view's turn (`style::View::point`): the platform's
+# maths library differs in the last bit between targets, the module's and the native's.
+libm = "0.2"
 # The deep picture kernel, from this repository: fixed-point reference orbits and the
 # perturbed delta loop below the `f64` floor. No dependencies of its own.
 perturbation = { path = "../perturbation", optional = true }

@@ -142,6 +142,10 @@ engine refuses to fold a cyclic one. A fold puts the ramp's far end at `t = 0.5`
 No `cfg(target_arch)`: rayon falls back to one thread, and a wasm consumer calls
 `from_stops_baked` instead of `Colormap::load`. The site's `plan`, `compute_band` and `shade`
 take the render spec plus the colormap by value, so a new family is not a new export.
+**The same bytes need the same maths library**: `f64::sin`/`cos` are the platform's (the
+MSVC runtime natively, pure-Rust `libm` on `wasm32`), which differ in the last bit at some
+angles (`sin` 137°), so a style's view turn (`style::View::point`) calls the `libm` crate on
+both; other trig still reads the platform's (116).
 
 **A coloring splits into a measure and a colouring, so a caller may band it**:
 `Spend::measure(field, transfer)` is the frame-wide normalization, once; `shade_samples`,

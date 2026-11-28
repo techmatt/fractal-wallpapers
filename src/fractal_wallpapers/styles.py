@@ -350,7 +350,11 @@ def knob_shape(knob: Any) -> str | None:
     if not isinstance(sets, list) or not all(
         isinstance(t, str) or (isinstance(t, dict) and isinstance(t.get("path"), str)) for t in sets
     ):
-        return f"knob '{name}': set is a list of pointers or {{path, scale, offset}}"
+        return f"knob '{name}': set is a list of pointers or {{path, scale, offset, min}}"
+    for target in sets:
+        floor = target.get("min") if isinstance(target, dict) else None
+        if floor is not None and (not isinstance(floor, numbers) or isinstance(floor, bool)):
+            return f"knob '{name}': a target's min is a number, not {floor!r}"
     return None
 
 
@@ -366,8 +370,18 @@ def knob_targets(knob: dict[str, Any]) -> list[tuple[str, float, float]]:
 
 
 def knob_writes(knob: dict[str, Any], value: float) -> list[tuple[str, float]]:
-    """What a knob at `value` writes: `(pointer, number)` per target, `scale·value + offset`."""
-    return [(pointer, scale * value + offset) for pointer, scale, offset in knob_targets(knob)]
+    """What a knob at `value` writes: `(pointer, number)` per target, `scale·value + offset`,
+    held at the target's `min` where it names one (`src/lib.rs`'s `with_knobs` is the twin).
+
+    The floor lets a knob writing two members at a fixed gap reach a range end where the
+    second would cross a bound the engine refuses (soft_veils' `p10` below 0).
+    """
+    out = []
+    for target, (pointer, scale, offset) in zip(knob["set"], knob_targets(knob), strict=True):
+        number = scale * value + offset
+        floor = target.get("min") if isinstance(target, dict) else None
+        out.append((pointer, number if floor is None else max(float(floor), number)))
+    return out
 
 
 def check_public(document: dict[str, Any]) -> list[str]:

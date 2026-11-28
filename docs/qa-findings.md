@@ -94,21 +94,6 @@ of the style ones is `fractal-wallpapers style sweep` (`data/styles/CHECKS.md`'s
   records the choice). Recommend leaving it as recorded. *(Matt's call;* chrome_whorl's
   twin of this took its kept soft reading as its default, 087.)
 
-- **soft_veils' Brightness (veil-drift, curated) draws nothing below 0.162** (113): the
-  knob writes `/tone/p10` at value − 0.162 and its range starts at 0.098 (087 widened it
-  to cover soft_veils_neon's median), so the bottom eighth of the slider writes p10 < 0,
-  which the engine and the module refuse, on every entry. Any other mapping of p10 moves
-  some entry's member read-back out of the range (087's coverage rule: drift's p10 0.0
-  needs the offset, peach's 0.42 sets the top), so it is not a data-only fix: 113 tried
-  the scale form Matt picked (p10 = 0.5668·v) and `style_catalog.check` refused eight
-  entries, and a range covering their read-backs reaches brightness 0 (median 0, also
-  refused). Options: a
-  floor on a knob target (`"min": 0`, read by `styles.knob_writes` and the module's
-  twin: a module change, the whole parity run); raising the floor to 0.17 and exempting
-  neon's median read-back; or the engine clamping p10 to 0 (moves no kept picture, owes
-  `identity` and the whole run). **Matt (113): the target floor**, in a later
-  engine/module item batched with post.rs `Root.offset`; `tests/test_styles.py`'s
-  `REFUSED_TONE_ENDS` holds this end until then.
 - **Re-filing a keep with `style keep --as` under a second copy leaves the first entry
   empty** (113): the keeps move to the new entry, the old one stays as a no-keeps
   (trial) entry and its map copy stays admitted, and shown captions still name the old

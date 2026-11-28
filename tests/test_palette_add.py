@@ -442,6 +442,29 @@ def test_remove_refuses_a_map_the_grouping_cut_placed(library) -> None:
     assert _files(where) == before
 
 
+def test_users_counts_what_style_delete_counts(monkeypatch) -> None:
+    """114's deferral: `palettes remove` let go of a map an Example, a mode's public palette
+    or a keep's render still drew in, which `style_delete.uses` counted."""
+    from fractal_wallpapers import style_keeps, styles
+
+    row = {
+        "style": "m",
+        "palettes": [{"colormap": "trial", "keeps": []}],
+        "public": {"palette": "pub"},
+        "show": [{"caption": "x", "colormap": "ex"}, {"keep": "k0", "caption": "y"}],
+    }
+    monkeypatch.setattr(styles, "catalog_rows", lambda: [row])
+    monkeypatch.setattr(styles, "names", lambda: ["m"])
+    monkeypatch.setattr(styles, "load", lambda name: {"suggested_colormap": "own"})
+    keeps = {"keeps": [{"render": {"colormap": "kept"}}]}
+    monkeypatch.setattr(style_keeps, "read_record", lambda name: keeps)
+    assert admit.users("pub") == ["m's public palette"]
+    assert admit.users("ex") == ["m's shown example"]
+    assert admit.users("kept") == ["a keep of m"]
+    assert admit.users("own") == ["style m's suggested map"]
+    assert admit.users("trial") == []  # a keep-less entry: `remove` drops it with the map
+
+
 def test_palettes_add_takes_several_maps_for_one_ledger_tally():
     """106 paid the ~20 s tally once a map for four maps; the command takes them together."""
     from fractal_wallpapers import cli

@@ -198,7 +198,8 @@ pub const INTEGER_MEMBERS: [&str; 9] = [
 ];
 
 /// The stack turned to `settings`, as `styles.with_knobs` turns it: each knob writes
-/// `scale·value + offset` to every member its pointers name, rounded half to even where
+/// `scale·value + offset` (held at a target's `min`, where it names one) to every member
+/// its pointers name, rounded half to even where
 /// the member is an integer ([`INTEGER_MEMBERS`]). Knobs are applied in the order
 /// `knobs` lists them.
 pub fn with_knobs(
@@ -237,15 +238,17 @@ pub fn with_knobs(
         }
         let writes = knob["set"].as_array().cloned().unwrap_or_default();
         for target in writes {
-            let (path, scale, offset) = match &target {
-                Value::String(path) => (path.clone(), 1.0, 0.0),
+            let (path, scale, offset, floor) = match &target {
+                Value::String(path) => (path.clone(), 1.0, 0.0, None),
                 _ => (
                     target["path"].as_str().unwrap_or_default().to_string(),
                     target.get("scale").and_then(Value::as_f64).unwrap_or(1.0),
                     target.get("offset").and_then(Value::as_f64).unwrap_or(0.0),
+                    target.get("min").and_then(Value::as_f64),
                 ),
             };
             let number = scale * value + offset;
+            let number = floor.map_or(number, |floor| floor.max(number));
             for place in targets(&stack, &path) {
                 let whole = matches!(place.last(), Some(Step::Key(key))
                     if INTEGER_MEMBERS.contains(&key.as_str()));
@@ -825,6 +828,23 @@ mod tests {
         assert!(with_knobs(&stack, &knobs, &wide).is_err());
         let unknown = BTreeMap::from([("b".to_string(), 1.0)]);
         assert!(with_knobs(&stack, &knobs, &unknown).is_err());
+    }
+
+    #[test]
+    fn a_target_s_min_holds_its_write_at_the_floor() {
+        // soft_veils' Brightness: p10 rides 0.162 below the median, never below 0.
+        let stack = json!({"tone": {"median": 0.374, "p10": 0.212}});
+        let knobs = vec![
+            json!({"name": "b", "range": [0.098, 0.582], "set": ["/tone/median",
+            {"path": "/tone/p10", "scale": 1.0, "offset": -0.162, "min": 0.0}]}),
+        ];
+        let low = BTreeMap::from([("b".to_string(), 0.1)]);
+        let turned = with_knobs(&stack, &knobs, &low).unwrap();
+        assert_eq!(turned["tone"]["median"], json!(0.1));
+        assert_eq!(turned["tone"]["p10"], json!(0.0));
+        let high = BTreeMap::from([("b".to_string(), 0.5)]);
+        let turned = with_knobs(&stack, &knobs, &high).unwrap();
+        assert_eq!(turned["tone"]["p10"], json!(0.5 - 0.162));
     }
 
     #[test]

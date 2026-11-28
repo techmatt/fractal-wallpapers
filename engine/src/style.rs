@@ -269,7 +269,16 @@ impl View {
 
     /// The plane point this view reads for a sample at `pixel` of `frame`.
     pub fn point(&self, family: &Family, frame: &Viewport, pixel: Complex<f64>) -> Complex<f64> {
-        let turn = Complex::from_polar(self.zoom, self.turn.to_radians());
+        // `libm`, never `f64::sin`/`cos`: those are the platform's maths library, which
+        // differs in the last bit between targets (the MSVC runtime's `sin` of 137° is one
+        // ulp off the pure-Rust one a `wasm32` build gets), and a view's point one ulp
+        // apart moves pixels at a deep seat. One implementation on every target keeps the
+        // module's moved views the native's bits.
+        let radians = self.turn.to_radians();
+        let turn = Complex::new(
+            self.zoom * libm::cos(radians),
+            self.zoom * libm::sin(radians),
+        );
         let shift = Complex::new(self.shift[0], self.shift[1]) * frame.width;
         let moved = frame.center + turn * (pixel - frame.center) + shift;
         match family.pixel_is_z0() {

@@ -20,11 +20,8 @@ LOCATION = {
 
 #: Knob ends whose tone the engine refuses, each a `docs/qa-findings.md` line: a ratchet,
 #: so a fixed one must leave this list. `(style, knob, end)`.
-REFUSED_TONE_ENDS = {
-    # The Brightness knob writes p10 at value - 0.162; its range starts at 0.098 to cover
-    # soft_veils_neon's median (087), so the bottom of the slider writes p10 < 0.
-    ("soft_veils", "brightness", "low"),
-}
+#: soft_veils' Brightness, the last, writes p10 at value - 0.162 held at a `min` of 0 (116).
+REFUSED_TONE_ENDS: set[tuple[str, str, str]] = set()
 
 
 def tone_refusal(tone: dict | None) -> str | None:

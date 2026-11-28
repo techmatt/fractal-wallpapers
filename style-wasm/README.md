@@ -113,12 +113,12 @@ style's in `parity.jsonl`, so a one-style check between whole runs costs the nex
 
 The native side draws beside the workers (`style_wasm.PARITY_WORKERS` and
 `PARITY_NATIVE_THREADS` have the counts and what bounds the run; never shorter than its
-longest job, one keep's tiled draw). A clean whole run is all identical but five, all
-multi-view flame stacks: `flame_veil_chalk__1` reads one pixel one step off (on main since
-063's reading); the showcase's Examples add `flame_veil_blue__2` (13 pixels, worst step 2)
-and `flame_veil_chalk__3`, `__4`, `__5` (11, 455 and 7 pixels; worst 1, 12, 1), 107's
-reading, the same divergence at deeper seats (a module item, not a catalog one).
-`flame_veil_teal__0__knobs`, a sixth, left with its mode in 107. Any other miss is the change. A mode's jobs are its shown keeps (`style_catalog.shown_of`), not its
+longest job, one keep's tiled draw). A clean whole run is all identical (116's reading).
+Its last five misses, multi-view flame stacks with a view turned 137°, were the platform's
+`sin`: the MSVC runtime's is one ulp off the pure-Rust one a `wasm32` build gets, so
+`style::View::point` takes `libm`'s on both (`engine/README.md`'s *The whole lib compiles
+to wasm32, and draws the same bytes*). Any other miss is the change. Other engine trig still reads the
+platform's, identical on every shipped job so far: a new miss at a new angle is that. A mode's jobs are its shown keeps (`style_catalog.shown_of`), not its
 palette entries: an entry's new values or a new entry moves no job, a new `show` does. A
 draft not yet in `data/styles/` is checked with its job list (`style_wasm.request`, `run_node`, `native_rgb`,
 `compare`).

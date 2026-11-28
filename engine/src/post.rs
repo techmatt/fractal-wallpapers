@@ -439,15 +439,14 @@ impl Cell {
     }
 }
 
-/// One cell of the lattice's coarsest level, and where its tree is kept.
+/// One cell of the lattice's coarsest level. Its tree is held alone, level 0 first and
+/// level `l` at `(4^l − 1) / 3` ([`level_offset`]).
 #[derive(Clone, Copy)]
 struct Root {
     /// Its edge in frame widths.
     edge: f64,
     /// How many times it may split.
     levels: u32,
-    /// Where its level 0 sits among the cells; level `l` follows at `(4^l − 1) / 3`.
-    offset: usize,
 }
 
 fn level_offset(level: u32) -> usize {
@@ -875,20 +874,15 @@ pub fn mosaic(
     }
     let aspect = height as f64 / width as f64;
     let lattice = Lattice::over(mosaic, aspect);
-    let mut total = 0usize;
     let roots: Vec<Root> = lattice
         .roots(mosaic, aspect)
         .into_iter()
-        .map(|(edge, levels)| {
-            let offset = total;
-            total = total.saturating_add(level_offset(levels + 1));
-            Root {
-                edge,
-                levels,
-                offset,
-            }
-        })
+        .map(|(edge, levels)| Root { edge, levels })
         .collect();
+    // Every root's cells, the bound the whole frame's trees at once would hold.
+    let total = roots.iter().fold(0usize, |total, root| {
+        total.saturating_add(level_offset(root.levels + 1))
+    });
     if total > MOST_CELLS {
         return Err(format!(
             "mosaic: {total} cells is over the {MOST_CELLS} it may hold; raise smallest or largest, or lower levels"
@@ -926,10 +920,7 @@ pub fn mosaic(
     let mut painted = vec![[0.0; 3]; width * height];
     for (root_index, samples) in members.iter().enumerate() {
         // The root's tree alone: its level 0 at the start.
-        let root = Root {
-            offset: 0,
-            ..roots[root_index]
-        };
+        let root = roots[root_index];
         // Every sample into its finest cell, in sample order (so the sums are the same
         // on every machine), then each level summed into the one above.
         let mut cells = vec![Cell::EMPTY; level_offset(root.levels + 1)];
@@ -944,7 +935,7 @@ pub fn mosaic(
                 node = node * 4 + digit;
                 local = inner;
             }
-            let cell = &mut cells[root.offset + level_offset(root.levels) + node];
+            let cell = &mut cells[level_offset(root.levels) + node];
             let rgb = frame.linear[i];
             let light = root_luminance(rgb);
             cell.count += 1.0;
@@ -980,10 +971,7 @@ pub fn mosaic(
             }
         }
         for level in (0..root.levels).rev() {
-            let (parents, children) = (
-                root.offset + level_offset(level),
-                root.offset + level_offset(level + 1),
-            );
+            let (parents, children) = (level_offset(level), level_offset(level + 1));
             for node in 0..1usize << (2 * level) {
                 let mut sum = Cell::EMPTY;
                 for digit in 0..4 {
@@ -997,7 +985,7 @@ pub fn mosaic(
         let mut split = vec![false; cells.len()];
         for level in 0..root.levels {
             let edge = root.edge / (1u64 << level) as f64;
-            let at = root.offset + level_offset(level);
+            let at = level_offset(level);
             for node in 0..1usize << (2 * level) {
                 let cell = &cells[at + node];
                 if cell.count == 0.0 {
@@ -1048,7 +1036,7 @@ pub fn mosaic(
                         ]
                     }
                 };
-                while level < root.levels && split[root.offset + level_offset(level) + node] {
+                while level < root.levels && split[level_offset(level) + node] {
                     let (digit, inner) = lattice.child(local);
                     node = node * 4 + digit;
                     local = inner;
@@ -1068,7 +1056,7 @@ pub fn mosaic(
                         }
                     };
                 }
-                let cell = &cells[root.offset + level_offset(level) + node];
+                let cell = &cells[level_offset(level) + node];
                 let edge = root.edge / (1u64 << level) as f64;
 
                 // The facet's middle, how far the sample is from its rim, the way out

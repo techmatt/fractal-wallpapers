@@ -60,7 +60,9 @@ the finer scales** (step 6), except that it **covers every value a palette entry
 (Matt, 2026-11-25): each tuned member read back through the knob lies in it
 (`style_palettes.check_row`), so a slider moved off an entry can return to it, at the
 entry's `rests` in the bundle. `set` is pointers into the stack
-(list indices as numbers, `*` for every member), each written as `scale·value + offset`.
+(list indices as numbers, `*` for every member), each written as `scale·value + offset`,
+held at the target's `min` where it names one (soft_veils' `p10`, which the engine refuses
+below 0).
 
 ## The catalog
 
