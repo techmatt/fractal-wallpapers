@@ -81,10 +81,14 @@ was drawn with.
 ## Parity: which run is owed
 
 `style wasm-parity` and `style wasm-speed` hold the module to the native engine under Node
-(`style_wasm.py`). The whole run is about 71 minutes at its default three workers, the
-render pool's count and its cap (six threads with the native side; 357 jobs, 107's reading,
-the module's side the bound: 223 jobs read 38 to 48 minutes before the showcase's Examples): a detached run of its own, so owe it only where
-nothing cheaper covers the change. What a change owes, after its last code edit:
+(`style_wasm.py`). The whole run is about two hours at its default three workers, the
+render pool's count and its cap (six threads with the native side; 398 module jobs in
+`jobs.json`, 117's count; 116 read 256 in 76 minutes, the module's side the bound; 107's
+"71 minutes, 357 jobs" is stale): a detached run of its own, too long for a 2 h item beside
+its code, so owe it only where
+nothing cheaper covers the change. It prints nothing until the end: its progress is the
+rows of `<out>/results.jsonl` (one per module job done) against `jobs.json`'s count. What a
+change owes, after its last code edit:
 
 | The change | Owed |
 |---|---|
@@ -92,7 +96,7 @@ nothing cheaper covers the change. What a change owes, after its last code edit:
 | A name list both engines read on a knob's write (`styles.INTEGER_MEMBERS` and `src/lib.rs`'s twin) | `tests/test_style_wasm.py` plus `style wasm-parity --member <name>` per name added or removed: the modes whose knobs write it (none: nothing owed) |
 | One style's stack, knobs or a new `show` | `style wasm-parity <name>` |
 | Data edits across styles: keeps, `show` items, stacks added or changed | `style wasm-parity --new-only` |
-| An engine member no other stack sets | `identity` (0 differ) plus `style wasm-parity <name>` for the style setting it |
+| An engine member no other stack sets | `identity` (0 differ; it sees only what its battery draws, so a move it misses is measured on the parity natives) plus `style wasm-parity <name>` for the style setting it |
 | Any other engine or module code | the whole run, never `--new-only` |
 
 `--new-only` draws a job only when the folder's `parity.jsonl` has no row for it or the
@@ -113,8 +117,9 @@ style's in `parity.jsonl`, so a one-style check between whole runs costs the nex
 
 The native side draws beside the workers (`style_wasm.PARITY_WORKERS` and
 `PARITY_NATIVE_THREADS` have the counts and what bounds the run; never shorter than its
-longest job, one keep's tiled draw). A clean whole run is all identical (116's reading).
-Its last five misses, multi-view flame stacks with a view turned 137°, were the platform's
+longest job, one keep's tiled draw). No whole run has been read since 107's; 116 closed
+its last five misses, each read identical directly, and 117 read the 25 styles 116's code
+reaches (every view stack, soft_veils, the two mosaics). Those five, multi-view flame stacks with a view turned 137°, were the platform's
 `sin`: the MSVC runtime's is one ulp off the pure-Rust one a `wasm32` build gets, so
 `style::View::point` takes `libm`'s on both (`engine/README.md`'s *The whole lib compiles
 to wasm32, and draws the same bytes*). Any other miss is the change. Other engine trig still reads the

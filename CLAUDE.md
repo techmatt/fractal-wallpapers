@@ -166,8 +166,8 @@ cargo build --release --target wasm32-unknown-unknown --manifest-path style-wasm
 ```
 
 Then the parity run it owes, once, after the last code change, per `style-wasm/README.md`'s
-*Parity: which run is owed*: the whole **`fractal-wallpapers style wasm-parity`** (~71
-min) only after engine or module code nothing cheaper covers; **`style
+*Parity: which run is owed*: the whole **`fractal-wallpapers style wasm-parity`** (~2
+h) only after engine or module code nothing cheaper covers; **`style
 wasm-parity <name>`** after one style's change; **`--member <name>`** after a name-list
 edit; nothing for docs and metadata. An engine change also owes `identity`
 (`data/styles/README.md` step 2).
