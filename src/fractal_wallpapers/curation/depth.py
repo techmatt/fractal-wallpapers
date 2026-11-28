@@ -2467,13 +2467,6 @@ def build_plan(
 # --------------------------------------------------------------------------- #
 # The workers.
 # --------------------------------------------------------------------------- #
-#: One [`hunt.Maker`] per worker **process**, keyed on what makes two of them
-#: different. Built on the first block a process is handed and kept for every
-#: block after it: the judge is 2 s to load and 9.7 MiB on the card, so three of
-#: them are free and loading one per block would be most of a short leg.
-_MAKER: dict = {}
-
-
 def _worker_init(threads) -> None:
     """Cap this worker's engine threads and put it below normal, once per process.
 
@@ -2498,10 +2491,8 @@ def _worker_init(threads) -> None:
 
 
 def _maker_for(name: str, device: str, fields: str):
-    key = (str(name), str(device), str(fields))
-    if key not in _MAKER:
-        _MAKER[key] = hunt.Maker(name, device=device, log=lambda *_a: None, fields=Path(fields))
-    return _MAKER[key]
+    """This worker process's [`hunt.worker_maker`]; a test stubs it here."""
+    return hunt.worker_maker(name, device, fields)
 
 
 def _render_block(payload: tuple) -> list:

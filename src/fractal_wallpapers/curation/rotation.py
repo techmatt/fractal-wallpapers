@@ -745,19 +745,11 @@ def plan_of(sources: list, seed: int, known: set, count: int = ROTATIONS) -> tup
 # --------------------------------------------------------------------------- #
 # The workers.
 # --------------------------------------------------------------------------- #
-#: One [`hunt.Maker`] per worker **process**, built on the first block it is
-#: handed. [`remode._MAKER`]'s reason: the judge is two seconds to load, so three
-#: of them are free and one per group would be most of a chunk.
-_MAKER: dict = {}
-
-
 def _maker_for(name: str, device: str, fields: str):
+    """This worker process's [`hunt.worker_maker`] (one per process and key)."""
     from fractal_wallpapers.curation import hunt
 
-    key = (str(name), str(device), str(fields))
-    if key not in _MAKER:
-        _MAKER[key] = hunt.Maker(name, device=device, log=lambda *_a: None, fields=Path(fields))
-    return _MAKER[key]
+    return hunt.worker_maker(name, device, fields)
 
 
 def render_group(payload: tuple) -> list:

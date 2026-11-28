@@ -467,20 +467,6 @@ def frame_of(recipe: recipes.Recipe) -> dict:
 # --------------------------------------------------------------------------- #
 # The workers.
 # --------------------------------------------------------------------------- #
-#: One [`hunt.Maker`] per worker **process**, built on the first block it is
-#: handed and kept for every block after. [`depth._MAKER`]'s reason: the judge is
-#: two seconds to load and 9.7 MiB on the card, so three of them are free and one
-#: per block would be most of a short leg.
-_MAKER: dict = {}
-
-
-def _maker_for(name: str, device: str, fields: str):
-    key = (str(name), str(device), str(fields))
-    if key not in _MAKER:
-        _MAKER[key] = hunt.Maker(name, device=device, log=lambda *_a: None, fields=Path(fields))
-    return _MAKER[key]
-
-
 def render_block(payload: tuple) -> list:
     """One location's twins, start to finish, in one worker. `[(at, result)]`.
 
@@ -496,7 +482,7 @@ def render_block(payload: tuple) -> list:
     way would be stocking a pool with rows nothing else could compare against.
     """
     name, device, fields, pictures, block, deadline = payload
-    maker = _maker_for(name, device, fields)
+    maker = hunt.worker_maker(name, device, fields)
     out = []
     for at, (unit, place, frame, key) in block:
         if time.monotonic() >= deadline:

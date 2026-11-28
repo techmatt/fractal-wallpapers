@@ -625,3 +625,26 @@ def test_the_premise_check_measures_the_coloured_pictures_and_not_the_neutral_on
     assert -1.0 <= read["pearson"] <= 1.0
     assert "sliced Wasserstein-1 between two pictures" in read["pixel_cloud_metric"]
     assert distinct.scatter(read).startswith("<svg")
+
+
+def test_one_per_place_keeps_each_places_strongest_and_finds_its_picture(tmp_path, monkeypatch):
+    """`curate distinct` and the twin sweep's argument: the best candidate per place
+    (score, then key), and a picture lookup that answers None for a missing file."""
+    from fractal_wallpapers import paths
+
+    root = tmp_path / "artifacts"
+    root.mkdir()
+    monkeypatch.setenv(paths.HOT_ROOT_VARIABLE, str(root))
+    monkeypatch.setenv(paths.ARCHIVE_ROOT_VARIABLE, "")
+    kept = [
+        candidate("b", location="p", score=0.9),
+        candidate("a", location="p", score=0.9),
+        candidate("c", location="p", score=0.7),
+        candidate("d", location="q", score=0.8),
+    ]
+    (root / "a.jpg").write_bytes(b"")
+    best, picture_of = distinct.one_per_place(kept)
+    assert {place: held.key for place, held in best.items()} == {"p": "a", "q": "d"}
+    assert picture_of("p") == root / "a.jpg"
+    assert picture_of("q") is None
+    assert picture_of("nowhere") is None

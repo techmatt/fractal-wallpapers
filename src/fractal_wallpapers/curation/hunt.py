@@ -1595,6 +1595,22 @@ class Maker:
         }
 
 
+#: One [`Maker`] per worker **process** and (judge, device, fields), built on the
+#: first block a pool worker is handed and kept for every block after: the judge is
+#: 2 s to load and 9.7 MiB on the card, so three of them are free and loading one per
+#: block would be most of a short leg. `depth`, `remode` and `rotation`'s workers
+#: share it through [`worker_maker`].
+_WORKER_MAKERS: dict = {}
+
+
+def worker_maker(name: str, device: str, fields: str) -> Maker:
+    """A quiet [`Maker`] for a pool worker, built once per process and key."""
+    key = (str(name), str(device), str(fields))
+    if key not in _WORKER_MAKERS:
+        _WORKER_MAKERS[key] = Maker(name, device=device, log=lambda *_a: None, fields=Path(fields))
+    return _WORKER_MAKERS[key]
+
+
 def kind_of(mode: str, texture_flat: bool = False) -> str:
     """Which label store's KIND a candidate in this mode belongs to.
 

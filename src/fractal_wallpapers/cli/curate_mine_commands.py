@@ -138,25 +138,10 @@ def curate_rank_key(args: argparse.Namespace) -> int:
 def curate_distinct(args: argparse.Namespace) -> int:
     """The neutral pre-selection read: the join, the distribution, the premise, the sheet."""
     from fractal_wallpapers.curation import distinct, headroom, solve
-    from fractal_wallpapers.paths import Tiers, rehome
 
     # `solve.pool` and not `headroom.population` — see `curate solve record`.
     candidates, _ = solve.pool()
-    kept = headroom.clearing(candidates)
-    best: dict = {}
-    for candidate in sorted(kept, key=lambda held: (-held.score, held.key)):
-        best.setdefault(candidate.location, candidate)
-
-    # The tiers once, not once a place: [`fractal_wallpapers.paths.rehome`] is
-    # 246x dearer resolving them per call, and this is asked over the whole pool.
-    tiers = Tiers.current()
-
-    def picture_of(key):
-        held = best.get(key)
-        if held is None:
-            return None
-        where = Path(rehome(held.picture, tiers))
-        return where if where.is_file() else None
+    best, picture_of = distinct.one_per_place(headroom.clearing(candidates))
 
     try:
         record = distinct.read(

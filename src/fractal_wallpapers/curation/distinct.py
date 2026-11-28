@@ -1191,6 +1191,31 @@ def bands(keys, matrix, rows, radii=RADII, shown: int = PAIRS_SHOWN) -> list:
     return out
 
 
+def one_per_place(kept) -> tuple[dict, object]:
+    """`(best, picture_of)` over clearing candidates: each place's strongest candidate
+    (score, then key), and `picture_of(place)`, its picture on whichever tier holds it
+    or None when missing: the argument [`read`] and [`twins`] take.
+
+    The tiers are read once, not once a place: [`fractal_wallpapers.paths.rehome`] is
+    246x dearer resolving them per call, and this is asked over the whole pool.
+    """
+    from fractal_wallpapers.paths import Tiers, rehome
+
+    best: dict = {}
+    for candidate in sorted(kept, key=lambda held: (-held.score, held.key)):
+        best.setdefault(candidate.location, candidate)
+    tiers = Tiers.current()
+
+    def picture_of(key):
+        held = best.get(key)
+        if held is None:
+            return None
+        where = Path(rehome(held.picture, tiers))
+        return where if where.is_file() else None
+
+    return best, picture_of
+
+
 # --------------------------------------------------------------------------- #
 # End to end.
 # --------------------------------------------------------------------------- #
