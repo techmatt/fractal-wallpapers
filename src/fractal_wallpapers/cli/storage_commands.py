@@ -204,7 +204,7 @@ def add_commands(subcommands) -> None:
 
     showing = steps.add_parser(
         "status",
-        help="every subtree, its tier and its size",
+        help="every subtree, its tier and its size (minutes; --no-sizes for tiers only)",
     )
     showing.add_argument(
         "--no-sizes",

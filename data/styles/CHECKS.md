@@ -49,4 +49,6 @@ scale from a native render there, `native_seconds` is the engine on
 never under `experiments/` (excluded here) or `out/`: `style keep` reads them there.
 `style render --location` reads a file: a bash `<(...)` substitution is no path on
 Windows, so write the record under `out/<item>/` first. A Python printing repo text
-(`·`, `λ`, curly quotes) on this box sets `PYTHONIOENCODING=utf-8` (cp1252 console).
+(`·`, `λ`, curly quotes) on this box sets `PYTHONIOENCODING=utf-8` (cp1252 console), and
+one reading it opens with `encoding="utf-8"`: a bare `open()` decodes cp1252, so a
+manifest's `·` reads as `Â·` and looks double-encoded when it is not (112).
