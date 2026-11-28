@@ -94,6 +94,8 @@ import shutil
 from functools import lru_cache
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
+
 #: The two kinds, which are the two label stores and the two sheets. Named
 #: through `budget` so the roster of modes each one owns has one owner, and
 #: `SMOOTH` is re-exported rather than restated for the same reason.
@@ -259,16 +261,6 @@ def record_dir(batch: str = BATCH) -> Path:
     from fractal_wallpapers.paths import repo_root
 
     return repo_root() / "data" / "curation" / "manufacture" / batch
-
-
-def _write_jsonl(path: Path, rows) -> int:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    count = 0
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row) + "\n")
-            count += 1
-    return count
 
 
 def _read_jsonl(path: Path) -> list[dict]:
@@ -676,7 +668,7 @@ def build_plan(
                             "location_score": location["score"],
                         }
                     )
-    _write_jsonl(attempts_path(batch), attempts)
+    jsonl.write(attempts_path(batch), attempts)
     document = {
         "schema": SCHEMA,
         "batch": batch,
@@ -807,7 +799,7 @@ def top_up(oversample: float = 3.0, batch: str = BATCH, log=print) -> dict:
                         }
                     )
                     added += 1
-    _write_jsonl(attempts_path(batch), attempts)
+    jsonl.write(attempts_path(batch), attempts)
     plan["locations"]["wanted"] += needed
     plan["locations"]["human_q3"] += min(needed, len(people))
     plan["locations"]["admitted"] += max(0, needed - len(people))
@@ -1181,7 +1173,7 @@ def screen(workers: int = 6, device: str = "auto", batch: str = BATCH, log=print
     measured = _measure(
         rows, directory, CANDIDATE_RESOLUTION, CANDIDATE_SUPERSAMPLE, workers, device, log
     )
-    _write_jsonl(screened_path(batch), measured)
+    jsonl.write(screened_path(batch), measured)
     passing = [row for row in measured if _passes_screen(row)]
     log(f"[screen] {len(passing)} of {len(measured)} attempts are worth confirming")
     return measured
@@ -1235,7 +1227,7 @@ def confirm(workers: int = 6, device: str = "auto", batch: str = BATCH, log=prin
             continue
         leveled = (directory / picture).parent / f"{Path(picture).stem}.leveled"
         row["leveled"] = str(leveled) if leveled.is_dir() else None
-    _write_jsonl(confirmed_path(batch), measured)
+    jsonl.write(confirmed_path(batch), measured)
     served = [row for row in measured if serves(row)]
     log(f"[confirm] {len(served)} of {len(measured)} clear both cuts on the sheet render")
     return measured
@@ -1300,7 +1292,7 @@ def select(rows_per_kind: int = ROWS_PER_KIND, batch: str = BATCH, log=print) ->
     for kind in KINDS:
         chosen = [row for cell, rows in taken.items() if cell[0] == kind for row in rows]
         chosen.sort(key=lambda row: (targets().index(row["target"]), -float(row["share"])))
-        plans[kind] = _write_jsonl(sheet_plan_path(kind, batch), [_unit(row) for row in chosen])
+        plans[kind] = jsonl.write(sheet_plan_path(kind, batch), [_unit(row) for row in chosen])
         log(f"[select] {kind}: {plans[kind]} of {rows_per_kind} rows")
     if shortfall:
         log(f"[select] {sum(shortfall.values())} row(s) short in {len(shortfall)} cell(s)")
@@ -1422,7 +1414,7 @@ def _record(taken: dict, summary: dict, batch: str) -> None:
                         "candidate": row.get("candidate"),
                     }
                 )
-        _write_jsonl(directory / f"{kind}.jsonl", rows)
+        jsonl.write(directory / f"{kind}.jsonl", rows)
     _write_json(
         directory / "batch.json",
         {
@@ -1622,7 +1614,7 @@ def probe_knobs(sample: int = 120, batch: str = BATCH, seed: int = SEED, log=pri
         if index % 25 == 0 or index == len(drawn):
             log(f"[knobs] {index}/{len(drawn)}, {time.time() - started:.0f}s")
     shutil.rmtree(where_pictures, ignore_errors=True)
-    _write_jsonl(work_dir(batch) / "knobs.jsonl", rows)
+    jsonl.write(work_dir(batch) / "knobs.jsonl", rows)
     return {
         "grid": [{"cycles": c, "phase": round(p, 4)} for c, p in KNOB_GRID],
         "probeable": len(missed),

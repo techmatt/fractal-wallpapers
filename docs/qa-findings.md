@@ -94,12 +94,6 @@ of the style ones is `fractal-wallpapers style sweep` (`data/styles/CHECKS.md`'s
   records the choice). Recommend leaving it as recorded. *(Matt's call;* chrome_whorl's
   twin of this took its kept soft reading as its default, 087.)
 
-- **Re-filing a keep with `style keep --as` under a second copy leaves the first entry
-  empty** (113): the keeps move to the new entry, the old one stays as a no-keeps
-  (trial) entry and its map copy stays admitted, and shown captions still name the old
-  map. Only a re-file does it; recommend `style delete`-style cleanup of an entry left
-  with no keeps when it was itself a `--as` copy, if re-filing ever becomes routine.
-
 ### Won't fix
 
 - `style sweep` raises `slow` on `bronze_packing`, and on a phoenix seat of

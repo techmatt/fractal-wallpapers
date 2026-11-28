@@ -48,10 +48,12 @@ entry["image"]))`; the id, record and catalog stay as they are.
 
 **A try-again against a showcase cell** (108) is the same route from a picker's renders
 sidecar: the cell's row in `artifacts/pickers/showcase_g<N>/renders.jsonl` holds its
-`location` and `stack` as drawn (entry values in); write that stack with the change as a
-draft `.json` and the location to a file, `style render <draft> --location <file>`, and
-picker the redraw beside the cell. A kept reading lands under the lever rule
-(`data/styles/PALETTES.md`); a cell's entry is its `colormap`, never parsed from a label.
+`location` and `stack` as drawn (entry values in). `style render --from-key
+showcase_g<N>/<key>` redraws it byte for byte (120 read one cell identical), and with
+`--set /<pointer>=<value>`, `--knob` or `--colormap` the change; picker the redraw beside
+the cell. A kept reading lands under the lever rule (`data/styles/PALETTES.md`); a cell's
+entry is its `colormap`, never parsed from a label. A reading kept as a mode of its own is
+`style keep <drawn mode> <choices> --mode-as <new mode>` ([`moved_to`]).
 """
 
 from __future__ import annotations
@@ -181,6 +183,12 @@ def kept(
             drawn = renders.get(key)
             if drawn is None:
                 raise KeepError(f"{picker}: no render row for kept key '{key}'")
+            if drawn.get("colormap_file"):
+                # A scouting map read from a file: a keep in it is a keep in no library map.
+                raise KeepError(
+                    f"{picker}: '{key}' was drawn in a map from a file "
+                    f"({drawn['colormap_file']}); admit it (`palettes add`) and draw it again"
+                )
             image = Path(option["image"])
             ident = f"{picker}/{image.with_suffix('').as_posix()}"
             render: dict[str, Any] = {"location": drawn["location"]}
@@ -351,6 +359,30 @@ def filed_as(keeps: list[dict[str, Any]], as_map: str) -> str:
     return source
 
 
+def moved_to(
+    keeps: list[dict[str, Any]], stacks: dict[str, dict[str, Any]], mode: str, drew: str
+) -> dict[str, dict[str, Any]]:
+    """File a round's kept tiles under another mode, `--mode-as`: each keep's stack
+    renamed to it (a stack's `name` is its mode's), keyed afresh; the stacks they name.
+
+    What 111 wrote a renders sidecar by hand for: a reading of mode `drew` (its log
+    transform) kept as a new mode of its own, whose style file is that reading's stack.
+    A named mode's baseline is no reading of `drew` and is refused.
+    """
+    if not keeps:
+        raise KeepError(f"--mode-as {mode}: the choices keep nothing for {drew}")
+    if any("style" not in entry["render"] for entry in keeps):
+        raise KeepError(f"--mode-as {mode} files style renders; a named mode's baseline is kept")
+    moved: dict[str, dict[str, Any]] = {}
+    for entry in keeps:
+        render = entry["render"]
+        stack = {**stacks[render["stack"]], "name": mode}
+        name = stack_key(mode, stack)
+        moved[name] = stack
+        render.update(style=mode, stack=name)
+    return moved
+
+
 def stay_filed(keeps: list[dict[str, Any]], record: Path) -> None:
     """A keep an earlier `--as` filed under a map copy stays there when the same picker is
     kept again without it: its recorded map wins over the map it was drawn in, so a re-run
@@ -365,11 +397,62 @@ def stay_filed(keeps: list[dict[str, Any]], record: Path) -> None:
             render["colormap"] = before["colormap"]
 
 
-def copy_map(source: str, as_map: str, mode: str, directory: Path | None = None) -> str | None:
+def ledger_counts() -> dict | None:
+    """The ledger tally an admission reads (`produced.tally`, ~20 s), or None when the
+    ledger cannot be read: what `style keep --batch` reads once for all its copies."""
+    from fractal_wallpapers.palettes import produced
+
+    try:
+        counts, _read = produced.tally()
+    except produced.ProducedError:
+        return None
+    return counts
+
+
+def is_copy(name: str, directory: Path | None = None) -> bool:
+    """Whether the library's map `name` is a copy `style keep --as` made (its `source`)."""
+    from fractal_wallpapers.palettes import admit
+
+    path = admit.library_dir(directory) / f"{name}.json"
+    if not path.is_file():
+        return False
+    source = str(json.loads(path.read_text(encoding="utf-8")).get("source", ""))
+    prefix, _, suffix = copy_source(name).partition("{map}")
+    return source.startswith(prefix) and source.endswith(suffix.split("{mode}")[-1])
+
+
+def release_copies(maps: list[str]) -> list[str]:
+    """Take out of the library each `--as` copy whose entry a re-filed keep left empty
+    (`palettes remove`'s whole removal); what happened to each. A map that is no copy
+    stays, as does one still drawn in or grouped beyond itself, said so."""
+    from fractal_wallpapers.palettes import admit
+
+    out = []
+    for name in maps:
+        if not is_copy(name):
+            out.append(f"{name}'s empty entry left the palette set (the map stays: no copy)")
+            continue
+        try:
+            admit.remove(name)
+        except admit.AddError as why:
+            out.append(f"{name}'s entry is empty but its copy stays: {why}")
+            continue
+        out.append(f"{name} removed: its entry was left empty by the re-filing")
+    return out
+
+
+def copy_map(
+    source: str,
+    as_map: str,
+    mode: str,
+    directory: Path | None = None,
+    counts_of=ledger_counts,
+) -> str | None:
     """Admit `as_map` to the library as a copy of `source` (`palettes add`'s whole
     admission: carriers, produced table, groups row); what it did, or None when the
-    library holds that copy already. A map of that name with other stops is refused."""
-    from fractal_wallpapers.palettes import admit, library_import, produced
+    library holds that copy already. A map of that name with other stops is refused.
+    `counts_of` reads the ledger tally; a batch passes one that reads it once."""
+    from fractal_wallpapers.palettes import admit, library_import
 
     where = directory or admit.library_dir()
     original = read_json(where / f"{source}.json", f"library map {source}")
@@ -389,11 +472,7 @@ def copy_map(source: str, as_map: str, mode: str, directory: Path | None = None)
     }
     target.write_text(library_import.text_of(document), encoding="utf-8", newline="\n")
     try:
-        try:
-            counts, _read = produced.tally()
-        except produced.ProducedError:
-            counts = None
-        report = admit.run(target, directory=directory, counts=counts)
+        report = admit.run(target, directory=directory, counts=counts_of())
     except Exception:
         target.unlink(missing_ok=True)
         raise
@@ -411,6 +490,9 @@ def keep(
     record: Path | None = None,
     catalog: bool = True,
     as_map: str | None = None,
+    mode_as: str | None = None,
+    keys: list[str] | None = None,
+    counts_of=ledger_counts,
 ) -> dict[str, Any]:
     """Record a picker's keeps for style `name` and copy (or redraw) their pictures.
 
@@ -422,7 +504,14 @@ def keep(
 
     `as_map` files the keeps under a copy of the map they were drawn in ([`filed_as`],
     [`copy_map`]): a re-tuned reading kept beside its map's own becomes an entry of its
-    own, its values read off its drawn stack, entries still keyed by map.
+    own, its values read off its drawn stack, entries still keyed by map. A re-filing that
+    leaves an earlier copy's entry empty takes that copy out (`released`).
+
+    `mode_as` files them under another mode instead ([`moved_to`]): `name`'s keys, as
+    `style keep <name>` picks them, kept into `mode_as`'s record, palette set and folder;
+    its style file must exist. `keys`, when given, keeps only those of the picked keys
+    (one reading of a picker kept several ways in a `--batch`). `counts_of` is
+    [`copy_map`]'s.
     """
     from fractal_wallpapers import engine, styles
 
@@ -430,6 +519,14 @@ def keep(
     # A style merged into a mode keeps under the mode: its picker's rows are still
     # scoped by the name it was drawn under.
     mode = document["name"]
+    try:
+        target = styles.load(mode_as) if mode_as else document
+    except styles.StyleError as why:
+        # The refusal's first clause: a missing style's lists every style there is.
+        reason = str(why).split(";")[0]
+        raise KeepError(f"--mode-as {mode_as}: {reason} (write its style file first)") from None
+    if mode_as and target["name"] == mode:
+        raise KeepError(f"--mode-as {mode_as} is {name}'s own mode; leave it out")
     choices = read_json(choices_path, "choices file")
     if (
         not isinstance(choices, dict)
@@ -442,8 +539,18 @@ def keep(
     renders = read_renders(renders_path or manifest_path.parent / style_picker.SIDECAR_NAME)
     others = left_to(choices, name, renders)
     choices = rows_of(choices, name, renders)
+    if keys is not None:
+        picked = {key for row in choices["rows"] for key in row["keys"]}
+        missing = sorted(set(keys) - picked)
+        if missing:
+            raise KeepError(f"{name}: the choices keep no {', '.join(missing)} for it")
+        rows = [{**row, "keys": [k for k in row["keys"] if k in keys]} for row in choices["rows"]]
+        choices = {**choices, "rows": [row for row in rows if row["keys"]]}
     keeps, stacks = kept(choices, manifest, renders, manifest_path.parent)
     source = filed_as(keeps, as_map) if as_map else None
+    if mode_as:
+        stacks = moved_to(keeps, stacks, target["name"], mode)
+        document, mode = target, target["name"]
 
     folder = folder or keeps_folder(mode)
     # Only a keep into the tracked record moves the tracked catalog: a test's scratch
@@ -456,7 +563,7 @@ def keep(
     if not reference.is_file():
         raise KeepError(f"no reference picture at {reference}")
     # After the last refusal: a refused keep leaves no map copy admitted to the library.
-    copied_map = copy_map(source, as_map, mode) if as_map and catalog else None
+    copied_map = copy_map(source, as_map, mode, counts_of=counts_of) if as_map and catalog else None
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy2(reference, folder / reference.name)
 
@@ -481,8 +588,10 @@ def keep(
     }
     with record.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps(written, indent=2, ensure_ascii=False) + "\n")
-    added = palettes_from(mode, keeps, merged["stacks"]) if catalog else None
+    left: list[str] = []
+    added = palettes_from(mode, keeps, merged["stacks"], left=left) if catalog else None
     return {
+        "released": release_copies(left),
         "record": record,
         "folder": folder,
         "kept": len(keeps),
@@ -497,11 +606,16 @@ def keep(
 
 
 def palettes_from(
-    mode: str, keeps: list[dict[str, Any]], stacks: dict[str, Any], path: Path | None = None
+    mode: str,
+    keeps: list[dict[str, Any]],
+    stacks: dict[str, Any],
+    path: Path | None = None,
+    left: list[str] | None = None,
 ) -> list[str] | None:
     """Lay kept tiles' maps into the mode's palette set in `catalog.json`; the maps new to
     it, or None when the mode has no catalog row yet (step 10 writes it, then `style
-    palettes <mode> --sync` reads every keep in)."""
+    palettes <mode> --sync` reads every keep in). `left` gains each map whose entry a
+    re-filed keep left empty, and so dropped (`style_palettes.add_keeps`)."""
     from fractal_wallpapers import style_catalog, style_palettes, styles
 
     path = path or style_catalog.catalog_path()
@@ -513,7 +627,7 @@ def palettes_from(
         return None
     document = styles.load(mode)
     empty = not row.get("palettes")
-    added = style_palettes.add_keeps(row, document["style"], keeps, stacks)
+    added = style_palettes.add_keeps(row, document["style"], keeps, stacks, left)
     if empty:
         # A new row's set: the map the stack was fitted with is its default.
         suggested = document["suggested_colormap"]

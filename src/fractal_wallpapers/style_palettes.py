@@ -279,6 +279,7 @@ def add_keeps(
     stack: dict[str, Any],
     keeps: list[dict[str, Any]],
     stacks: dict[str, dict[str, Any]],
+    left: list[str] | None = None,
 ) -> list[str]:
     """Lay a round's keeps into the row's palette set; the maps newly in it.
 
@@ -286,9 +287,12 @@ def add_keeps(
     lacks it, with the values its drawn stack holds against the mode's (none when the
     tile was a formulation of another structure: the keep's record holds that stack).
     A baseline tile (a named mode's render) is no palette of this mode's. A keep filed
-    under another map than before (`style keep --as`) leaves the entry it was in.
+    under another map than before (`style keep --as`) leaves the entry it was in, and an
+    entry that leaves empty goes (only kept palettes are saved), its map put in `left`;
+    the default entry, the stack's own, stays kept or not, as does a scored one.
     """
     added = []
+    held = {id(entry) for entry in row.get("palettes", []) if entry.get("keeps")}
     palettes = row.setdefault("palettes", [])
     for keep in keeps:
         render = keep["render"]
@@ -308,6 +312,20 @@ def add_keeps(
                 other["keeps"].remove(keep["id"])
         if keep["id"] not in entry["keeps"]:
             entry["keeps"].append(keep["id"])
+    # A scored entry stays even emptied: its score is Matt's, and the row's own `score`
+    # is its best entry's (`check_row`), so dropping it is his call, not a re-filing's.
+    emptied = [
+        entry
+        for entry in palettes[1:]
+        if id(entry) in held
+        and not entry.get("keeps")
+        and entry["colormap"] not in added
+        and "score" not in entry
+    ]
+    for entry in emptied:
+        palettes.remove(entry)
+        if left is not None:
+            left.append(entry["colormap"])
     return added
 
 

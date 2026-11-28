@@ -346,3 +346,46 @@ def test_the_cli_parses_scout_picker_sheet_draft_and_the_identity_battery():
     assert sheet.what == "sheet" and sheet.sources == ["drafts"] and sheet.tile_width == 640
     battery = parser.parse_args(["identity", "t"])
     assert battery.threads == 2 and battery.workers == 3
+
+
+def test_render_log_and_sidecar_rows_carry_their_schema(tmp_path):
+    """110: the JSONL convention's `schema` field, missing from both until 120."""
+    png = tmp_path / "drawn" / "a.png"
+    png.parent.mkdir()
+    png.write_bytes(b"")
+    row = style_picker.log_row(png, {"family": {}}, "yas", "yas", [16, 10], 1, {})
+    assert next(iter(row)) == "schema" and row["schema"] == style_picker.SCHEMA
+    assert "colormap_file" not in row
+    filed = style_picker.log_row(png, {}, "yas", "m", [16, 10], 1, {}, colormap_file="x/m.json")
+    assert filed["colormap_file"] == "x/m.json"
+    from PIL import Image
+
+    Image.new("RGB", (16, 10)).save(png)
+    style_picker.append_log([row], png.parent)
+    plan = {"name": "p", "rows": [{"id": "r", "options": [{"picture": str(png), "key": "k"}]}]}
+    done = style_picker.build(plan, tmp_path / "picker", tmp_path)
+    (side,) = [
+        json.loads(line) for line in done["renders"].read_text(encoding="utf-8").splitlines()
+    ]
+    assert list(side)[:2] == ["schema", "key"] and "picture" not in side
+
+
+def test_from_key_reads_one_picker_cell(tmp_path):
+    folder = tmp_path / "pickers" / "p"
+    folder.mkdir(parents=True)
+    rows = [{"key": "a", "style": "yas"}, {"key": "b", "style": "yas", "colormap": "hsv"}]
+    (folder / style_picker.SIDECAR_NAME).write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+    assert style_picker.sidecar_row(f"{folder.as_posix()}/b")["colormap"] == "hsv"
+    seen = []
+    resolve = lambda where: seen.append(where) or folder  # noqa: E731
+    assert style_picker.sidecar_row("p/a", resolve=resolve)["key"] == "a"
+    assert seen == ["artifacts/pickers/p"], "a bare picker name is a picker folder's"
+    windows = str(folder).replace("/", "\\") + "\\b"
+    assert style_picker.sidecar_row(windows)["key"] == "b", "a folder typed with backslashes"
+    for bad, why in (("p", "takes"), (f"{folder.as_posix()}/zz", "no row"), ("q/a", "no renders")):
+        with pytest.raises(style_picker.PickerError, match=why):
+            style_picker.sidecar_row(bad, resolve=lambda where: tmp_path / where)
+    args = cli.build_parser().parse_args(["style", "render", "--from-key", "p/a", "--set", "/x=1"])
+    assert args.name is None and args.from_key == "p/a" and args.set == ["/x=1"]

@@ -146,6 +146,7 @@ import json
 import time
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import page, release
 from fractal_wallpapers.labeling import gallery_grade
 from fractal_wallpapers.labeling import store as label_store
@@ -311,14 +312,6 @@ def _read_jsonl(path: Path) -> list[dict]:
     if not path.is_file():
         return []
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
-
-
-def _write_jsonl(path: Path, rows) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    return path
 
 
 def _write_json(path: Path, document: dict) -> Path:
@@ -491,6 +484,8 @@ def population(store=None, log=print) -> dict:
                 "why": why,
             }
         )
+    population_path = _path(store, POPULATION_NAME)
+    jsonl.write(population_path, out)
     record = {
         "schema": SCHEMA,
         "taken_at": label_store.now(),
@@ -510,7 +505,7 @@ def population(store=None, log=print) -> dict:
         "rungs": _counted(out),
         "undecided": sum(1 for row in out if row["rung"] is None),
         "with_mode_params": sum(1 for row in out if row["mode_params"]),
-        "path": str(_write_jsonl(_path(store, POPULATION_NAME), out)),
+        "path": str(population_path),
         "seconds": round(time.time() - began, 1),
     }
     log(f"[population] {len(out):,} wallpaper(s); {record['rungs']}")
@@ -628,6 +623,8 @@ def fates(stamp: str, store=None, log=print) -> dict:
         row["explained"] = verdict
         seat = seats.get(row["location"] or "")
         row["seat"] = None if seat is None else _seat_of(seat, seat_rows, fine)
+    population_path = _path(store, POPULATION_NAME)
+    jsonl.write(population_path, rows)
     out = {
         "schema": SCHEMA,
         "taken_at": label_store.now(),
@@ -639,7 +636,7 @@ def fates(stamp: str, store=None, log=print) -> dict:
         "places_held": sum(1 for row in rows if row.get("seat")),
         "places_empty": sum(1 for row in rows if not row.get("seat")),
         "same_place": sum(1 for row in rows if row["explained"] == solve.SAME_PLACE),
-        "path": str(_write_jsonl(_path(store, POPULATION_NAME), rows)),
+        "path": str(population_path),
         "seconds": round(time.time() - began, 1),
     }
     _write_json(_path(store, FATES_NAME), out)
@@ -881,6 +878,8 @@ def competitors(stamp: str, store=None, log=print) -> dict:
     paired = [row for row in rows if row.get("competitor")]
     distinct = {row["competitor"]["key"] for row in paired}
     _dress(paired, distinct)
+    population_path = _path(store, POPULATION_NAME)
+    jsonl.write(population_path, rows)
     out = {
         "schema": SCHEMA,
         "taken_at": label_store.now(),
@@ -903,7 +902,7 @@ def competitors(stamp: str, store=None, log=print) -> dict:
             1 for row in paired if (row["competitor"] or {}).get("enough")
         ),
         "one_removal_is_never_enough_is": SCHEMA_NOTES["one_removal_is_never_enough_is"],
-        "path": str(_write_jsonl(_path(store, POPULATION_NAME), rows)),
+        "path": str(population_path),
         "seconds": round(time.time() - began, 1),
     }
     _write_json(_path(store, COMPETITORS_NAME), out)
@@ -1232,6 +1231,7 @@ def render(store=None, workers: int = WORKERS, log=print) -> dict:
         for key in sorted(wanted)
         if key in made or key in already
     ]
+    jsonl.write(written, held)
     record = {
         "schema": SCHEMA,
         "taken_at": label_store.now(),
@@ -1250,7 +1250,7 @@ def render(store=None, workers: int = WORKERS, log=print) -> dict:
         "not_in_the_ledger": sorted(key for key in wanted if key not in ledger),
         "killed": leg.get("killed", 0),
         "not_started": len(leg.get("not_started", [])),
-        "path": str(_write_jsonl(written, held)),
+        "path": str(written),
         "seconds": round(time.time() - began, 1),
     }
     log(f"[render] {len(made):,} made, {len(already):,} reused, {len(failed):,} failed")

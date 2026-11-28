@@ -148,11 +148,13 @@ def repeats(style: dict[str, Any]) -> bool:
     )
 
 
-def is_cyclic(colormap: str) -> bool:
-    """Whether a colormap's file says it meets itself."""
-    path = colormap_dir() / f"{colormap}.json"
+def is_cyclic(colormap: str, folder: Path | None = None) -> bool:
+    """Whether a colormap's file says it meets itself: the library's, or `folder`'s (a map
+    `style render --colormap <file>` reads from a path)."""
+    folder = folder or colormap_dir()
+    path = folder / f"{colormap}.json"
     if not path.is_file():
-        raise StyleError(f"no colormap '{colormap}' under {colormap_dir()}")
+        raise StyleError(f"no colormap '{colormap}' under {folder}")
     return json.loads(path.read_text(encoding="utf-8")).get("kind") == "cyclic"
 
 
@@ -384,12 +386,65 @@ def knob_writes(knob: dict[str, Any], value: float) -> list[tuple[str, float]]:
     return out
 
 
-def check_public(document: dict[str, Any]) -> list[str]:
+#: Fewer pictures than this across a knob's whole range reads as a switch, not a slider:
+#: [`stepped`]'s warning.
+STEPPED_FEWEST = 3
+
+
+def steps_of(knob: dict[str, Any], node: Any, key: Any, scale: float, offset: float) -> int | None:
+    """How many different pictures one knob target draws across the knob's range, when the
+    member is stepped; None for a member that takes the number as it is.
+
+    An integer member ([`INTEGER_MEMBERS`]) draws one picture per whole number the
+    written value rounds to. A mosaic's `smallest` only matters where a cell's edge
+    (halved from its root's, `roots` in the engine's post stage) crosses it, so a range spanning a
+    factor of two draws about two pictures (108's dropped `finest`, [0.002, 0.004]).
+    """
+    import math
+
+    low, high = sorted(scale * bound + offset for bound in knob["range"])
+    if key in INTEGER_MEMBERS:
+        return abs(round(high) - round(low)) + 1
+    if key == "smallest" and isinstance(node, dict) and node.get("kind") == "mosaic":
+        if low <= 0:
+            return None
+        return math.floor(math.log2(high / low) + 1e-9) + 1
+    return None
+
+
+def stepped(document: dict[str, Any]) -> list[str]:
+    """Each public knob whose whole range draws fewer than [`STEPPED_FEWEST`] pictures
+    because the member it writes is stepped: a warning, never a refusal (a two-way
+    switch may be meant), so `style knobs` prints it and no check fails on it."""
+    out = []
+    for knob in (document.get("public") or {}).get("knobs") or []:
+        if knob_shape(knob) is not None:
+            continue
+        for pointer, scale, offset in knob_targets(knob):
+            counts = [
+                steps_of(knob, node, key, scale, offset)
+                for node, key in targets(document["style"], pointer)
+            ]
+            fewest = min((c for c in counts if c is not None), default=None)
+            if fewest is not None and fewest < STEPPED_FEWEST:
+                out.append(
+                    f"knob '{knob['name']}': {pointer} is stepped, so its range "
+                    f"{knob['range'][0]:g}..{knob['range'][1]:g} draws about {fewest} "
+                    f"picture{'s' if fewest != 1 else ''}"
+                )
+                break
+    return out
+
+
+def check_public(document: dict[str, Any], warnings: list[str] | None = None) -> list[str]:
     """Each way a style's `public` block disagrees with its stack; empty when it holds.
 
     A knob's `default` is the kept version, so every value it writes at its default must
-    be the stack's own, and the default must lie in its `range`.
+    be the stack's own, and the default must lie in its `range`. `warnings`, when given,
+    gains [`stepped`]'s: knobs that hold but draw too few pictures to be a slider.
     """
+    if warnings is not None:
+        warnings += stepped(document)
     problems = []
     knobs = (document.get("public") or {}).get("knobs") or []
     seen = set()
@@ -470,6 +525,8 @@ def spec_of(
     output: Path,
     colormap: str | None = None,
     knobs: dict[str, float] | None = None,
+    folder: Path | None = None,
+    sets: list[tuple[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The engine spec drawing one location record in a style.
 
@@ -482,6 +539,11 @@ def spec_of(
     `knobs` are turned after the record's projection is laid over the stack, so a knob
     asked for wins over a record that carries the same member (a log-polar record's
     `turns` under a `turns` knob).
+
+    `folder` is where the map is read from when it is not the library's (`style render
+    --colormap <file>`: a scouting map drawn without being written into `data/palettes/`).
+    `sets` (`style render --set`, [`with_sets`]) are written after the projection and
+    before the knobs, so a set member wins over the record's and a knob over both.
     """
     from fractal_wallpapers import locations
 
@@ -489,9 +551,51 @@ def spec_of(
     spec.pop("mode", None)
     name = colormap or document["suggested_colormap"]
     spec["colormap"] = name
+    if folder is not None:
+        spec["colormap_dir"] = str(folder)
     spec["style"] = projected(document["style"], row)
+    if sets:
+        spec["style"] = with_sets(spec["style"], sets)
     if knobs:
         spec["style"] = with_knobs({**document, "style": spec["style"]}, knobs)["style"]
-    if repeats(spec["style"]) and not is_cyclic(name):  # the stack as turned, as the module
+    # The stack as turned, as the module reads it.
+    if repeats(spec["style"]) and not is_cyclic(name, folder):
         spec["palette"] = {"mirror": True}
     return spec
+
+
+def parse_sets(pairs: list[str] | None) -> list[tuple[str, Any]]:
+    """`--set POINTER=VALUE` arguments as `[(pointer, value)]`: the value is JSON when it
+    reads as JSON (`4`, `true`, `"log"`, `{...}`), else the text as written (`log`)."""
+    out = []
+    for pair in pairs or []:
+        pointer, sep, text = pair.partition("=")
+        if not sep or not pointer.strip().startswith("/"):
+            raise StyleError(f"--set takes /POINTER=VALUE (a knob pointer); got '{pair}'")
+        try:
+            value = json.loads(text)
+        except ValueError:
+            value = text
+        out.append((pointer.strip(), value))
+    return out
+
+
+def with_sets(stack: dict[str, Any], changes: list[tuple[str, Any]]) -> dict[str, Any]:
+    """A copy of the stack with each `(pointer, value)` written: every member the pointer
+    names (a `*` step as a knob's), or, where it names none, a new member under each
+    object its parent pointer names (`/layers/*/channel/transform` adds one). Refuses a
+    pointer that reaches nothing either way."""
+    import copy
+
+    stack = copy.deepcopy(stack)
+    for pointer, value in changes:
+        places = targets(stack, pointer)
+        if not places:
+            parent, _, member = pointer.rstrip("/").rpartition("/")
+            holders = [node[key] for node, key in targets(stack, parent)] if parent else [stack]
+            places = [(holder, member) for holder in holders if isinstance(holder, dict)]
+        if not places or any(key in ("", "*") for _, key in places):
+            raise StyleError(f"--set {pointer}: names nothing in the stack")
+        for node, key in places:
+            node[key] = copy.deepcopy(value)
+    return stack

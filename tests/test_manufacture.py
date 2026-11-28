@@ -17,6 +17,7 @@ import pathlib
 
 import pytest
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import manufacture
 from fractal_wallpapers.labeling import finished
 
@@ -176,7 +177,7 @@ def selection(tmp_path, monkeypatch, rows, targets_, rows_per_kind=6):
     monkeypatch.setattr(manufacture, "work_dir", lambda batch=None: tmp_path)
     monkeypatch.setattr(manufacture, "record_dir", lambda batch=None: tmp_path / "record")
     monkeypatch.setattr(manufacture, "targets", lambda: targets_)
-    manufacture._write_jsonl(tmp_path / "confirmed.jsonl", rows)
+    jsonl.write(tmp_path / "confirmed.jsonl", rows)
     monkeypatch.setattr(
         manufacture, "confirmed_path", lambda batch=None: tmp_path / "confirmed.jsonl"
     )
@@ -305,7 +306,7 @@ def test_the_hit_rate_counts_locations_and_never_attempts(tmp_path, monkeypatch)
         for index, share in enumerate((0.01, 0.02, 0.30, 0.03))
     ]
     monkeypatch.setattr(manufacture, "screened_path", lambda batch=None: tmp_path / "s.jsonl")
-    manufacture._write_jsonl(tmp_path / "s.jsonl", rows)
+    jsonl.write(tmp_path / "s.jsonl", rows)
     read = manufacture.hit_rate()
     assert read[TARGETS[0]] == {
         "locations": 1,
@@ -327,7 +328,7 @@ def test_a_swatch_more_than_half_of_whose_locations_fail_is_flagged(tmp_path, mo
         for index, share in enumerate((0.5, 0.01, 0.01, 0.01))
     ]
     monkeypatch.setattr(manufacture, "screened_path", lambda batch=None: tmp_path / "s.jsonl")
-    manufacture._write_jsonl(tmp_path / "s.jsonl", rows)
+    jsonl.write(tmp_path / "s.jsonl", rows)
     assert manufacture.hit_rate()[TARGETS[0]]["probable_defect"]
 
 
@@ -380,7 +381,7 @@ def test_the_probe_says_so_rather_than_returning_a_zero_when_it_can_sweep_nothin
     reading of nought."""
     monkeypatch.setattr(manufacture, "work_dir", lambda batch=None: tmp_path)
     monkeypatch.setattr(manufacture, "screened_path", lambda batch=None: tmp_path / "s.jsonl")
-    manufacture._write_jsonl(tmp_path / "s.jsonl", [screened(share=0.5)])
+    jsonl.write(tmp_path / "s.jsonl", [screened(share=0.5)])
     with pytest.raises(manufacture.ManufactureError, match="nothing for the knob probe"):
         manufacture.probe_knobs()
 
@@ -416,7 +417,7 @@ def planned(tmp_path, monkeypatch, shortfall, people, admitted):
         tmp_path / "plan.json",
         {"seed": 0, "locations": {"wanted": 1, "human_q3": 1, "admitted": 0}, "attempts": 1},
     )
-    manufacture._write_jsonl(tmp_path / "a.jsonl", [screened(attempt=0, key="already_used")])
+    jsonl.write(tmp_path / "a.jsonl", [screened(attempt=0, key="already_used")])
     manufacture._write_json(tmp_path / "selection.json", {"shortfall": shortfall})
     return manufacture.top_up(oversample=1.0, log=lambda _: None)
 
@@ -470,7 +471,7 @@ def built(tmp_path, monkeypatch, served_picture: bytes, cut_on_picture: bytes, c
         manufacture, "confirmed_path", lambda batch=None: tmp_path / "confirmed.jsonl"
     )
     row = screened(picture="pictures/000000.jpg")
-    manufacture._write_jsonl(tmp_path / "confirmed.jsonl", [row])
+    jsonl.write(tmp_path / "confirmed.jsonl", [row])
     made = tmp_path / "work" / "sheet" / "pictures"
     made.mkdir(parents=True)
     (made / "000000.jpg").write_bytes(cut_on_picture)
@@ -489,7 +490,7 @@ def built(tmp_path, monkeypatch, served_picture: bytes, cut_on_picture: bytes, c
         "colormap": unit["colormap"],
         "recipe": unit["recipe"],
     }
-    manufacture._write_jsonl(
+    jsonl.write(
         sheet / "sheet.jsonl",
         [
             {

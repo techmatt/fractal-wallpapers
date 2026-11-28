@@ -75,6 +75,7 @@ import statistics
 import time
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import page as page_module
 from fractal_wallpapers.curation import recipes as recipes_module
 from fractal_wallpapers.curation import release
@@ -249,14 +250,6 @@ def _read_jsonl(path: Path) -> list[dict]:
     if not path.is_file():
         raise MigrationError(f"{path} is not there — run the stage that writes it first")
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
-
-
-def _write_jsonl(path: Path, rows) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    return path
 
 
 def _write_json(path: Path, document: dict) -> Path:
@@ -525,7 +518,8 @@ def derive(store=None, log=print) -> dict:
         )
     overlap = sum(1 for row in rows if row["in_the_candidate_ledger"])
     plain = sum(1 for row in rows if row["plain_candidate_recipe"])
-    path = _write_jsonl(_path(store, RECIPES_NAME), rows)
+    path = _path(store, RECIPES_NAME)
+    jsonl.write(path, rows)
     record = {
         "schema": SCHEMA,
         "taken_at": label_store.now(),
@@ -795,7 +789,8 @@ def render(
                 )
     for row in rows:
         row["in_the_population"] = True
-    path = _write_jsonl(_path(store, RENDERS_NAME), rows + outside)
+    path = _path(store, RENDERS_NAME)
+    jsonl.write(path, rows + outside)
     levelling: dict = {}
     for row in rows:
         name = str(row.get("levelling"))
@@ -920,7 +915,8 @@ def score(store=None, device: str = "auto", batch: int = SCORE_BATCH, log=print)
         }
         for index, key in enumerate(keys)
     ]
-    path = _write_jsonl(_path(store, SCORES_NAME), rows)
+    path = _path(store, SCORES_NAME)
+    jsonl.write(path, rows)
     record = {
         "schema": SCHEMA,
         "taken_at": label_store.now(),

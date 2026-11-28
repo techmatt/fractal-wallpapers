@@ -3,11 +3,12 @@
 `style render` writes a **render log** beside the pictures it draws, `renders.jsonl` in
 the output folder, one row per picture:
 
-    {"picture": "<file name>", "location": {<location record>}, "style": "<name>",
-     "colormap": "<map>", "resolution": [w, h], "supersample": n, "stack": {<as drawn>},
-     "seconds": {"paint": s, "resample": s}, "interior_fraction": f}
+    {"schema": 1, "picture": "<file name>", "location": {<location record>},
+     "style": "<name>", "colormap": "<map>", "resolution": [w, h], "supersample": n,
+     "stack": {<as drawn>}, "seconds": {"paint": s, "resample": s}, "interior_fraction": f}
 
-(the location always named: a record written without `name` takes its picture's).
+(the location always named: a record written without `name` takes its picture's; a map
+drawn from a file, `--colormap <path>`, adds `"colormap_file": "<path>"`).
 
 `style picker <plan.json>` turns pictures into a picker: it converts each to a JPEG under
 the picker's folder, writes the manifest (every row `"kind": "many"`, `"default": []`, so
@@ -43,6 +44,10 @@ SIDECAR_NAME = "renders.jsonl"
 #: JPEG quality for a picker tile: what every style picker so far was built at.
 QUALITY = 92
 
+#: The one schema a render log row and a renders sidecar row carry today (rows written
+#: before 120 carry none and read the same).
+SCHEMA = 1
+
 
 class PickerError(ValueError):
     """A plan that cannot become a picker."""
@@ -58,6 +63,7 @@ def log_row(
     stack: dict[str, Any],
     name: str | None = None,
     report: dict[str, Any] | None = None,
+    colormap_file: str | None = None,
 ) -> dict[str, Any]:
     """One render log row; the location is the record as written, less what drew it.
 
@@ -66,6 +72,7 @@ def log_row(
     takes `name`, the one its picture is named by: a keep's seat is keyed by it (107's
     showcase sidecars wrote none). `report` is the engine's, whose `seconds` and
     `interior_fraction` the row keeps, so a picker's timings outlive its stdout.
+    `colormap_file` is the map's path when it was read from a file, not the library.
     """
     place = {key: value for key, value in location.items() if key != "render"}
     cap = (location.get("render") or {}).get("maxiter")
@@ -74,6 +81,7 @@ def log_row(
     if name and not place.get("name"):
         place["name"] = name
     row = {
+        "schema": SCHEMA,
         "picture": picture.name,
         "location": place,
         "style": style,
@@ -82,6 +90,8 @@ def log_row(
         "supersample": int(supersample),
         "stack": stack,
     }
+    if colormap_file:
+        row["colormap_file"] = colormap_file
     for key in ("seconds", "interior_fraction"):
         if report and key in report:
             row[key] = report[key]
@@ -112,6 +122,28 @@ def records_as_written(path: Path) -> list[dict[str, Any]]:
     if isinstance(whole, list):
         return [row for row in whole if isinstance(row, dict)]
     return [whole] if isinstance(whole, dict) else []
+
+
+def sidecar_row(named: str, resolve=None) -> dict[str, Any]:
+    """The renders sidecar row of one picker cell, named `<picker>/<key>`: what `style
+    render --from-key` redraws. A bare picker name is `artifacts/pickers/<picker>/`; a
+    picker with a folder in it (`<folder>/<picker>/<key>`) is that folder. `resolve` is
+    the CLI's tier-aware `resolve_input`, so an archived picker is still read."""
+    cut = max(named.rfind("/"), named.rfind("\\"))  # a folder typed either way on Windows
+    picker, key = named[: max(cut, 0)], named[cut + 1 :]
+    if cut < 1 or not key:
+        raise PickerError(f"--from-key takes <picker>/<key>, got {named!r}")
+    where = picker if ("/" in picker or "\\" in picker) else f"artifacts/pickers/{picker}"
+    folder = Path(resolve(where)) if resolve else Path(where)
+    path = folder / SIDECAR_NAME
+    if not path.is_file():
+        raise PickerError(f"no renders sidecar at {path}")
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            if row.get("key") == key:
+                return row
+    raise PickerError(f"{path} has no row keyed {key!r}")
 
 
 def read_log(directory: Path) -> dict[str, dict[str, Any]]:
@@ -211,7 +243,8 @@ def build(plan: dict[str, Any], folder: Path, base: Path, resolve=None) -> dict[
             if image is None:
                 image = images[same] = f"{ident}/{key}.jpg"
                 todo.append((picture, folder / image))
-            sidecar.append({"key": key, **{k: v for k, v in drawn.items() if k != "picture"}})
+            rest = {k: v for k, v in drawn.items() if k not in ("picture", "schema")}
+            sidecar.append({"schema": SCHEMA, "key": key, **rest})
             entry = {"key": key, "image": image}
             if option.get("label"):
                 entry["label"] = option["label"]

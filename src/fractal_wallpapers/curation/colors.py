@@ -80,6 +80,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.labeling import store as label_store
 from fractal_wallpapers.palettes import codebook
 
@@ -136,16 +137,6 @@ def manifest_path() -> Path:
     from fractal_wallpapers.paths import repo_root
 
     return repo_root() / "data" / "curation" / "colors" / "census.manifest.json"
-
-
-def _write_jsonl(path: Path, rows) -> int:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    written = 0
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-            written += 1
-    return written
 
 
 def _measured_json(path: Path) -> dict:
@@ -786,7 +777,7 @@ def take(stages=STAGES, log=print) -> dict:
 
     readout["population"] = _population(chosen)
     carried = _carry_forward(readout, rows, chosen, log=log)
-    written = _write_jsonl(rows_path(), rows)
+    written = jsonl.write(rows_path(), rows)
     _write_json(readout_path(), readout)
     manifest = {
         "schema": SCHEMA,

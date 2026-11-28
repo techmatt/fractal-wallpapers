@@ -30,10 +30,11 @@ image*.
 
 from __future__ import annotations
 
-import json
 import random
 from pathlib import Path
 from typing import Any
+
+from fractal_wallpapers import jsonl
 
 #: The narrowest viewport a style render resolves (it iterates in doubles).
 MIN_WIDTH = 1e-9
@@ -307,9 +308,6 @@ def measure(
 
 
 def write(rows: list[dict[str, Any]], path: Path) -> Path:
-    """The draw as a location manifest, one record a line."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    """The draw as a location manifest, one record a line; returns `path`."""
+    jsonl.write(path, rows)
     return path

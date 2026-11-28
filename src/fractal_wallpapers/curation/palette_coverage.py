@@ -67,6 +67,7 @@ import json
 import random
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.palettes import codebook
 
 #: The artifact's schema, carried from the first row.
@@ -142,16 +143,6 @@ def rows_path() -> Path:
 def readout_path() -> Path:
     """The two tables, the false capabilities, and the population each was taken over."""
     return coverage_dir() / "coverage.json"
-
-
-def _write_jsonl(path: Path, rows) -> int:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    written = 0
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-            written += 1
-    return written
 
 
 def _write_json(path: Path, document: dict) -> Path:
@@ -599,7 +590,7 @@ def probe(workers: int = 6, log=print) -> int:
                 f"[probe] {done}/{len(cells)} cells, {len(written)} rows, "
                 f"{time.time() - started:.0f}s"
             )
-    count = _write_jsonl(rows_path(), written)
+    count = jsonl.write(rows_path(), written)
     log(f"[probe] {count} rows in {time.time() - started:.0f}s")
     return count
 

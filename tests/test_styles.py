@@ -303,7 +303,8 @@ def test_the_cli_parses_a_style_render():
         ["style", "render", "floating_on_dreams", "--location", "x.json", "--colormap", "hsv"]
     )
     assert args.handler is cli.style
-    assert args.what == "render" and args.resolution == [2560, 1600]
+    # No size given reads as none: the draw fills the default, or a --from-key cell's own.
+    assert args.what == "render" and args.resolution is None and args.supersample is None
 
 
 @needs_engine
@@ -329,3 +330,107 @@ def test_the_engine_refuses_a_style_beside_a_mode(tmp_path):
     spec["palette"] = {"cycles": 2.0}
     with pytest.raises(RuntimeError, match="each palette"):
         engine.render_report(spec)
+
+
+def test_set_writes_members_and_adds_a_missing_last_one():
+    """108's try-again driver edited stacks by hand; `style render --set` does it."""
+    stack = {"tone": {"median": 0.3}, "layers": [{"channel": {}}, {"channel": {"x": 1}}]}
+    changes = styles.parse_sets(["/tone/median=0.4", "/layers/*/channel/transform=log"])
+    assert changes == [("/tone/median", 0.4), ("/layers/*/channel/transform", "log")]
+    out = styles.with_sets(stack, changes)
+    assert out["tone"]["median"] == 0.4
+    assert [layer["channel"]["transform"] for layer in out["layers"]] == ["log", "log"]
+    assert stack["tone"]["median"] == 0.3, "the stack given is left whole"
+    for bad in (["median=1"], ["/tone"]):
+        with pytest.raises(styles.StyleError, match="--set"):
+            styles.parse_sets(bad)
+    with pytest.raises(styles.StyleError, match="names nothing"):
+        styles.with_sets(stack, [("/nowhere/at/all", 1)])
+
+
+def test_a_set_wins_over_the_records_projection(tmp_path):
+    """The review of 120: a set laid before the projection lost to the record's member."""
+    document = {"style": {"name": "s", "projection": {"log_polar": {"twist": 0.0}}, "layers": []}}
+    document["suggested_colormap"] = "magma"
+    row = {**dict(LOCATION), "projection": {"log_polar": {"twist": 0.21}}}
+    plain = styles.spec_of(row, document, tmp_path / "a.png")
+    assert plain["style"]["projection"]["log_polar"]["twist"] == 0.21
+    moved = styles.spec_of(
+        row, document, tmp_path / "a.png", sets=[("/projection/log_polar/twist", 0.3)]
+    )
+    assert moved["style"]["projection"]["log_polar"]["twist"] == 0.3
+
+
+def test_from_key_draws_the_cells_own_map_file_and_stack(tmp_path):
+    import argparse
+
+    from fractal_wallpapers import locations, style_picker
+    from fractal_wallpapers.cli import style_commands
+
+    (tmp_path / "scout.json").write_text(json.dumps({"kind": "cyclic"}), encoding="utf-8")
+    stack = {**styles.load("yas")["style"], "projection": {"log_polar": {"turns": 7}}}
+    location = {**{k: v for k, v in LOCATION.items() if k != "render"}, "maxiter": 300}
+    cell = {
+        "key": "k",
+        "style": "yas",
+        "location": {**location, "projection": {"log_polar": {"turns": 4}}},
+        "colormap": "scout",
+        "colormap_file": str(tmp_path / "scout.json"),
+        "resolution": [32, 20],
+        "supersample": 1,
+        "stack": stack,
+    }
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "renders.jsonl").write_text(json.dumps(cell) + "\n", encoding="utf-8")
+    args = argparse.Namespace(
+        from_key=f"{(tmp_path / 'p').as_posix()}/k",
+        name=None,
+        colormap=None,
+        colormap_folder=None,
+        resolution=None,
+        supersample=None,
+    )
+    document, (row,), _ = style_commands.render_inputs(args, styles, style_picker, locations)
+    assert (args.colormap, args.colormap_folder) == ("scout", tmp_path)
+    assert args.resolution == [32, 20] and args.supersample == 1
+    row["render"] = {**row["render"], "resolution": [32, 20], "supersample": 1}
+    spec = styles.spec_of(row, document, tmp_path / "a.png", args.colormap, folder=tmp_path)
+    # the drawn stack's turns (a knob's, say) stand: the record's projection is in it already
+    assert spec["style"]["projection"]["log_polar"]["turns"] == 7
+    assert spec["colormap_dir"] == str(tmp_path)
+
+
+def test_a_stepped_knob_is_a_warning_not_a_problem():
+    """108 dropped a `finest` knob on the mosaic's `smallest` that drew two pictures."""
+    knob = {"label": "", "what": "", "default": 0.004, "set": ["/post/0/smallest"]}
+    document = {
+        "style": {"post": [{"kind": "mosaic", "smallest": 0.004}], "arms": 3},
+        "public": {
+            "knobs": [
+                {**knob, "name": "finest", "range": [0.002, 0.004]},
+                {**knob, "name": "wide", "range": [0.001, 0.008], "default": 0.004},
+                {**knob, "name": "arms", "range": [3, 4], "default": 3, "set": ["/arms"]},
+            ]
+        },
+    }
+    warnings = []
+    assert styles.check_public(document, warnings) == []
+    assert [w.split("'")[1] for w in warnings] == ["finest", "arms"]
+    assert "about 2 pictures" in warnings[0]
+
+
+def test_a_colormap_path_reads_that_file(tmp_path):
+    from fractal_wallpapers.cli import style_commands
+
+    assert style_commands.colormap_from("magma") == ("magma", None)
+    assert style_commands.colormap_from(None) == (None, None)
+    path = tmp_path / "scout_teal.json"
+    path.write_text(json.dumps({"kind": "cyclic"}), encoding="utf-8")
+    assert style_commands.colormap_from(str(path)) == ("scout_teal", tmp_path)
+    assert styles.is_cyclic("scout_teal", tmp_path)
+    with pytest.raises(styles.StyleError, match="no colormap file"):
+        style_commands.colormap_from(str(tmp_path / "gone.json"))
+    # the engine refuses a file that calls itself another name: asked before any render
+    (tmp_path / "copy.json").write_text(json.dumps({"name": "magma"}), encoding="utf-8")
+    with pytest.raises(styles.StyleError, match="names itself 'magma'"):
+        style_commands.colormap_from(str(tmp_path / "copy.json"))

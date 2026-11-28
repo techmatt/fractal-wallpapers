@@ -59,7 +59,8 @@ def list_knobs(args: argparse.Namespace) -> int:
     # A merged style's old name reads as its mode at the entry that was it, whose values
     # may move a knob's member off its default: the mode's own file is what is checked.
     own = document if document["name"] == args.name else styles.load(document["name"])
-    problems = styles.check_public(own)
+    warnings: list[str] = []
+    problems = styles.check_public(own, warnings)
     for knob in knobs:
         if styles.knob_shape(knob) is not None:
             continue  # check_public names what is wrong with it, below
@@ -68,6 +69,8 @@ def list_knobs(args: argparse.Namespace) -> int:
         print(f"{'':<16} {knob['what']}")
     for problem in problems:
         print(f"OUT OF STEP: {problem}")
+    for warning in warnings:
+        print(f"STEPPED: {warning}")  # a warning: a switch may be meant, so it never fails
     return 1 if problems else 0
 
 
@@ -286,28 +289,104 @@ def list_references(args: argparse.Namespace) -> int:
     return 0
 
 
+#: The members one `style keep --batch` row may carry, as the flags of one `style keep`.
+BATCH_MEMBERS = ("name", "choices", "as", "mode_as", "keys", "manifest", "renders")
+
+
+def batch_rows(path) -> list[dict]:
+    """A `--batch` file's rows (JSONL, or a JSON list), each checked for its members."""
+    from fractal_wallpapers import style_keeps, style_picker
+
+    try:
+        rows = style_picker.records_as_written(path)
+    except (OSError, ValueError) as unreadable:
+        raise style_keeps.KeepError(f"cannot read the batch {path}: {unreadable}") from None
+    if not rows:
+        raise style_keeps.KeepError(f"the batch {path} holds no rows")
+    for number, row in enumerate(rows, 1):
+        extra = sorted(set(row) - set(BATCH_MEMBERS) - {"schema"})
+        keys = row.get("keys")
+        if keys is not None and not (
+            isinstance(keys, list) and keys and all(isinstance(k, str) for k in keys)
+        ):
+            extra.append("keys is a list of option keys")
+        if extra or not row.get("name") or not row.get("choices"):
+            raise style_keeps.KeepError(
+                f"batch row {number}: a row is name and choices, with as, mode_as, keys, "
+                f"manifest or renders ({', '.join(extra) or 'name or choices missing'})"
+            )
+    return rows
+
+
 def keep_style(args: argparse.Namespace) -> int:
-    """Record a style picker's keeps and copy their pictures beside the reference."""
+    """Record a style picker's keeps and copy their pictures beside the reference; with
+    `--batch`, one keep per row of a file, every `--as` copy sharing one ledger tally."""
+    import functools
+
     from fractal_wallpapers import style_keeps
 
-    named = {
-        key: resolve_input(getattr(args, key)) if getattr(args, key) else None
-        for key in ("manifest", "renders")
-    }
     try:
-        done = style_keeps.keep(
-            args.name,
-            resolve_input(args.choices),
-            manifest_path=named["manifest"],
-            renders_path=named["renders"],
-            as_map=args.as_map,
-        )
+        if args.batch:
+            named = (
+                args.name,
+                args.choices,
+                args.as_map,
+                args.mode_as,
+                args.manifest,
+                args.renders,
+            )
+            if any(named):
+                print("--batch reads every keep from its rows: name nothing else")
+                return 1
+            rows = batch_rows(resolve_input(args.batch))
+        elif not (args.name and args.choices):
+            print("name the style and its choices file, or give --batch")
+            return 1
+        else:
+            rows = [
+                {
+                    "name": args.name,
+                    "choices": args.choices,
+                    "as": args.as_map,
+                    "mode_as": args.mode_as,
+                    "manifest": args.manifest,
+                    "renders": args.renders,
+                }
+            ]
     except style_keeps.KeepError as refusal:
         print(refusal)
         return 1
-    except RuntimeError as refusal:
-        print(str(refusal).removeprefix("engine failed: "))
-        return 1
+    counts_of = functools.cache(style_keeps.ledger_counts)  # one tally for the whole run
+    for number, row in enumerate(rows, 1):
+        if len(rows) > 1:
+            flags = "".join(
+                f" --{k.replace('_', '-')} {row[k]}" for k in ("as", "mode_as") if row.get(k)
+            )
+            print(f"[{number}/{len(rows)}] style keep {row['name']} {row['choices']}{flags}")
+        try:
+            done = style_keeps.keep(
+                row["name"],
+                resolve_input(row["choices"]),
+                manifest_path=resolve_input(row["manifest"]) if row.get("manifest") else None,
+                renders_path=resolve_input(row["renders"]) if row.get("renders") else None,
+                as_map=row.get("as"),
+                mode_as=row.get("mode_as"),
+                keys=row.get("keys"),
+                counts_of=counts_of,
+            )
+        except (style_keeps.KeepError, RuntimeError) as refusal:
+            print(str(refusal).removeprefix("engine failed: "))
+            if number > 1:
+                print(f"stopped at row {number}: the rows before it are kept (re-running merges)")
+            return 1
+        print_kept(done, row)
+    return 0
+
+
+def print_kept(done: dict, row: dict) -> None:
+    """What one `style keep` did: counts, the record, map copies and palette entries."""
+    from fractal_wallpapers import style_keeps
+
     saved = done["kept"] - done["copied"] - done["drawn"]
     already = f", {saved} already saved" if saved else ""
     print(
@@ -325,12 +404,13 @@ def keep_style(args: argparse.Namespace) -> int:
         )
     elif done["palettes"]:
         print(f"new in {done['mode']}'s palette set: {', '.join(done['palettes'])}")
+    for line in done.get("released", []):
+        print(line)
     for other, keys in sorted(done.get("others", {}).items()):
         print(
             f"left to {other} (it drew them): {', '.join(keys)}; "
-            f"run `style keep {other} {args.choices}`"
+            f"run `style keep {other} {row['choices']}`"
         )
-    return 0
 
 
 def delete_style(args: argparse.Namespace) -> int:
@@ -366,11 +446,14 @@ def show_palettes(args: argparse.Namespace) -> int:
     mode = document["name"]
     if args.sync:
         record = style_keeps.read_record(mode)
-        added = style_keeps.palettes_from(mode, record["keeps"], record["stacks"])
+        left: list[str] = []
+        added = style_keeps.palettes_from(mode, record["keeps"], record["stacks"], left=left)
         if added is None:
             print(f"{mode} has no catalog row: write it first (README's step 10)")
             return 1
         print(f"new in {mode}'s set: {', '.join(added) or 'none'}")
+        for line in style_keeps.release_copies(left):
+            print(line)
     rows = styles.catalog_rows()
     row = next((r for r in rows if r["style"] == mode), None)
     if row is None:
@@ -639,19 +722,49 @@ def file_name(text: str) -> str:
     return "".join("_" if ch in '/\\:*?"<>|' else ch for ch in text)
 
 
-def render_style(args: argparse.Namespace) -> int:
-    """Draw one location record, or every row of a manifest, in a style."""
-    from fractal_wallpapers import locations, style_picker, styles
+#: `style render`'s size when neither the arguments nor a `--from-key` cell name one.
+RENDER_RESOLUTION = (2560, 1600)
+RENDER_SUPERSAMPLE = 2
 
-    # A map in the mode's palette set draws with the values tuned for it; a draft is
-    # drawn as written.
-    document = styles.load(args.name)
-    if not args.name.endswith(".json"):
-        document = styles.at_palette(document, args.colormap)
-    knobs = styles.parse_knobs(args.knob)
-    styles.with_knobs(document, knobs)  # refuses a bad knob before any render; spec_of turns them
 
+def colormap_from(named: str | None):
+    """`--colormap`'s map as `(name, folder)`: a library name reads from the library
+    (`folder` None); a path (a `.json`, or anything with a folder in it) reads that file,
+    named by its stem, so a scouting map is drawn without being written into
+    `data/palettes/`. The engine reads `<folder>/<name>.json` and refuses a file whose
+    `name` is not its stem, so that is asked here first."""
+    from pathlib import Path
+
+    from fractal_wallpapers import styles
+
+    if not named or not (named.endswith(".json") or len(Path(named).parts) > 1):
+        return named, None
+    path = resolve_input(named)
+    if not path.is_file():
+        raise styles.StyleError(f"no colormap file at {path}")
     try:
+        called = json.loads(path.read_text(encoding="utf-8")).get("name", path.stem)
+    except (ValueError, AttributeError) as unreadable:
+        raise styles.StyleError(f"the colormap file {path} is not a map: {unreadable}") from None
+    if called != path.stem:
+        raise styles.StyleError(
+            f"the colormap file {path.name} names itself {called!r}: rename one"
+        )
+    return path.stem, path.parent
+
+
+def render_inputs(args: argparse.Namespace, styles, style_picker, locations):
+    """`(document, rows, written)` a render draws: a style and its location records, or a
+    picker cell (`--from-key`: its drawn stack, entry values in, at its location)."""
+    if not args.from_key:
+        if not args.name:
+            raise styles.StyleError("name the style to draw, or redraw a cell with --from-key")
+        document = styles.load(args.name)
+        # A map in the mode's palette set draws with the values tuned for it. A draft is
+        # drawn as written, and so is any stack under a map read from a file, whose stops
+        # are not the library entry's of that name.
+        if not args.name.endswith(".json") and args.colormap_folder is None:
+            document = styles.at_palette(document, args.colormap)
         # Inputs: read through the tiers, where an archived record is still readable.
         if args.location:
             source = resolve_input(args.location)
@@ -659,22 +772,70 @@ def render_style(args: argparse.Namespace) -> int:
         else:
             source = resolve_input(args.manifest)
             rows = locations.read(source, drawing=True)
+        # The records as written: what names a picture and what the render log keeps,
+        # since the read above folds `maxiter` into the render and drops `name` and `note`.
+        written = style_picker.records_as_written(source)
+        return document, rows, written if len(written) == len(rows) else rows
+    try:
+        cell = style_picker.sidecar_row(args.from_key, resolve=resolve_input)
+    except style_picker.PickerError as refusal:
+        raise styles.StyleError(str(refusal)) from None
+    if "style" not in cell:
+        raise styles.StyleError(
+            f"{args.from_key} is a named mode's tile ({cell.get('mode')}): `render` draws it"
+        )
+    try:
+        document = styles.load(cell["style"])
+    except styles.StyleError:
+        if not cell.get("stack"):
+            raise
+        # A deleted mode's cell (112 sheeted them) still draws: its stack is all in the
+        # row, only its knobs and provenance went with the file.
+        document = {"name": cell["style"], "suggested_colormap": cell["colormap"]}
+    if args.name and styles.load(args.name)["name"] != document["name"]:
+        raise styles.StyleError(
+            f"{args.from_key} was drawn in {cell['style']}, not {args.name}: name it, or none"
+        )
+    # The cell's stack as drawn (the entry's values in, knobs turned), never the file's.
+    document = {**document, "style": cell.get("stack") or document["style"]}
+    if not args.colormap and cell.get("colormap_file"):
+        # Drawn from a map file: read it again from there, never the library's namesake.
+        args.colormap, args.colormap_folder = colormap_from(cell["colormap_file"])
+    args.colormap = args.colormap or cell["colormap"]
+    args.resolution = args.resolution or cell["resolution"]
+    args.supersample = args.supersample or cell["supersample"]
+    row = locations.one_location(cell["location"], args.from_key, drawing=True)
+    # The drawn stack has the record's projection laid in already (`styles.projected`),
+    # and a knob turned after it: laid again it would undo that knob.
+    row.pop("projection", None)
+    return document, [row], [cell["location"]]
+
+
+def render_style(args: argparse.Namespace) -> int:
+    """Draw one location record, every row of a manifest, or a picker cell again, in a
+    style."""
+    from fractal_wallpapers import locations, style_picker, styles
+
+    args.colormap, args.colormap_folder = colormap_from(args.colormap)
+    changes = styles.parse_sets(args.set)
+    try:
+        document, rows, written = render_inputs(args, styles, style_picker, locations)
     except locations.LocationError as refusal:
         print(refusal)
         return 1
-    # The records as written: what names a picture and what the render log keeps, since
-    # the read above folds `maxiter` into the render and drops `name` and `note`.
-    written = style_picker.records_as_written(source)
-    if len(written) != len(rows):
-        written = rows
+    folder = args.colormap_folder  # after a cell may have named its own map file
+    styles.with_sets(document["style"], changes)  # refuses a bad pointer before any render
+    knobs = styles.parse_knobs(args.knob)
+    styles.with_knobs(document, knobs)  # refuses a bad knob before any render; spec_of turns them
 
-    resolution, supersample = list(args.resolution), args.supersample
+    resolution = list(args.resolution or RENDER_RESOLUTION)
+    supersample = args.supersample or RENDER_SUPERSAMPLE
     if args.draft:
         resolution, supersample = list(styles.DRAFT_RESOLUTION), styles.DRAFT_SUPERSAMPLE
     for row in rows:
         row["render"] = {**row["render"], "resolution": resolution, "supersample": supersample}
     colormap = args.colormap or document["suggested_colormap"]
-    if args.location:
+    if args.location or args.from_key:
         targets = [resolve_output(args.out)]
         targets[0].parent.mkdir(parents=True, exist_ok=True)
     else:
@@ -687,7 +848,9 @@ def render_style(args: argparse.Namespace) -> int:
         ]
 
     for row, raw, output in zip(rows, written, targets, strict=True):
-        spec = styles.spec_of(row, document, output, colormap=args.colormap, knobs=knobs)
+        spec = styles.spec_of(
+            row, document, output, args.colormap, knobs, folder=folder, sets=changes
+        )
         try:
             report = engine.render_report(spec)
         except RuntimeError as refusal:
@@ -705,6 +868,7 @@ def render_style(args: argparse.Namespace) -> int:
             spec["style"],
             name=raw.get("name") or locations.name_of(row),
             report=report,
+            colormap_file=tracked_name(folder / f"{colormap}.json") if folder else None,
         )
         before = style_picker.read_log(output.parent).get(output.name)
         if before is not None and before.get("stack") != drawn["stack"]:
@@ -907,8 +1071,8 @@ def add_commands(subcommands) -> None:
         help="record a style picker's keeps (data/styles/<name>.keeps.json) and copy their "
         "pictures to fractal-drive-sync/style-keeps/<name>/; re-running merges",
     )
-    keep.add_argument("name", help="the style the picker was for")
-    keep.add_argument("choices", help="the picker's saved <picker>.choices.json")
+    keep.add_argument("name", nargs="?", help="the style the picker was for")
+    keep.add_argument("choices", nargs="?", help="the picker's saved <picker>.choices.json")
     keep.add_argument(
         "--manifest",
         help="the picker manifest (default: the one the choices file names)",
@@ -924,7 +1088,23 @@ def add_commands(subcommands) -> None:
         metavar="MAP",
         help="file the kept tiles (one reading, drawn in one map) under MAP, a copy of that "
         "map admitted to the library if new: the reading becomes an entry of its own, its "
-        "values read off its drawn stack (data/styles/PALETTES.md)",
+        "values read off its drawn stack (data/styles/PALETTES.md); re-filed under a "
+        "second copy, the first copy's emptied entry and map go",
+    )
+    keep.add_argument(
+        "--mode-as",
+        metavar="MODE",
+        help="file the kept tiles (the style's keys, as picked) under MODE instead, for a "
+        "reading that becomes a mode of its own (its style file written first): each stack "
+        "renamed to "
+        "MODE, into MODE's keeps record, palette set and folder, no renders sidecar rewritten",
+    )
+    keep.add_argument(
+        "--batch",
+        metavar="FILE",
+        help="one keep per row of FILE (JSONL: {name, choices, as, mode_as, keys, manifest, "
+        "renders}, `keys` keeping only those of the picked keys), in order, in place of "
+        "NAME and CHOICES: every --as copy shares one ledger tally (~20 s each alone)",
     )
 
     delete = verbs.add_parser(
@@ -1139,7 +1319,12 @@ def add_commands(subcommands) -> None:
         "render",
         help="draw a location record, or each row of a manifest, in a style with any colormap",
     )
-    render.add_argument("name", help="a style name `style list` prints, or a draft .json")
+    render.add_argument(
+        "name",
+        nargs="?",
+        help="a style name `style list` prints, or a draft .json (with --from-key: none, or "
+        "the cell's own style)",
+    )
     where = render.add_mutually_exclusive_group(required=True)
     where.add_argument(
         "--location",
@@ -1151,10 +1336,19 @@ def add_commands(subcommands) -> None:
         metavar="FILE",
         help="a JSONL of location records, one picture per row, into --out-dir",
     )
+    where.add_argument(
+        "--from-key",
+        metavar="PICKER/KEY",
+        help="redraw one picker cell into --out: its renders sidecar row's stack as drawn "
+        "(entry values in), location, map and size, each overridable (--colormap, --knob, "
+        "--set, --resolution, --supersample, --draft); PICKER is a name under "
+        "artifacts/pickers/ or a folder",
+    )
     render.add_argument(
         "--colormap",
         help="any colormap `palettes list` prints (default: the style's suggested one); a map "
-        "in the mode's palette set draws with the values tuned for it",
+        "in the mode's palette set draws with the values tuned for it. A path (a .json) "
+        "reads that map file instead, named by its stem, the stack drawn as it is",
     )
     render.add_argument(
         "--knob",
@@ -1164,18 +1358,30 @@ def add_commands(subcommands) -> None:
         "lists them) inside its range; repeatable",
     )
     render.add_argument(
+        "--set",
+        action="append",
+        metavar="/POINTER=VALUE",
+        help="write one stack member before drawing, a knob pointer (`*` steps match every "
+        "member; a missing last member is added) and a JSON value or plain text, e.g. "
+        "/layers/*/channel/transform=log; repeatable, applied over the record's projection "
+        "and before --knob (Git Bash rewrites a leading /: set MSYS_NO_PATHCONV=1)",
+    )
+    render.add_argument(
         "--resolution",
         nargs=2,
         type=int,
         metavar=("W", "H"),
-        default=[2560, 1600],
-        help="output size in pixels (default: 2560 1600)",
+        default=None,
+        help="output size in pixels (default: {} {}, or a --from-key cell's)".format(
+            *RENDER_RESOLUTION
+        ),
     )
     render.add_argument(
         "--supersample",
         type=int,
-        default=2,
-        help="samples per output pixel, per axis (default: 2)",
+        default=None,
+        help=f"samples per output pixel, per axis (default: {RENDER_SUPERSAMPLE}, or a "
+        "--from-key cell's)",
     )
     render.add_argument(
         "--draft",
@@ -1186,7 +1392,7 @@ def add_commands(subcommands) -> None:
     render.add_argument(
         "--out",
         default="artifacts/style.png",
-        help="the picture, for --location (default: artifacts/style.png)",
+        help="the picture, for --location or --from-key (default: artifacts/style.png)",
     )
     render.add_argument(
         "--out-dir",

@@ -72,6 +72,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import candidate_ledger, recipes, repetition
 from fractal_wallpapers.labeling import store as label_store
 from fractal_wallpapers.paths import tracked_name, under
@@ -582,7 +583,7 @@ def run(
             "`curate gallery-grade score-pool` is what writes the column the bar reads."
         )
     units_planned, plan = plan_of(drawn, seed=seed)
-    _write_jsonl(plan_path(name), units_planned)
+    jsonl.write(plan_path(name), units_planned)
     record = {
         "schema": SCHEMA,
         "taken_at": label_store.now(),
@@ -660,14 +661,6 @@ def run(
 def _write_json(path: Path, payload: dict) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8", newline="\n")
-    return path
-
-
-def _write_jsonl(path: Path, rows: list) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
     return path
 
 

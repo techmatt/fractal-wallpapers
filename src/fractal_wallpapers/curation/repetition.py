@@ -100,6 +100,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import (
     candidate_ledger,
     colorize,
@@ -1147,7 +1148,7 @@ def sheet_plan(name: str, device: str = "auto", log=print) -> dict:
                 }
             )
     for head, units in by_head.items():
-        _write_jsonl(repetition_dir(name) / f"plan.{head}.jsonl", units)
+        jsonl.write(repetition_dir(name) / f"plan.{head}.jsonl", units)
     report = {
         "schema": SCHEMA,
         "name": name,
@@ -1315,14 +1316,6 @@ def _leveled_for(which: str, entry: dict) -> str | None:
     if which != "control":
         return None
     return pool_draw.leveled_dir(entry.get("control_picture"))
-
-
-def _write_jsonl(path: Path, rows: list) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    return path
 
 
 def read(name: str) -> dict:

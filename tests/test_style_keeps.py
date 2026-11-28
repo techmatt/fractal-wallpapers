@@ -292,3 +292,130 @@ def test_a_rerun_without_as_keeps_an_earlier_filing(tmp_path):
     ]
     style_keeps.stay_filed(again, record)
     assert [entry["render"]["colormap"] for entry in again] == ["teal_lifted", "teal"]
+
+
+def test_mode_as_files_a_reading_under_another_mode(tmp_path, places):
+    """111 rewrote a renders sidecar by hand to keep a reading as a new mode."""
+    choices = picker(tmp_path, "style_x_r1", {"shortlist": ["00_m2_somewhere"]})
+    done = style_keeps.keep(
+        "yas",
+        choices,
+        manifest_path=tmp_path / "style_x_r1" / "manifest.json",
+        folder=places["folder"],
+        record=places["record"],
+        mode_as="lit_petals",
+    )
+    assert done["mode"] == "lit_petals" and done["kept"] == 1
+    record = json.loads(places["record"].read_text(encoding="utf-8"))
+    assert record["name"] == "lit_petals"
+    (entry,) = record["keeps"]
+    assert entry["render"]["style"] == "lit_petals"
+    (name, stack), *_ = record["stacks"].items()
+    assert entry["render"]["stack"] == name and name.startswith("lit_petals@")
+    # yas's own stack, renamed: the reading is what was drawn
+    assert stack == {**styles.load("yas")["style"], "name": "lit_petals"}
+    with pytest.raises(style_keeps.KeepError, match="own mode"):
+        style_keeps.keep("yas", choices, record=places["record"], mode_as="yas")
+    with pytest.raises(style_keeps.KeepError, match="write its style file first"):
+        style_keeps.keep("yas", choices, record=places["record"], mode_as="not_yet_a_mode")
+
+
+def test_keys_keeps_only_the_named_reading(tmp_path, places):
+    both = ["00_m2_somewhere", "01_m2_somewhere__hsv"]
+    choices = picker(tmp_path, "style_x_r1", {"shortlist": both})
+    common = {
+        "manifest_path": tmp_path / "style_x_r1" / "manifest.json",
+        "folder": places["folder"],
+        "record": places["record"],
+    }
+    done = style_keeps.keep("yas", choices, keys=["01_m2_somewhere__hsv"], **common)
+    assert done["kept"] == 1
+    (entry,) = json.loads(places["record"].read_text(encoding="utf-8"))["keeps"]
+    assert entry["render"]["colormap"] == "hsv"
+    with pytest.raises(style_keeps.KeepError, match="keep no"):
+        style_keeps.keep("yas", choices, keys=["nope"], **common)
+
+
+def test_a_drawn_from_file_map_is_refused_as_a_keep(tmp_path, places):
+    choices = picker(tmp_path, "style_x_r1", {"shortlist": ["00_m2_somewhere"]})
+    renders = tmp_path / "style_x_r1" / "renders.jsonl"
+    rows = [json.loads(line) for line in renders.read_text(encoding="utf-8").splitlines()]
+    rows[0]["colormap_file"] = "scratch/maps/yas.json"
+    renders.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    with pytest.raises(style_keeps.KeepError, match="map from a file"):
+        run(choices, places)
+
+
+def test_refiling_under_a_second_copy_drops_the_first_entry():
+    """113's deferred 2: a keep filed `--as a` then re-filed `--as b` left entry a empty
+    in the set (and its copy admitted)."""
+    from fractal_wallpapers import style_palettes
+
+    document = styles.load("lit_petals")
+    row = {
+        "style": "lit_petals",
+        "palettes": [
+            {"colormap": "lit_petals", "values": {}, "keeps": []},
+            {"colormap": "lit_petals_a", "values": {}, "keeps": ["p/k"]},
+        ],
+    }
+    keeps = [{"id": "p/k", "render": {"style": "lit_petals", "stack": "s", "colormap": "b"}}]
+    left = []
+    added = style_palettes.add_keeps(row, document["style"], keeps, {"s": document["style"]}, left)
+    assert added == ["b"] and left == ["lit_petals_a"]
+    assert [entry["colormap"] for entry in row["palettes"]] == ["lit_petals", "b"]
+    # the default entry, the stack's own, stays even when no keep is left in it
+    keeps[0]["render"]["colormap"] = "c"
+    row["palettes"][0]["keeps"] = ["p/k"]
+    row["palettes"].remove(row["palettes"][1])
+    style_palettes.add_keeps(row, document["style"], keeps, {"s": document["style"]}, left)
+    assert row["palettes"][0]["colormap"] == "lit_petals"
+    # a scored entry stays emptied: the score is Matt's, and the row's is its best entry's
+    row["palettes"][1:] = [{"colormap": "b", "values": {}, "keeps": ["p/k"], "score": 4}]
+    left.clear()
+    style_palettes.add_keeps(row, document["style"], keeps, {"s": document["style"]}, left)
+    assert left == [] and "b" in [entry["colormap"] for entry in row["palettes"]]
+
+
+def test_a_copy_is_told_from_a_library_map(tmp_path):
+    copy_text = style_keeps.copy_source("teal_b").format(map="teal", mode="m")
+    (tmp_path / "teal_b.json").write_text(json.dumps({"source": copy_text}), encoding="utf-8")
+    (tmp_path / "teal.json").write_text(json.dumps({"source": "a scrape"}), encoding="utf-8")
+    assert style_keeps.is_copy("teal_b", tmp_path)
+    assert not style_keeps.is_copy("teal", tmp_path)
+    assert not style_keeps.is_copy("gone", tmp_path)
+
+
+def test_a_batch_shares_one_ledger_tally(tmp_path, places, monkeypatch):
+    """111: six `--as` copies paid six ~20 s tallies; a batch reads the ledger once."""
+    from fractal_wallpapers import cli
+
+    reads, runs = [], []
+    monkeypatch.setattr(style_keeps, "ledger_counts", lambda: reads.append(1) or {})
+
+    def keep(name, choices, **options):
+        runs.append((name, options["as_map"], options["mode_as"], options["keys"]))
+        options["counts_of"]()  # each row's copy reads the tally
+        return {
+            **{k: 0 for k in ("kept", "copied", "drawn", "total")},
+            **{"record": places["record"], "folder": places["folder"], "mode": name},
+            "palettes": [],
+        }
+
+    monkeypatch.setattr(style_keeps, "keep", keep)
+    batch = tmp_path / "batch.jsonl"
+    rows = [
+        {"name": "yas", "choices": "a.choices.json", "as": "hsv_a", "keys": ["k1"]},
+        {"name": "yas", "choices": "a.choices.json", "as": "hsv_b", "mode_as": "ember_rose"},
+    ]
+    batch.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    args = cli.build_parser().parse_args(["style", "keep", "--batch", str(batch)])
+    assert args.handler(args) == 0
+    assert runs == [("yas", "hsv_a", None, ["k1"]), ("yas", "hsv_b", "ember_rose", None)]
+    assert reads == [1]
+    batch.write_text(json.dumps({"name": "yas", "choices": "c", "colour": "x"}), encoding="utf-8")
+    assert args.handler(args) == 1, "an unknown member is refused before any keep"
+    beside = cli.build_parser().parse_args(
+        ["style", "keep", "--batch", str(batch), "--renders", "r.jsonl"]
+    )
+    assert beside.handler(beside) == 1, "a flag the rows would ignore is refused"
