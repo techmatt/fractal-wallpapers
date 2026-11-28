@@ -336,3 +336,23 @@ def test_the_gallery_starts_each_toggle_from_the_status(tmp_path, monkeypatch):
         assert small.width == style_catalog.REFERENCE_WIDTH
     again = style_catalog.gallery(folder, {"schema": 1, "modes": rows})
     assert again["written"] == 0
+
+
+def test_a_post_stages_opacity_left_out_reads_as_its_default():
+    """111: a keep drawn before a knob spelled the mosaic's `opacity` is reached: the
+    read-back fills each post stage's `opacity` (1.0) as it does a layer's."""
+    stack = {"layers": [{"kind": "palette"}], "post": [{"kind": "mosaic", "opacity": 1.0}]}
+    drawn = {"layers": [{"kind": "palette"}], "post": [{"kind": "mosaic"}]}
+    read = style_catalog._as_read
+    assert style_catalog._differences(read(stack), read(drawn)) == []
+    assert style_catalog._differences(stack, drawn) != []
+
+
+def test_a_layer_the_entry_drops_is_no_difference_from_a_keep_drawn_without_it():
+    """111: filigree_dials' `coarse` was drawn without its ninth layer; its entry writes
+    that layer at opacity 0, the same picture, so the keep is reached."""
+    turned = {"layers": [{"kind": "a", "opacity": 1.0}, {"kind": "b", "opacity": 0}]}
+    keep = {"layers": [{"kind": "a", "opacity": 1.0}]}
+    assert style_catalog._without_dropped(turned, keep) == keep
+    lit = {"layers": [{"kind": "a", "opacity": 1.0}, {"kind": "b", "opacity": 0.5}]}
+    assert style_catalog._without_dropped(lit, keep) == lit

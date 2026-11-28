@@ -3105,6 +3105,70 @@
         {
           "keep": "style_organic_relief_r1/scaled_folds/formulations/f_nocells__01_phoenix-classic_9a93355d_horror_scales",
           "caption": "Bone-gray and dark red folds sweeping through a phoenix spiral's lace on black, fine red veins along the set"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c03/scaled_folds__flint__c03",
+          "caption": "Struck Flint, tone lifted to 0.3, at showcase c03, in Struck Flint (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c03/scaled_folds__lift_more__c03",
+          "caption": "Horror_scales, tone lifted (median 0.092 -> 0.3), lights' ambient up, interior off black, at showcase c03, in horror_scales (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c03/scaled_folds__steel__c03",
+          "caption": "Ember Against Steel, tone lifted to 0.3, at showcase c03, in Ember Against Steel (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c06/scaled_folds__flint__c06",
+          "caption": "Struck Flint, tone lifted to 0.3, at showcase c06, in Struck Flint (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c06/scaled_folds__lift_more__c06",
+          "caption": "Horror_scales, tone lifted (median 0.092 -> 0.3), lights' ambient up, interior off black, at showcase c06, in horror_scales (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c06/scaled_folds__sepia__c06",
+          "caption": "Cmr.sepia, tone lifted to 0.3, at showcase c06, in cmr.sepia (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c06/scaled_folds__steel__c06",
+          "caption": "Ember Against Steel, tone lifted to 0.3, at showcase c06, in Ember Against Steel (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c10/scaled_folds__flint__c10",
+          "caption": "Struck Flint, tone lifted to 0.3, at showcase c10, in Struck Flint (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c10/scaled_folds__lift_more__c10",
+          "caption": "Horror_scales, tone lifted (median 0.092 -> 0.3), lights' ambient up, interior off black, at showcase c10, in horror_scales (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c10/scaled_folds__sepia__c10",
+          "caption": "Cmr.sepia, tone lifted to 0.3, at showcase c10, in cmr.sepia (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c10/scaled_folds__steel__c10",
+          "caption": "Ember Against Steel, tone lifted to 0.3, at showcase c10, in Ember Against Steel (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c11/scaled_folds__flint__c11",
+          "caption": "Struck Flint, tone lifted to 0.3, at showcase c11, in Struck Flint (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c11/scaled_folds__lift_more__c11",
+          "caption": "Horror_scales, tone lifted (median 0.092 -> 0.3), lights' ambient up, interior off black, at showcase c11, in horror_scales (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c11/scaled_folds__steel__c11",
+          "caption": "Ember Against Steel, tone lifted to 0.3, at showcase c11, in Ember Against Steel (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c12/scaled_folds__steel__c12",
+          "caption": "Ember Against Steel, tone lifted to 0.3, at showcase c12, in Ember Against Steel (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/scaled_folds/c17/scaled_folds__steel__c17",
+          "caption": "Ember Against Steel, tone lifted to 0.3, at showcase c17, in Ember Against Steel (try-again)"
         }
       ],
       "public": {
@@ -3120,16 +3184,67 @@
           "colormap": "horror_scales",
           "values": {},
           "keeps": [
-            "style_organic_relief_r1/scaled_folds/formulations/f_nocells__01_phoenix-classic_9a93355d_horror_scales"
+            "style_organic_relief_r1/scaled_folds/formulations/f_nocells__01_phoenix-classic_9a93355d_horror_scales",
+            "style_showcase_try_again_r1/scaled_folds/c06/scaled_folds__lift_more__c06",
+            "style_showcase_try_again_r1/scaled_folds/c10/scaled_folds__lift_more__c10",
+            "style_showcase_try_again_r1/scaled_folds/c11/scaled_folds__lift_more__c11",
+            "style_showcase_try_again_r1/scaled_folds/c03/scaled_folds__lift_more__c03"
           ],
           "score": 3
+        },
+        {
+          "colormap": "Ember Against Steel",
+          "values": {
+            "/interior": {
+              "palette": 0.0
+            },
+            "/layers/4/light/ambient": 0.6,
+            "/layers/5/light/ambient": 0.6
+          },
+          "keeps": [
+            "style_showcase_try_again_r1/scaled_folds/c06/scaled_folds__steel__c06",
+            "style_showcase_try_again_r1/scaled_folds/c10/scaled_folds__steel__c10",
+            "style_showcase_try_again_r1/scaled_folds/c11/scaled_folds__steel__c11",
+            "style_showcase_try_again_r1/scaled_folds/c17/scaled_folds__steel__c17",
+            "style_showcase_try_again_r1/scaled_folds/c03/scaled_folds__steel__c03",
+            "style_showcase_try_again_r1/scaled_folds/c12/scaled_folds__steel__c12"
+          ]
+        },
+        {
+          "colormap": "cmr.sepia",
+          "values": {
+            "/interior": {
+              "palette": 0.0
+            },
+            "/layers/4/light/ambient": 0.6,
+            "/layers/5/light/ambient": 0.6
+          },
+          "keeps": [
+            "style_showcase_try_again_r1/scaled_folds/c06/scaled_folds__sepia__c06",
+            "style_showcase_try_again_r1/scaled_folds/c10/scaled_folds__sepia__c10"
+          ]
+        },
+        {
+          "colormap": "Struck Flint",
+          "values": {
+            "/interior": {
+              "palette": 0.0
+            },
+            "/layers/4/light/ambient": 0.6,
+            "/layers/5/light/ambient": 0.6
+          },
+          "keeps": [
+            "style_showcase_try_again_r1/scaled_folds/c06/scaled_folds__flint__c06",
+            "style_showcase_try_again_r1/scaled_folds/c10/scaled_folds__flint__c10",
+            "style_showcase_try_again_r1/scaled_folds/c11/scaled_folds__flint__c11",
+            "style_showcase_try_again_r1/scaled_folds/c03/scaled_folds__flint__c03"
+          ]
         }
       ],
       "showcase": {
-        "passes": 0,
+        "passes": 6,
         "item": "107",
-        "note": "too dark, try again with lighter palettes and this palette with some techniques to make things less dark overall",
-        "held": "kept for a later try-again pass (Matt, 2026-11-27)"
+        "note": "too dark, try again with lighter palettes and this palette with some techniques to make things less dark overall · try-again (108, landed 111): lift_more as the default (c03, c06, c10, c11); Ember Against Steel (six cells), cmr.sepia (c06, c10) and Struck Flint (c03, c06, c10, c11) as entries"
       }
     },
     {
@@ -3803,6 +3918,10 @@
         {
           "keep": "style_petal_spirals_r1/chrome_whorl/formulations/cwf_cw_soft",
           "caption": "Soft-lit chrome petals whirling out of a small rosette, an amber ember in each seam"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/chrome_whorl/c10/chrome_whorl__p4__c10",
+          "caption": "Tubes every 4 escape steps (was 2), at showcase c10, in tempest_plumes_p4 (try-again)"
         }
       ],
       "public": {
@@ -3843,13 +3962,67 @@
           "keeps": [
             "style_november_r2/chrome_whorl/maps/cw2_map_twilight"
           ]
+        },
+        {
+          "colormap": "tempest_plumes_p4",
+          "values": {
+            "/layers/1/light/period": 4.0,
+            "/layers/2/sheet/period": 4.0
+          },
+          "keeps": [
+            "style_showcase_try_again_r1/chrome_whorl/c10/chrome_whorl__p4__c10"
+          ]
         }
       ],
       "showcase": {
-        "passes": 0,
+        "passes": 1,
         "item": "107",
-        "note": "too high frequency, try again with some techniques to get the same effect but not so high frequency",
-        "held": "kept for a later try-again pass (Matt, 2026-11-27)"
+        "note": "too high frequency, try again with some techniques to get the same effect but not so high frequency · try-again (108, landed 111): p4 as entry tempest_plumes_p4 (c10); log became chrome_whorl_log"
+      }
+    },
+    {
+      "style": "chrome_whorl_log",
+      "score": 2,
+      "status": "publish",
+      "tier": "lab",
+      "item": "111",
+      "reference": "metal-emblem-25.jpg",
+      "references": [
+        "metal-emblem-25.jpg"
+      ],
+      "what": "Polished chrome petals whirling out of a small rosette, one lit tube per two escape bands, an amber ember glowing in each seam, the bands spaced on the log of the escape count so they widen outward.",
+      "variant": "current",
+      "show": [
+        {
+          "keep": "style_showcase_try_again_r1/chrome_whorl/c06/chrome_whorl__log__c06",
+          "caption": "Tubes on the log of the count, 6 bands: big tubes far out, no crowding by the set, at showcase c06, in tempest_plumes (try-again)"
+        }
+      ],
+      "public": {
+        "name": "chrome-whorl-log",
+        "palette": "chrome_whorl",
+        "knobs": []
+      },
+      "kept": "the showcase try-again's log readings (108): chrome_whorl__log__c06",
+      "note": "Matt (message 4366, 2026-11-27): chrome_whorl's log readings, a mode of their own; chrome_whorl's default does not move.",
+      "palettes": [
+        {
+          "colormap": "chrome_whorl",
+          "values": {},
+          "keeps": []
+        },
+        {
+          "colormap": "tempest_plumes",
+          "values": {},
+          "keeps": [
+            "style_showcase_try_again_r1/chrome_whorl/c06/chrome_whorl__log__c06"
+          ]
+        }
+      ],
+      "showcase": {
+        "passes": 1,
+        "item": "107",
+        "note": "too high frequency, try again with some techniques to get the same effect but not so high frequency · try-again (108, landed 111): log (c06), chrome_whorl's log reading as a mode of its own"
       }
     },
     {
@@ -3876,6 +4049,26 @@
         {
           "keep": "showcase_g4/dew_bloom/dew_bloom__c11",
           "caption": "A dense five-fold Julia set, in dew_bloom (showcase c11)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/dew_bloom/c06/dew_bloom__c06__showcase",
+          "caption": "Showcase final (dew_bloom), at showcase c06, in dew_bloom (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/dew_bloom/c06/dew_bloom__p6still__c06",
+          "caption": "Petals every 6 steps (was 3), dew sparkle sparser and dimmer, at showcase c06, in dew_bloom_p6still (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/dew_bloom/c10/dew_bloom__c10__showcase",
+          "caption": "Showcase final (tempest_plumes), at showcase c10, in tempest_plumes (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/dew_bloom/c11/dew_bloom__p6still__c11",
+          "caption": "Petals every 6 steps (was 3), dew sparkle sparser and dimmer, at showcase c11, in dew_bloom_p6still (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/dew_bloom/c14/dew_bloom__p9ink__c14",
+          "caption": "Petals every 9 steps, wider dark ink on the lace, dew sparser, at showcase c14, in dew_bloom_p9ink (try-again)"
         }
       ],
       "public": {
@@ -3894,7 +4087,8 @@
             "style_petal_spirals_r1/dew_bloom/locations/dwl_08",
             "style_november_r2/dew_bloom/kept/dw2_stack_be08",
             "showcase_g4/dew_bloom/dew_bloom__c06",
-            "showcase_g4/dew_bloom/dew_bloom__c11"
+            "showcase_g4/dew_bloom/dew_bloom__c11",
+            "style_showcase_try_again_r1/dew_bloom/c06/dew_bloom__c06__showcase"
           ],
           "score": 3
         },
@@ -3905,15 +4099,102 @@
             "/layers/1/light/slope": 0.3
           },
           "keeps": [
-            "style_november_r2/dew_bloom/maps/dw2_map_tempest_plumes"
+            "style_november_r2/dew_bloom/maps/dw2_map_tempest_plumes",
+            "style_showcase_try_again_r1/dew_bloom/c10/dew_bloom__c10__showcase"
+          ]
+        },
+        {
+          "colormap": "dew_bloom_p6still",
+          "values": {
+            "/layers/1/light/period": 6.0,
+            "/layers/2/sheet/period": 6.0,
+            "/layers/4/opacity": 0.6,
+            "/layers/4/power": 80.0
+          },
+          "keeps": [
+            "style_showcase_try_again_r1/dew_bloom/c06/dew_bloom__p6still__c06",
+            "style_showcase_try_again_r1/dew_bloom/c11/dew_bloom__p6still__c11"
+          ]
+        },
+        {
+          "colormap": "dew_bloom_p9ink",
+          "values": {
+            "/layers/1/light/period": 9.0,
+            "/layers/2/sheet/period": 9.0,
+            "/layers/3/falloff": 0.006,
+            "/layers/3/opacity": 0.85,
+            "/layers/4/power": 60.0
+          },
+          "keeps": [
+            "style_showcase_try_again_r1/dew_bloom/c14/dew_bloom__p9ink__c14"
           ]
         }
       ],
       "showcase": {
-        "passes": 2,
+        "passes": 4,
         "item": "107",
-        "note": "too high frequency",
-        "held": "kept for a later try-again pass (Matt, 2026-11-27)"
+        "note": "too high frequency · try-again (108, landed 111): the showcase reading at c06 and c10; p6still and p9ink as entries dew_bloom_p6still (c06, c11) and dew_bloom_p9ink (c14); log and logstill became dew_bloom_log"
+      }
+    },
+    {
+      "style": "dew_bloom_log",
+      "score": 3,
+      "status": "publish",
+      "tier": "lab",
+      "item": "111",
+      "reference": "wallhaven_wallhaven-45pqz1.png",
+      "references": [
+        "wallhaven_wallhaven-45pqz1.png"
+      ],
+      "what": "A translucent violet bloom: soft lit petals ringed by glowing pink rims, the set's lace inked dark and beaded with dew sparkles, the bands spaced on the log of the escape count so they widen outward.",
+      "variant": "current",
+      "show": [
+        {
+          "keep": "style_showcase_try_again_r1/dew_bloom/c10/dew_bloom__logstill__c10",
+          "caption": "Log of the count, 5 bands, dew sparse and half as bright, at showcase c10, in tempest_plumes (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/dew_bloom/c11/dew_bloom__log__c11",
+          "caption": "Petals on the log of the count, 5 bands, dew sparser, at showcase c11, in dew_bloom (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/dew_bloom/c14/dew_bloom__logstill__c14",
+          "caption": "Log of the count, 5 bands, dew sparse and half as bright, at showcase c14, in dew_bloom (try-again)"
+        }
+      ],
+      "public": {
+        "name": "dew-bloom-log",
+        "palette": "dew_bloom",
+        "knobs": [
+          "sparkle"
+        ]
+      },
+      "kept": "the showcase try-again's log readings (108): dew_bloom__log__c11, dew_bloom__logstill__c10, dew_bloom__logstill__c14",
+      "note": "Matt (message 4366, 2026-11-27): dew_bloom's log readings, a mode of their own; dew_bloom's default does not move.",
+      "palettes": [
+        {
+          "colormap": "dew_bloom",
+          "values": {},
+          "keeps": [
+            "style_showcase_try_again_r1/dew_bloom/c11/dew_bloom__log__c11",
+            "style_showcase_try_again_r1/dew_bloom/c14/dew_bloom__logstill__c14"
+          ]
+        },
+        {
+          "colormap": "tempest_plumes",
+          "values": {
+            "/layers/1/light/rings": 1.0,
+            "/layers/1/light/slope": 0.3
+          },
+          "keeps": [
+            "style_showcase_try_again_r1/dew_bloom/c10/dew_bloom__logstill__c10"
+          ]
+        }
+      ],
+      "showcase": {
+        "passes": 3,
+        "item": "107",
+        "note": "too high frequency · try-again (108, landed 111): log (c11) and logstill (c10, c14, the `sparkle` knob at 0.5), dew_bloom's log readings as a mode of their own"
       }
     },
     {
@@ -3934,6 +4215,10 @@
         {
           "keep": "style_ornate_rings_orbs_r1/filigree_dials/locations/fdl_23",
           "caption": "Open gold dials of every size strewn along a phoenix set's blue lace"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/filigree_dials/c03/filigree_dials__coarse__c03",
+          "caption": "No dial smaller than 0.03 of the frame, no inner dials, spokes at half, at showcase c03, in filigree_dials_coarse (try-again)"
         }
       ],
       "public": {
@@ -4018,13 +4303,31 @@
           "keeps": [
             "style_november_r2/filigree_dials/maps/fd2_map_soft_veils_amber"
           ]
+        },
+        {
+          "colormap": "filigree_dials_coarse",
+          "values": {
+            "/layers/2/channel/bubble/smallest": 0.03,
+            "/layers/3/channel/bubble/smallest": 0.03,
+            "/layers/4/channel/bubble/smallest": 0.03,
+            "/layers/5/channel/bubble/smallest": 0.03,
+            "/layers/6/channel/bubble/smallest": 0.03,
+            "/layers/6/mask/channel/bubble/smallest": 0.03,
+            "/layers/6/opacity": 0.45,
+            "/layers/7/channel/bubble/smallest": 0.03,
+            "/layers/7/mask/channel/bubble/smallest": 0.03,
+            "/layers/7/opacity": 0.15,
+            "/layers/8/opacity": 0.0
+          },
+          "keeps": [
+            "style_showcase_try_again_r1/filigree_dials/c03/filigree_dials__coarse__c03"
+          ]
         }
       ],
       "showcase": {
-        "passes": 0,
+        "passes": 1,
         "item": "107",
-        "note": "too many discontinuities, try again with some techniques that make it more continuous",
-        "held": "kept for a later try-again pass (Matt, 2026-11-27)"
+        "note": "too many discontinuities, try again with some techniques that make it more continuous · try-again (108, landed 111): coarse as entry filigree_dials_coarse (c03)"
       }
     },
     {
@@ -4775,6 +5078,46 @@
         {
           "keep": "showcase_g7/cube_facets/cube_facets__c17",
           "caption": "A four-fold minibrot, in crimson_cubes (showcase c17)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/cube_facets/c06/cube_facets__c06__showcase",
+          "caption": "Showcase final (crimson_cubes), at showcase c06, in crimson_cubes (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/cube_facets/c06/cube_facets__fine__c06",
+          "caption": "One more level of cubes along the set (`smallest` 0.004 -> 0.002), at showcase c06, in crimson_cubes_fine (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/cube_facets/c06/cube_facets__fine_o80__c06",
+          "caption": "`smallest` 0.002 and `facets` 0.8, at showcase c06, in crimson_cubes_fine (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/cube_facets/c08/cube_facets__fine__c08",
+          "caption": "One more level of cubes along the set (`smallest` 0.004 -> 0.002), at showcase c08, in crimson_cubes_fine (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/cube_facets/c08/cube_facets__o50__c08",
+          "caption": "Cubes at 50% (`facets` 0.5), at showcase c08, in crimson_cubes (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/cube_facets/c10/cube_facets__fine__c10",
+          "caption": "One more level of cubes along the set (`smallest` 0.004 -> 0.002), at showcase c10, in crimson_cubes_fine (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/cube_facets/c11/cube_facets__fine__c11",
+          "caption": "One more level of cubes along the set (`smallest` 0.004 -> 0.002), at showcase c11, in crimson_cubes_fine (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/cube_facets/c11/cube_facets__fine_o80__c11",
+          "caption": "`smallest` 0.002 and `facets` 0.8, at showcase c11, in crimson_cubes_fine (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/cube_facets/c12/cube_facets__fine_o80__c12",
+          "caption": "`smallest` 0.002 and `facets` 0.8, at showcase c12, in cube_facets_fine (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/cube_facets/c17/cube_facets__fine__c17",
+          "caption": "One more level of cubes along the set (`smallest` 0.004 -> 0.002), at showcase c17, in crimson_cubes_fine (try-again)"
         }
       ],
       "public": {
@@ -4812,16 +5155,46 @@
             "showcase_g7/cube_facets/cube_facets__c06",
             "showcase_g7/cube_facets/cube_facets__c08",
             "showcase_g7/cube_facets/cube_facets__c11",
-            "showcase_g7/cube_facets/cube_facets__c17"
+            "showcase_g7/cube_facets/cube_facets__c17",
+            "style_showcase_try_again_r1/cube_facets/c06/cube_facets__c06__showcase",
+            "style_showcase_try_again_r1/cube_facets/c08/cube_facets__o50__c08"
           ],
           "score": 3
+        },
+        {
+          "colormap": "crimson_cubes_fine",
+          "values": {
+            "/post/0/levels": 8,
+            "/post/0/smallest": 0.002,
+            "/tone/median": 0.357,
+            "/tone/p10": 0.038
+          },
+          "keeps": [
+            "style_showcase_try_again_r1/cube_facets/c06/cube_facets__fine__c06",
+            "style_showcase_try_again_r1/cube_facets/c06/cube_facets__fine_o80__c06",
+            "style_showcase_try_again_r1/cube_facets/c08/cube_facets__fine__c08",
+            "style_showcase_try_again_r1/cube_facets/c11/cube_facets__fine__c11",
+            "style_showcase_try_again_r1/cube_facets/c11/cube_facets__fine_o80__c11",
+            "style_showcase_try_again_r1/cube_facets/c17/cube_facets__fine__c17",
+            "style_showcase_try_again_r1/cube_facets/c10/cube_facets__fine__c10"
+          ]
+        },
+        {
+          "colormap": "cube_facets_fine",
+          "values": {
+            "/post/0/levels": 8,
+            "/post/0/opacity": 0.8,
+            "/post/0/smallest": 0.002
+          },
+          "keeps": [
+            "style_showcase_try_again_r1/cube_facets/c12/cube_facets__fine_o80__c12"
+          ]
         }
       ],
       "showcase": {
-        "passes": 4,
+        "passes": 6,
         "item": "107",
-        "note": "make this less... discretizing. so more of the underlying geometry is present, but still discretized enough to get the effect. or at least make this a parameter.",
-        "held": "kept for a later try-again pass (Matt, 2026-11-27)"
+        "note": "make this less... discretizing. so more of the underlying geometry is present, but still discretized enough to get the effect. or at least make this a parameter. · try-again (108, landed 111): the showcase reading at c06, o50 at c08 (facets 0.5), fine as entries crimson_cubes_fine (c06, c08, c10, c11, c17; fine_o80 at c06 and c11, facets 0.8) and cube_facets_fine (fine_o80 at c12)"
       }
     },
     {

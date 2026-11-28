@@ -319,6 +319,85 @@ def spec_for(entry: dict[str, Any], stacks: dict[str, Any], output: Path) -> dic
     return styles.spec_of(row, document, output, colormap=render["colormap"])
 
 
+def copy_source(as_map: str) -> str:
+    """The `source` line a map copy made by `style keep --as` carries."""
+    return f"a copy of {{map}}'s stops, for the {{mode}} entry `style keep --as {as_map}` filed"
+
+
+def filed_as(keeps: list[dict[str, Any]], as_map: str) -> str:
+    """File a round's kept tiles under map `as_map`; the map they were drawn in.
+
+    `--as` is for one re-tuned reading at a time: every keep is a style render in one
+    map, which the copy repeats stop for stop, so the picture is the one drawn and only
+    its entry differs. A baseline tile or a round of several maps is refused.
+    """
+    if not keeps:
+        raise KeepError(f"--as {as_map}: the choices keep nothing for this style")
+    drawn = {entry["render"].get("colormap") for entry in keeps}
+    if any("style" not in entry["render"] for entry in keeps) or len(drawn) != 1:
+        raise KeepError(
+            f"--as {as_map} files one reading in one map; these keeps were drawn in "
+            f"{', '.join(sorted(str(each) for each in drawn))}"
+            + (" and include a named mode's baseline" if len(drawn) == 1 else "")
+        )
+    (source,) = drawn
+    if source == as_map:
+        raise KeepError(f"--as {as_map}: the keeps were drawn in {as_map} already")
+    for entry in keeps:
+        entry["render"]["colormap"] = as_map
+    return source
+
+
+def stay_filed(keeps: list[dict[str, Any]], record: Path) -> None:
+    """A keep an earlier `--as` filed under a map copy stays there when the same picker is
+    kept again without it: its recorded map wins over the map it was drawn in, so a re-run
+    never undoes a filing (the copy is the drawn map, stop for stop)."""
+    if not record.is_file():
+        return
+    old = {entry["id"]: entry["render"] for entry in read_json(record, "keeps file")["keeps"]}
+    for entry in keeps:
+        before = old.get(entry["id"])
+        render = entry["render"]
+        if before and before.get("stack") == render.get("stack") and "stack" in render:
+            render["colormap"] = before["colormap"]
+
+
+def copy_map(source: str, as_map: str, mode: str, directory: Path | None = None) -> str | None:
+    """Admit `as_map` to the library as a copy of `source` (`palettes add`'s whole
+    admission: carriers, produced table, groups row); what it did, or None when the
+    library holds that copy already. A map of that name with other stops is refused."""
+    from fractal_wallpapers.palettes import admit, library_import, produced
+
+    where = directory or admit._library_dir(None)
+    original = read_json(where / f"{source}.json", f"library map {source}")
+    target = where / f"{as_map}.json"
+    if target.is_file():
+        held = read_json(target, f"library map {as_map}")
+        if held.get("stops") != original.get("stops"):
+            raise KeepError(f"--as {as_map}: the library's {as_map} is not a copy of {source}")
+        return None
+    clashes = admit.case_clashes(as_map, directory)
+    if clashes:
+        raise KeepError(f"--as {as_map}: differs only in case from the library's {clashes[0]}")
+    document = {
+        **original,
+        "name": as_map,
+        "source": copy_source(as_map).format(map=source, mode=mode),
+    }
+    target.write_text(library_import.text_of(document), encoding="utf-8", newline="\n")
+    try:
+        try:
+            counts, _read = produced.tally()
+        except produced.ProducedError:
+            counts = None
+        report = admit.run(target, directory=directory, counts=counts)
+    except Exception:
+        target.unlink(missing_ok=True)
+        raise
+    admission = report.get("admission") or {}
+    return f"{as_map} admitted as a copy of {source} (group {admission.get('group', 'none')})"
+
+
 def keep(
     name: str,
     choices_path: Path,
@@ -328,14 +407,19 @@ def keep(
     folder: Path | None = None,
     record: Path | None = None,
     catalog: bool = True,
+    as_map: str | None = None,
 ) -> dict[str, Any]:
     """Record a picker's keeps for style `name` and copy (or redraw) their pictures.
 
     Each kept tile's map joins the mode's palette set in `catalog.json` (`catalog`
     False leaves it alone). Returns `{record, folder, kept, copied, drawn, total, mode,
-    palettes, others}`: the counts are this round's, `palettes` the maps new to the set,
-    `others` the keys in `name`'s own rows that another mode drew (`left_to`), which a
-    `style keep <that mode>` on the same choices file saves.
+    palettes, others, copied_map}`: the counts are this round's, `palettes` the maps new
+    to the set, `others` the keys in `name`'s own rows that another mode drew
+    (`left_to`), which a `style keep <that mode>` on the same choices file saves.
+
+    `as_map` files the keeps under a copy of the map they were drawn in ([`filed_as`],
+    [`copy_map`]): a re-tuned reading kept beside its map's own becomes an entry of its
+    own, its values read off its drawn stack, entries still keyed by map.
     """
     from fractal_wallpapers import engine, styles
 
@@ -356,12 +440,16 @@ def keep(
     others = left_to(choices, name, renders)
     choices = rows_of(choices, name, renders)
     keeps, stacks = kept(choices, manifest, renders, manifest_path.parent)
+    source = filed_as(keeps, as_map) if as_map else None
 
     folder = folder or keeps_folder(mode)
     # Only a keep into the tracked record moves the tracked catalog: a test's scratch
     # record never does.
     catalog = catalog and record is None
     record = record or keeps_path(mode)
+    if not as_map:
+        stay_filed(keeps, record)
+    copied_map = copy_map(source, as_map, mode) if as_map and catalog else None
     folder.mkdir(parents=True, exist_ok=True)
     reference = styles.reference_path(document)
     if not reference.is_file():
@@ -400,6 +488,7 @@ def keep(
         "mode": mode,
         "palettes": added,
         "others": others,
+        "copied_map": copied_map,
     }
 
 

@@ -220,3 +220,33 @@ def test_a_palette_round_refuses_a_merged_name_and_a_discarded_mode(tmp_path, ca
     assert "merged into" in capsys.readouterr().out
     assert cli.main(["palettes", "add", str(unread), "--mode", gone]) == 1
     assert "discarded" in capsys.readouterr().out
+
+
+def test_a_drawn_stack_leaving_a_default_out_is_the_same_structure():
+    """111: a draft that never spelled the mosaic's `opacity` (cube_facets' `fine`) is the
+    stack at opacity 1.0, so a kept reading's entry reads its real values, not none."""
+    stack = {
+        "layers": [{"kind": "palette", "opacity": 1.0, "blend": "normal"}],
+        "post": [{"kind": "mosaic", "smallest": 0.004, "opacity": 1.0}],
+    }
+    drawn = {"layers": [{"kind": "palette"}], "post": [{"kind": "mosaic", "smallest": 0.002}]}
+    with pytest.raises(style_palettes.Incompatible):
+        style_palettes.values_between(stack, drawn)
+    filled = style_palettes.filled_like(stack, drawn)
+    assert style_palettes.values_between(stack, filled) == {"/post/0/smallest": 0.002}
+    assert "opacity" not in drawn["post"][0]  # the drawn stack is not touched
+
+
+def test_a_keep_filed_under_another_map_leaves_its_old_entry():
+    """`style keep --as` re-filing a keep moves it out of the entry it sat in."""
+    stack = {"layers": [{"kind": "palette", "opacity": 1.0}]}
+    row = {"palettes": [{"colormap": "a", "values": {}, "keeps": ["k"]}]}
+    keep = {"id": "k", "render": {"style": "s", "stack": "s@1", "colormap": "a_copy"}}
+    drawn = {"layers": [{"kind": "palette", "opacity": 0.5}]}
+    assert style_palettes.add_keeps(row, stack, [keep], {"s@1": drawn}) == ["a_copy"]
+    assert row["palettes"][0]["keeps"] == []
+    assert row["palettes"][1] == {
+        "colormap": "a_copy",
+        "values": {"/layers/0/opacity": 0.5},
+        "keeps": ["k"],
+    }

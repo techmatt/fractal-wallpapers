@@ -50,6 +50,634 @@
         ],
         "supersample": 2
       }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c03/scaled_folds__flint__c03",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c03",
+          "key": "scaled_folds__flint__c03"
+        }
+      ],
+      "label": "Struck Flint, tone lifted to 0.3",
+      "image": "style_showcase_try_again_r1__scaled_folds__flint__c03.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "c": [
+              "0.5169327378461521",
+              "0.013670487056224784"
+            ],
+            "degree": 4,
+            "kind": "julia"
+          },
+          "viewport": {
+            "center_re": "0.6187020985618776",
+            "center_im": "0.1416242909446768",
+            "width": "0.08860066258073733"
+          },
+          "maxiter": 10097
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@d173ac6f",
+        "colormap": "Struck Flint",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c03/scaled_folds__lift_more__c03",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c03",
+          "key": "scaled_folds__lift_more__c03"
+        }
+      ],
+      "label": "horror_scales, tone lifted (median 0.092 -> 0.3), lights' ambient up, interior off black",
+      "image": "style_showcase_try_again_r1__scaled_folds__lift_more__c03.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "c": [
+              "0.5169327378461521",
+              "0.013670487056224784"
+            ],
+            "degree": 4,
+            "kind": "julia"
+          },
+          "viewport": {
+            "center_re": "0.6187020985618776",
+            "center_im": "0.1416242909446768",
+            "width": "0.08860066258073733"
+          },
+          "maxiter": 10097
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@928dde34",
+        "colormap": "horror_scales",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c03/scaled_folds__steel__c03",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c03",
+          "key": "scaled_folds__steel__c03"
+        }
+      ],
+      "label": "Ember Against Steel, tone lifted to 0.3",
+      "image": "style_showcase_try_again_r1__scaled_folds__steel__c03.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "c": [
+              "0.5169327378461521",
+              "0.013670487056224784"
+            ],
+            "degree": 4,
+            "kind": "julia"
+          },
+          "viewport": {
+            "center_re": "0.6187020985618776",
+            "center_im": "0.1416242909446768",
+            "width": "0.08860066258073733"
+          },
+          "maxiter": 10097
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@d173ac6f",
+        "colormap": "Ember Against Steel",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c06/scaled_folds__flint__c06",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c06",
+          "key": "scaled_folds__flint__c06"
+        }
+      ],
+      "label": "Struck Flint, tone lifted to 0.3",
+      "image": "style_showcase_try_again_r1__scaled_folds__flint__c06.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "mandelbrot"
+          },
+          "viewport": {
+            "center_re": "-0.7598099040404204",
+            "center_im": "-0.08534438576289138",
+            "width": "0.0008920010648239227"
+          },
+          "maxiter": 17672
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@d173ac6f",
+        "colormap": "Struck Flint",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c06/scaled_folds__lift_more__c06",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c06",
+          "key": "scaled_folds__lift_more__c06"
+        }
+      ],
+      "label": "horror_scales, tone lifted (median 0.092 -> 0.3), lights' ambient up, interior off black",
+      "image": "style_showcase_try_again_r1__scaled_folds__lift_more__c06.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "mandelbrot"
+          },
+          "viewport": {
+            "center_re": "-0.7598099040404204",
+            "center_im": "-0.08534438576289138",
+            "width": "0.0008920010648239227"
+          },
+          "maxiter": 17672
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@928dde34",
+        "colormap": "horror_scales",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c06/scaled_folds__sepia__c06",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c06",
+          "key": "scaled_folds__sepia__c06"
+        }
+      ],
+      "label": "cmr.sepia, tone lifted to 0.3",
+      "image": "style_showcase_try_again_r1__scaled_folds__sepia__c06.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "mandelbrot"
+          },
+          "viewport": {
+            "center_re": "-0.7598099040404204",
+            "center_im": "-0.08534438576289138",
+            "width": "0.0008920010648239227"
+          },
+          "maxiter": 17672
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@d173ac6f",
+        "colormap": "cmr.sepia",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c06/scaled_folds__steel__c06",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c06",
+          "key": "scaled_folds__steel__c06"
+        }
+      ],
+      "label": "Ember Against Steel, tone lifted to 0.3",
+      "image": "style_showcase_try_again_r1__scaled_folds__steel__c06.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "mandelbrot"
+          },
+          "viewport": {
+            "center_re": "-0.7598099040404204",
+            "center_im": "-0.08534438576289138",
+            "width": "0.0008920010648239227"
+          },
+          "maxiter": 17672
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@d173ac6f",
+        "colormap": "Ember Against Steel",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c10/scaled_folds__flint__c10",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c10",
+          "key": "scaled_folds__flint__c10"
+        }
+      ],
+      "label": "Struck Flint, tone lifted to 0.3",
+      "image": "style_showcase_try_again_r1__scaled_folds__flint__c10.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "c": [
+              "0.5667",
+              "0.0"
+            ],
+            "kind": "phoenix",
+            "p": [
+              "-0.5",
+              "0.0"
+            ],
+            "z_prev": [
+              "0.0",
+              "0.0"
+            ]
+          },
+          "viewport": {
+            "center_re": "-0.44117424450399023",
+            "center_im": "-1.0633931165914965",
+            "width": "0.024366899800533737"
+          },
+          "maxiter": 2000
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@d173ac6f",
+        "colormap": "Struck Flint",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c10/scaled_folds__lift_more__c10",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c10",
+          "key": "scaled_folds__lift_more__c10"
+        }
+      ],
+      "label": "horror_scales, tone lifted (median 0.092 -> 0.3), lights' ambient up, interior off black",
+      "image": "style_showcase_try_again_r1__scaled_folds__lift_more__c10.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "c": [
+              "0.5667",
+              "0.0"
+            ],
+            "kind": "phoenix",
+            "p": [
+              "-0.5",
+              "0.0"
+            ],
+            "z_prev": [
+              "0.0",
+              "0.0"
+            ]
+          },
+          "viewport": {
+            "center_re": "-0.44117424450399023",
+            "center_im": "-1.0633931165914965",
+            "width": "0.024366899800533737"
+          },
+          "maxiter": 2000
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@928dde34",
+        "colormap": "horror_scales",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c10/scaled_folds__sepia__c10",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c10",
+          "key": "scaled_folds__sepia__c10"
+        }
+      ],
+      "label": "cmr.sepia, tone lifted to 0.3",
+      "image": "style_showcase_try_again_r1__scaled_folds__sepia__c10.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "c": [
+              "0.5667",
+              "0.0"
+            ],
+            "kind": "phoenix",
+            "p": [
+              "-0.5",
+              "0.0"
+            ],
+            "z_prev": [
+              "0.0",
+              "0.0"
+            ]
+          },
+          "viewport": {
+            "center_re": "-0.44117424450399023",
+            "center_im": "-1.0633931165914965",
+            "width": "0.024366899800533737"
+          },
+          "maxiter": 2000
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@d173ac6f",
+        "colormap": "cmr.sepia",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c10/scaled_folds__steel__c10",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c10",
+          "key": "scaled_folds__steel__c10"
+        }
+      ],
+      "label": "Ember Against Steel, tone lifted to 0.3",
+      "image": "style_showcase_try_again_r1__scaled_folds__steel__c10.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "c": [
+              "0.5667",
+              "0.0"
+            ],
+            "kind": "phoenix",
+            "p": [
+              "-0.5",
+              "0.0"
+            ],
+            "z_prev": [
+              "0.0",
+              "0.0"
+            ]
+          },
+          "viewport": {
+            "center_re": "-0.44117424450399023",
+            "center_im": "-1.0633931165914965",
+            "width": "0.024366899800533737"
+          },
+          "maxiter": 2000
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@d173ac6f",
+        "colormap": "Ember Against Steel",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c11/scaled_folds__flint__c11",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c11",
+          "key": "scaled_folds__flint__c11"
+        }
+      ],
+      "label": "Struck Flint, tone lifted to 0.3",
+      "image": "style_showcase_try_again_r1__scaled_folds__flint__c11.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "julia",
+            "degree": 5,
+            "c": [
+              "0.6149843012079393",
+              "0.5310701294563551"
+            ]
+          },
+          "viewport": {
+            "center_re": "-0.1367938266766141",
+            "center_im": "-0.16122010789011787",
+            "width": "0.07473962850394718"
+          },
+          "maxiter": 3000
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@d173ac6f",
+        "colormap": "Struck Flint",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c11/scaled_folds__lift_more__c11",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c11",
+          "key": "scaled_folds__lift_more__c11"
+        }
+      ],
+      "label": "horror_scales, tone lifted (median 0.092 -> 0.3), lights' ambient up, interior off black",
+      "image": "style_showcase_try_again_r1__scaled_folds__lift_more__c11.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "julia",
+            "degree": 5,
+            "c": [
+              "0.6149843012079393",
+              "0.5310701294563551"
+            ]
+          },
+          "viewport": {
+            "center_re": "-0.1367938266766141",
+            "center_im": "-0.16122010789011787",
+            "width": "0.07473962850394718"
+          },
+          "maxiter": 3000
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@928dde34",
+        "colormap": "horror_scales",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c11/scaled_folds__steel__c11",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c11",
+          "key": "scaled_folds__steel__c11"
+        }
+      ],
+      "label": "Ember Against Steel, tone lifted to 0.3",
+      "image": "style_showcase_try_again_r1__scaled_folds__steel__c11.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "julia",
+            "degree": 5,
+            "c": [
+              "0.6149843012079393",
+              "0.5310701294563551"
+            ]
+          },
+          "viewport": {
+            "center_re": "-0.1367938266766141",
+            "center_im": "-0.16122010789011787",
+            "width": "0.07473962850394718"
+          },
+          "maxiter": 3000
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@d173ac6f",
+        "colormap": "Ember Against Steel",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c12/scaled_folds__steel__c12",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c12",
+          "key": "scaled_folds__steel__c12"
+        }
+      ],
+      "label": "Ember Against Steel, tone lifted to 0.3",
+      "image": "style_showcase_try_again_r1__scaled_folds__steel__c12.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "julia",
+            "degree": 2,
+            "c": [
+              "-0.1672358484368567",
+              "-0.6504049641617877"
+            ]
+          },
+          "viewport": {
+            "center_re": "0.0",
+            "center_im": "0.0",
+            "width": "0.029684231847858157"
+          },
+          "maxiter": 1547
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@d173ac6f",
+        "colormap": "Ember Against Steel",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/scaled_folds/c17/scaled_folds__steel__c17",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "scaled_folds/c17",
+          "key": "scaled_folds__steel__c17"
+        }
+      ],
+      "label": "Ember Against Steel, tone lifted to 0.3",
+      "image": "style_showcase_try_again_r1__scaled_folds__steel__c17.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "multibrot",
+            "degree": 4
+          },
+          "viewport": {
+            "center_re": "0.31861353035139867336881744536562759",
+            "center_im": "0.75021546603772324118049689506170909",
+            "width": "2.16438122656e-07"
+          },
+          "maxiter": 5000
+        },
+        "style": "scaled_folds",
+        "stack": "scaled_folds@d173ac6f",
+        "colormap": "Ember Against Steel",
+        "resolution": [
+          960,
+          540
+        ],
+        "supersample": 2
+      }
     }
   ],
   "stacks": {
@@ -242,6 +870,558 @@
             }
           },
           "opacity": 0.0
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "field": {
+              "kind": "stripe",
+              "density": 12.0
+            },
+            "view": {
+              "turn": 137.5,
+              "zoom": 0.9,
+              "shift": [
+                -0.125,
+                -0.171
+              ]
+            }
+          },
+          "color": {
+            "palette": 0.43
+          },
+          "blend": "screen",
+          "opacity": 0.45,
+          "power": 12.0
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "field": {
+              "kind": "stripe",
+              "density": 12.0
+            },
+            "view": {
+              "turn": 275.0,
+              "zoom": 1.3,
+              "shift": [
+                -0.09,
+                0.286
+              ]
+            }
+          },
+          "color": {
+            "palette": 0.43
+          },
+          "blend": "screen",
+          "opacity": 0.45,
+          "power": 12.0
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "field": {
+              "kind": "stripe",
+              "density": 6.0
+            }
+          },
+          "color": {
+            "palette": 0.43
+          },
+          "blend": "screen",
+          "opacity": 0.5,
+          "power": 14.0,
+          "mask": {
+            "channel": {
+              "field": {
+                "kind": "de"
+              },
+              "invert": true
+            },
+            "power": 1.0
+          }
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "field": {
+              "kind": "de"
+            }
+          },
+          "color": {
+            "palette": 0.43
+          },
+          "blend": "screen",
+          "opacity": 0.6,
+          "falloff": 0.0003
+        }
+      ]
+    },
+    "scaled_folds@928dde34": {
+      "name": "scaled_folds",
+      "interior": {
+        "palette": 0.3
+      },
+      "tone": {
+        "median": 0.3,
+        "p10": 0.08
+      },
+      "layers": [
+        {
+          "kind": "palette",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            }
+          },
+          "palette": {
+            "cycles": 2.0,
+            "gamma": 1.0,
+            "phase": 0.0,
+            "transfer": {
+              "kind": "rank"
+            }
+          },
+          "opacity": 1.0
+        },
+        {
+          "kind": "sheet",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            },
+            "view": {
+              "turn": 137.5,
+              "zoom": 0.7,
+              "shift": [
+                -0.154,
+                -0.21
+              ]
+            }
+          },
+          "sheet": {
+            "bands": 3.0,
+            "edge": 0.05,
+            "fill": 0.08
+          },
+          "blend": "screen",
+          "opacity": 0.25,
+          "color": {
+            "palette": 0.26
+          },
+          "mask": {
+            "channel": {
+              "field": {
+                "kind": "de"
+              }
+            },
+            "power": 2.0
+          }
+        },
+        {
+          "kind": "sheet",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            },
+            "view": {
+              "turn": 275.0,
+              "zoom": 1.058,
+              "shift": [
+                -0.111,
+                0.35
+              ]
+            }
+          },
+          "sheet": {
+            "bands": 3.0,
+            "edge": 0.05,
+            "fill": 0.08
+          },
+          "blend": "screen",
+          "opacity": 0.25,
+          "color": {
+            "palette": 0.58
+          },
+          "mask": {
+            "channel": {
+              "field": {
+                "kind": "de"
+              }
+            },
+            "power": 2.0
+          }
+        },
+        {
+          "kind": "sheet",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            },
+            "view": {
+              "turn": 52.5,
+              "zoom": 1.6,
+              "shift": [
+                0.426,
+                -0.144
+              ]
+            }
+          },
+          "sheet": {
+            "bands": 3.0,
+            "edge": 0.05,
+            "fill": 0.08
+          },
+          "blend": "screen",
+          "opacity": 0.25,
+          "color": {
+            "palette": 0.43
+          },
+          "mask": {
+            "channel": {
+              "field": {
+                "kind": "de"
+              }
+            },
+            "power": 2.0
+          }
+        },
+        {
+          "kind": "light",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            }
+          },
+          "light": {
+            "bands": 1.0,
+            "rings": 0.8,
+            "slope": 0.3,
+            "azimuth": 160.0,
+            "elevation": 35.0,
+            "ambient": 0.75,
+            "diffuse": 0.7,
+            "specular": 0.4,
+            "shininess": 10.0,
+            "rim": 0.5,
+            "rim_power": 3.0,
+            "period": 1.0,
+            "highlight": {
+              "palette": 0.95
+            }
+          },
+          "opacity": 1.0
+        },
+        {
+          "kind": "light",
+          "channel": {
+            "bubble": {
+              "center": [
+                0.5,
+                0.5
+              ],
+              "escaped": true,
+              "radius": 0.45,
+              "spacing": 1.0,
+              "largest": 0.03,
+              "smallest": 0.001,
+              "read": "height"
+            }
+          },
+          "light": {
+            "bands": 1.0,
+            "rings": 1.0,
+            "slope": 0.0,
+            "azimuth": 160.0,
+            "elevation": 35.0,
+            "ambient": 0.75,
+            "diffuse": 0.7,
+            "specular": 0.2,
+            "shininess": 8.0,
+            "rim": 0.0,
+            "rim_power": 3.0,
+            "period": 2.0,
+            "highlight": {
+              "palette": 0.4
+            }
+          },
+          "opacity": 0.9
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "field": {
+              "kind": "stripe",
+              "density": 12.0
+            },
+            "view": {
+              "turn": 137.5,
+              "zoom": 0.9,
+              "shift": [
+                -0.125,
+                -0.171
+              ]
+            }
+          },
+          "color": {
+            "palette": 0.43
+          },
+          "blend": "screen",
+          "opacity": 0.45,
+          "power": 12.0
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "field": {
+              "kind": "stripe",
+              "density": 12.0
+            },
+            "view": {
+              "turn": 275.0,
+              "zoom": 1.3,
+              "shift": [
+                -0.09,
+                0.286
+              ]
+            }
+          },
+          "color": {
+            "palette": 0.43
+          },
+          "blend": "screen",
+          "opacity": 0.45,
+          "power": 12.0
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "field": {
+              "kind": "stripe",
+              "density": 6.0
+            }
+          },
+          "color": {
+            "palette": 0.43
+          },
+          "blend": "screen",
+          "opacity": 0.5,
+          "power": 14.0,
+          "mask": {
+            "channel": {
+              "field": {
+                "kind": "de"
+              },
+              "invert": true
+            },
+            "power": 1.0
+          }
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "field": {
+              "kind": "de"
+            }
+          },
+          "color": {
+            "palette": 0.43
+          },
+          "blend": "screen",
+          "opacity": 0.6,
+          "falloff": 0.0003
+        }
+      ]
+    },
+    "scaled_folds@d173ac6f": {
+      "name": "scaled_folds",
+      "interior": {
+        "palette": 0.0
+      },
+      "tone": {
+        "median": 0.3,
+        "p10": 0.08
+      },
+      "layers": [
+        {
+          "kind": "palette",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            }
+          },
+          "palette": {
+            "cycles": 2.0,
+            "gamma": 1.0,
+            "phase": 0.0,
+            "transfer": {
+              "kind": "rank"
+            }
+          },
+          "opacity": 1.0
+        },
+        {
+          "kind": "sheet",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            },
+            "view": {
+              "turn": 137.5,
+              "zoom": 0.7,
+              "shift": [
+                -0.154,
+                -0.21
+              ]
+            }
+          },
+          "sheet": {
+            "bands": 3.0,
+            "edge": 0.05,
+            "fill": 0.08
+          },
+          "blend": "screen",
+          "opacity": 0.25,
+          "color": {
+            "palette": 0.26
+          },
+          "mask": {
+            "channel": {
+              "field": {
+                "kind": "de"
+              }
+            },
+            "power": 2.0
+          }
+        },
+        {
+          "kind": "sheet",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            },
+            "view": {
+              "turn": 275.0,
+              "zoom": 1.058,
+              "shift": [
+                -0.111,
+                0.35
+              ]
+            }
+          },
+          "sheet": {
+            "bands": 3.0,
+            "edge": 0.05,
+            "fill": 0.08
+          },
+          "blend": "screen",
+          "opacity": 0.25,
+          "color": {
+            "palette": 0.58
+          },
+          "mask": {
+            "channel": {
+              "field": {
+                "kind": "de"
+              }
+            },
+            "power": 2.0
+          }
+        },
+        {
+          "kind": "sheet",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            },
+            "view": {
+              "turn": 52.5,
+              "zoom": 1.6,
+              "shift": [
+                0.426,
+                -0.144
+              ]
+            }
+          },
+          "sheet": {
+            "bands": 3.0,
+            "edge": 0.05,
+            "fill": 0.08
+          },
+          "blend": "screen",
+          "opacity": 0.25,
+          "color": {
+            "palette": 0.43
+          },
+          "mask": {
+            "channel": {
+              "field": {
+                "kind": "de"
+              }
+            },
+            "power": 2.0
+          }
+        },
+        {
+          "kind": "light",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            }
+          },
+          "light": {
+            "bands": 1.0,
+            "rings": 0.8,
+            "slope": 0.3,
+            "azimuth": 160.0,
+            "elevation": 35.0,
+            "ambient": 0.6,
+            "diffuse": 0.7,
+            "specular": 0.4,
+            "shininess": 10.0,
+            "rim": 0.5,
+            "rim_power": 3.0,
+            "period": 1.0,
+            "highlight": {
+              "palette": 0.95
+            }
+          },
+          "opacity": 1.0
+        },
+        {
+          "kind": "light",
+          "channel": {
+            "bubble": {
+              "center": [
+                0.5,
+                0.5
+              ],
+              "escaped": true,
+              "radius": 0.45,
+              "spacing": 1.0,
+              "largest": 0.03,
+              "smallest": 0.001,
+              "read": "height"
+            }
+          },
+          "light": {
+            "bands": 1.0,
+            "rings": 1.0,
+            "slope": 0.0,
+            "azimuth": 160.0,
+            "elevation": 35.0,
+            "ambient": 0.6,
+            "diffuse": 0.7,
+            "specular": 0.2,
+            "shininess": 8.0,
+            "rim": 0.0,
+            "rim_power": 3.0,
+            "period": 2.0,
+            "highlight": {
+              "palette": 0.4
+            }
+          },
+          "opacity": 0.9
         },
         {
           "kind": "glow",

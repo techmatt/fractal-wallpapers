@@ -9,7 +9,7 @@ holds the module to the native engine:
 
 ```
 fractal-wallpapers style bundle [--out <bundle.json>]
-fractal-wallpapers style wasm-parity [names…] [--workers N]
+fractal-wallpapers style wasm-parity [names…] [--workers N] [--new-only]
                                      [--resolution 640 400 --supersample 2]
 fractal-wallpapers style wasm-speed
 ```
@@ -23,7 +23,8 @@ naming the build.
 
 **Which parity run is owed** is `style-wasm/README.md`'s *Parity: which run is owed*:
 the full run after engine style-path or module code, `style wasm-parity <name>` after one
-style's change, `--member <name>` ([`knob_writers`]) after a name-list edit.
+style's change, `--member <name>` ([`knob_writers`]) after a name-list edit, `--new-only`
+([`new_or_changed`]) after data edits: keeps, `show` items or stacks added or changed.
 
 **Four seat notions, on purpose**: [`parity_jobs`] draws every shown keep's location;
 [`speed`] the first shown (what a page opens); [`kept_seats`] (`style cost`) the deepest
@@ -33,11 +34,14 @@ style's change, `--member <name>` ([`knob_writers`]) after a name-list edit.
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import json
 import os
 import shutil
 import subprocess
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -505,6 +509,58 @@ def parity_jobs(
     return jobs, natives
 
 
+#: The field of a `parity.jsonl` row that records what its job drew: [`drawn_hash`].
+DRAWN_KEY = "drawn_sha256"
+
+
+def drawn_hash(job: dict[str, Any], natives: dict[str, tuple]) -> str:
+    """What a parity job draws, as a sha256: the module's request whole (location, stack
+    as drawn, knobs and settings, the map's file, size, supersample), how it is drawn
+    (frame or tiles) and the native picture it is held to (location, style document, map,
+    knobs). Neither the engine nor the module is in it: a code change owes the whole run.
+    """
+    held_to = natives[job.get("same_as", job["id"])]
+    what = {"job": {k: v for k, v in job.items() if k != "id"}, "native": list(held_to)}
+    text = json.dumps(what, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def read_parity(folder: Path) -> dict[str, dict[str, Any]]:
+    """The folder's last parity record, by job id; empty before its first run."""
+    path = folder / "parity.jsonl"
+    if not path.is_file():
+        return {}
+    rows = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue  # a torn line is no record of that job: it draws again
+        if isinstance(row, dict) and "id" in row:
+            rows[row["id"]] = row
+    return rows
+
+
+def new_or_changed(
+    jobs: list[dict[str, Any]], natives: dict[str, tuple], prior: dict[str, dict[str, Any]]
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    """`wasm-parity --new-only`'s split: the jobs to draw, and the rows carried forward.
+
+    A job is drawn when `prior` (the folder's last record) has no row for it, or its row's
+    [`DRAWN_KEY`] is missing (a row written before the hash) or differs from
+    [`drawn_hash`]. Every other job's row is carried whole, marked `carried`, red or not:
+    nothing it draws has moved, so a redraw would read the same.
+    """
+    drawn, carried = [], {}
+    for job in jobs:
+        row = prior.get(job["id"])
+        if row is not None and row.get(DRAWN_KEY) == drawn_hash(job, natives):
+            carried[job["id"]] = {**row, "carried": True}
+        else:
+            drawn.append(job)
+    return drawn, carried
+
+
 def within_pool(workers: int) -> None:
     """Refuse a Node worker count past the render pool's (`engine.POOL_WORKERS`)."""
     if not 1 <= workers <= PARITY_WORKERS:
@@ -520,6 +576,7 @@ def parity(
     supersample: int = PARITY_SUPERSAMPLE,
     names: list[str] | None = None,
     workers: int = PARITY_WORKERS,
+    new_only: bool = False,
 ) -> list[dict[str, Any]]:
     """Every shown keep of every published mode, drawn natively and as WebAssembly.
 
@@ -539,45 +596,36 @@ def parity(
     holds the module's knob rules to `style render --knob`'s (a knob wins over a record).
     A style with a post stage or a stir that no row publishes yet is drawn at `POST_SEAT`:
     once whole, and one without a post stage again in tiles. [`parity_jobs`] lists them.
-    """
-    from fractal_wallpapers.engine import THREADS_ENV
 
+    With `new_only` the run (after `names` has restricted it) draws only what
+    [`new_or_changed`] finds new or changed since the folder's last record, and carries
+    the rest of that record's rows forward; a row from before the hash is first offered to
+    [`backfill`]. `parity.jsonl` is always this run's jobs, each
+    row with its [`DRAWN_KEY`]: a job the run no longer has is dropped from it.
+    """
     within_pool(workers)
     jobs, natives = parity_jobs(resolution, supersample, names)
-    queued = longest_first(jobs, folder)
-    node = start_node(queued, folder, workers)
-    drawn_natively = {}
-    capped = THREADS_ENV not in os.environ
-    if capped:
-        os.environ[THREADS_ENV] = str(PARITY_NATIVE_THREADS)
-    try:
-        for ident, (location, drawn, colormap, settings) in natives.items():
-            if node.poll():
-                # Node already failed (a stale module, a worker's error): not worth the
-                # rest of the native pictures to find out.
-                raise subprocess.CalledProcessError(node.returncode, node.args)
-            started = time.perf_counter()
-            native, _ = native_rgb(
-                location,
-                drawn,
-                colormap,
-                resolution,
-                supersample,
-                folder / f"{ident}.native.png",
-                knobs=settings,
-            )
-            drawn_natively[ident] = (native, time.perf_counter() - started)
-    except BaseException:
-        node.kill()
-        node.wait()
-        raise
-    finally:
-        if capped:
-            os.environ.pop(THREADS_ENV, None)
-    rows = {result["id"]: result for result in node_results(node, queued, folder)}
+    hashes = {job["id"]: drawn_hash(job, natives) for job in jobs}
+    prior = read_parity(folder) if new_only else {}
+    to_draw, carried = new_or_changed(jobs, natives, prior) if new_only else (jobs, {})
+    folder.mkdir(parents=True, exist_ok=True)
+    drawn_natively, rows = {}, {}
+    if new_only:
+        stamped, drawn_natively = backfill(
+            folder, to_draw, natives, prior, hashes, resolution, supersample
+        )
+        carried.update(stamped)
+        to_draw = [job for job in to_draw if job["id"] not in stamped]
+    held_to = {job.get("same_as", job["id"]) for job in to_draw} - set(drawn_natively)
+    if to_draw:  # a `new_only` run with nothing new starts no Node
+        more, rows = draw_both(folder, to_draw, natives, held_to, resolution, supersample, workers)
+        drawn_natively.update(more)
     out = []
     for job in jobs:
         ident = job["id"]
+        if ident in carried:
+            out.append(carried[ident])
+            continue
         result = rows[ident]
         native, native_seconds = drawn_natively[job.get("same_as", ident)]
         if "same_as" in job:
@@ -589,12 +637,129 @@ def parity(
             line["wasm_seconds"] = round(result.get("measure", 0.0) + result["draw"], 3)
         else:
             line["why"] = result["why"]
+        line[DRAWN_KEY] = hashes[ident]
         out.append(line)
-    with (folder / "parity.jsonl").open("w", encoding="utf-8", newline="\n") as handle:
+    # Written whole, then swapped in: `--new-only` reads it back, and a torn record would
+    # stop every later run.
+    partial = folder / "parity.jsonl.partial"
+    with partial.open("w", encoding="utf-8", newline="\n") as handle:
         for line in out:
             handle.write(json.dumps(line) + "\n")
-    write_seconds(folder, out)
+    partial.replace(folder / "parity.jsonl")
+    write_seconds(folder, [line for line in out if not line.get("carried")])
     return out
+
+
+def draw_both(
+    folder: Path,
+    jobs: list[dict[str, Any]],
+    natives: dict[str, tuple],
+    held_to: set[str],
+    resolution: tuple[int, int],
+    supersample: int,
+    workers: int,
+) -> tuple[dict[str, tuple[bytes, float]], dict[str, dict[str, Any]]]:
+    """[`parity`]'s drawing: `jobs` under Node, longest first, while this process draws the
+    native pictures named in `held_to`; the native bytes and seconds, and Node's rows."""
+    queued = longest_first(jobs, folder)
+    node = start_node(queued, folder, workers)
+    drawn_natively = {}
+    try:
+        with native_threads():
+            for ident, native in natives.items():
+                if ident not in held_to:
+                    continue
+                if node.poll():
+                    # Node already failed (a stale module, a worker's error): not worth the
+                    # rest of the native pictures to find out.
+                    raise subprocess.CalledProcessError(node.returncode, node.args)
+                output = folder / f"{ident}.native.png"
+                drawn_natively[ident] = timed_native(native, resolution, supersample, output)
+    except BaseException:
+        node.kill()
+        node.wait()
+        raise
+    return drawn_natively, {result["id"]: result for result in node_results(node, queued, folder)}
+
+
+@contextlib.contextmanager
+def native_threads() -> Iterator[None]:
+    """The native side at `PARITY_NATIVE_THREADS`, unless the caller's environment sets one."""
+    from fractal_wallpapers.engine import THREADS_ENV
+
+    capped = THREADS_ENV not in os.environ
+    if capped:
+        os.environ[THREADS_ENV] = str(PARITY_NATIVE_THREADS)
+    try:
+        yield
+    finally:
+        if capped:
+            os.environ.pop(THREADS_ENV, None)
+
+
+def timed_native(
+    native: tuple, resolution: tuple[int, int], supersample: int, output: Path
+) -> tuple[bytes, float]:
+    """One `natives` entry drawn by the engine into `output`: its RGB bytes, and seconds."""
+    location, drawn, colormap, settings = native
+    started = time.perf_counter()
+    rgb, _ = native_rgb(location, drawn, colormap, resolution, supersample, output, settings)
+    return rgb, time.perf_counter() - started
+
+
+def saved_rgb(path: Path) -> bytes | None:
+    """A saved native picture's decoded RGB (PNG bytes may vary for the same pixels)."""
+    from PIL import Image
+
+    if not path.is_file():
+        return None
+    with Image.open(path) as picture:
+        return picture.convert("RGB").tobytes()
+
+
+def backfill(
+    folder: Path,
+    jobs: list[dict[str, Any]],
+    natives: dict[str, tuple],
+    prior: dict[str, dict[str, Any]],
+    hashes: dict[str, str],
+    resolution: tuple[int, int],
+    supersample: int,
+) -> tuple[dict[str, dict[str, Any]], dict[str, tuple[bytes, float]]]:
+    """`--new-only`'s one-time pass over rows written before [`DRAWN_KEY`].
+
+    For each such job's native picture (a tiled job's is its frame's) with a saved
+    `<id>.native.png`, the engine draws it again, the cheap side. Where the pixels are
+    the saved ones and the prior row was ok and identical, the row is stamped with the
+    job's hash and carried; every other job is left to draw whole. Returns the stamped
+    rows and the natives drawn, which the whole draws reuse.
+    """
+    unstamped = [job for job in jobs if job["id"] in prior and DRAWN_KEY not in prior[job["id"]]]
+    shared = dict.fromkeys(job.get("same_as", job["id"]) for job in unstamped)
+    drawn_natively, same = {}, set()
+    record = folder / "parity.jsonl"
+    judged = record.stat().st_mtime if record.is_file() else None
+    with native_threads():
+        for ident in shared:
+            saved = folder / f"{ident}.native.png"
+            # Only a picture the record judged: one written after it (a run killed between
+            # its native draws and its record) is not what the row was compared against.
+            if judged is None or not saved.is_file() or saved.stat().st_mtime > judged:
+                continue
+            before = saved_rgb(saved)
+            if before is None:
+                continue
+            fresh = folder / f"{ident}.native.backfill.png"
+            drawn_natively[ident] = timed_native(natives[ident], resolution, supersample, fresh)
+            fresh.replace(saved)
+            if drawn_natively[ident][0] == before:
+                same.add(ident)
+    stamped = {}
+    for job in unstamped:
+        row = prior[job["id"]]
+        if job.get("same_as", job["id"]) in same and row.get("ok") and row.get("identical"):
+            stamped[job["id"]] = {**row, DRAWN_KEY: hashes[job["id"]], "carried": True}
+    return stamped, drawn_natively
 
 
 #: The recolour check's size: the page's switch is size-blind (the same measure code at

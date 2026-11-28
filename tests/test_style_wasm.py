@@ -214,6 +214,126 @@ def test_a_parity_run_draws_the_longest_of_the_last_run_first(tmp_path):
     assert order == ["new", "slow", "middling", "quick"]
 
 
+def synthetic_parity_jobs():
+    """Two frames and one frame's tiles, with the native pictures they are held to."""
+    asked = {"location": {"maxiter": 100}, "style": {"base": "a"}, "supersample": 2}
+    jobs = [
+        {"id": "one", "request": asked, "draw": "frame"},
+        {"id": "one__tiles", "request": asked, "draw": {"tile": [8, 8]}, "same_as": "one"},
+        {"id": "two", "request": {**asked, "style": {"base": "b"}}, "draw": "frame"},
+    ]
+    natives = {
+        "one": ({"maxiter": 100}, {"style": {"base": "a"}}, "gray", None),
+        "two": ({"maxiter": 100}, {"style": {"base": "b"}}, "gray", None),
+    }
+    return jobs, natives
+
+
+def test_new_only_draws_a_job_with_no_row_a_changed_hash_or_none():
+    """`wasm-parity --new-only`: a row whose hash matches is carried, red or not; a job
+    with no row, a row from before the hash, or one whose draw moved is drawn."""
+    jobs, natives = synthetic_parity_jobs()
+    key = style_wasm.DRAWN_KEY
+    hashes = {job["id"]: style_wasm.drawn_hash(job, natives) for job in jobs}
+    assert len(set(hashes.values())) == 3, "a frame and its tiles are told apart"
+    prior = {ident: {"id": ident, "ok": True, key: sha} for ident, sha in hashes.items()}
+    drawn, carried = style_wasm.new_or_changed(jobs, natives, prior)
+    assert drawn == [] and set(carried) == set(hashes)
+    assert all(row["carried"] for row in carried.values())
+    # A red row is carried too: nothing it draws moved, so a redraw reads the same.
+    prior["two"] = {"id": "two", "ok": False, "why": "worker died", key: hashes["two"]}
+    assert style_wasm.new_or_changed(jobs, natives, prior)[1]["two"]["why"] == "worker died"
+    # No row; a row without the hash; a changed map (native side) or size (module side).
+    del prior["one__tiles"]
+    prior["two"] = {"id": "two", "ok": True}
+    drawn, carried = style_wasm.new_or_changed(jobs, natives, prior)
+    assert [job["id"] for job in drawn] == ["one__tiles", "two"] and set(carried) == {"one"}
+    moved = {**natives, "one": (*natives["one"][:2], "viridis", None)}
+    assert len(style_wasm.new_or_changed(jobs, moved, prior)[0]) == 3
+    bigger = [{**job, "request": {**job["request"], "supersample": 3}} for job in jobs]
+    assert len(style_wasm.new_or_changed(bigger, natives, prior)[0]) == 3
+
+
+def test_a_new_only_run_with_nothing_new_carries_the_record_and_drops_lost_jobs(
+    tmp_path, monkeypatch
+):
+    """Nothing new starts no Node; `parity.jsonl` stays the run's whole record, in the
+    run's order, and a job the run no longer has drops out of it."""
+    jobs, natives = synthetic_parity_jobs()
+    monkeypatch.setattr(style_wasm, "parity_jobs", lambda *args: (jobs, natives))
+    monkeypatch.setattr(style_wasm, "start_node", lambda *args: pytest.fail("Node started"))
+    key = style_wasm.DRAWN_KEY
+    prior = [
+        {"id": "gone", "ok": True, key: "0"},
+        *(
+            {"id": job["id"], "ok": True, "identical": True, "wasm_seconds": 1.0}
+            | {key: style_wasm.drawn_hash(job, natives)}
+            for job in reversed(jobs)
+        ),
+    ]
+    (tmp_path / "parity.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in prior), encoding="utf-8", newline="\n"
+    )
+    rows = style_wasm.parity(tmp_path, new_only=True, workers=1)
+    assert [row["id"] for row in rows] == [job["id"] for job in jobs]
+    assert all(row["carried"] and row[key] for row in rows)
+    assert list(style_wasm.read_parity(tmp_path).values()) == rows
+    assert style_wasm.read_seconds(tmp_path) == {}, "a carried row's time is not re-laid"
+
+
+def test_a_row_from_before_the_hash_is_backfilled_from_its_native_picture(tmp_path, monkeypatch):
+    """One-time backfill: only the native side is drawn again. Same pixels as the saved
+    `<id>.native.png` and an ok, identical row: stamped and carried (a tiled job with its
+    frame). Moved pixels, a red row or no saved picture: drawn whole, its native reused."""
+    from PIL import Image
+
+    jobs, natives = synthetic_parity_jobs()
+    jobs.append({"id": "three", "request": {"style": {"base": "c"}}, "draw": "frame"})
+    natives["three"] = ({"maxiter": 9}, {"style": {"base": "c"}}, "gray", None)
+    pixels = {"one": b"\x01\x02\x03" * 4, "two": b"\x09" * 12, "three": b"\x05" * 12}
+    by_base = {"a": "one", "b": "two", "c": "three"}
+
+    def engine_draws(location, drawn, colormap, resolution, supersample, output, knobs):
+        rgb = pixels[by_base[drawn["style"]["base"]]]
+        Image.frombytes("RGB", (2, 2), rgb).save(output)
+        return rgb, {}
+
+    monkeypatch.setattr(style_wasm, "native_rgb", engine_draws)
+    import os
+    import time
+
+    past = time.time() - 100
+    for ident in ("one", "two"):  # "three" has no saved picture
+        saved = pixels[ident] if ident == "one" else b"\x08" * 12  # two's pixels moved
+        Image.frombytes("RGB", (2, 2), saved).save(tmp_path / f"{ident}.native.png")
+        os.utime(tmp_path / f"{ident}.native.png", (past, past))
+    # The record judged those pictures: written after them.
+    (tmp_path / "parity.jsonl").write_text("", encoding="utf-8")
+    os.utime(tmp_path / "parity.jsonl", (past + 50, past + 50))
+    old = {"ok": True, "identical": True, "wasm_seconds": 1.0}
+    prior = {job["id"]: {"id": job["id"], **old} for job in jobs}
+    prior["one__tiles"]["identical"] = False
+    hashes = {job["id"]: style_wasm.drawn_hash(job, natives) for job in jobs}
+    stamped, drawn = style_wasm.backfill(tmp_path, jobs, natives, prior, hashes, (2, 2), 1)
+    assert set(stamped) == {"one"}, "a red tiled row is drawn whole even on a same frame"
+    assert stamped["one"] == {**prior["one"], style_wasm.DRAWN_KEY: hashes["one"], "carried": True}
+    assert set(drawn) == {"one", "two"} and drawn["two"][0] == pixels["two"]
+    assert style_wasm.saved_rgb(tmp_path / "two.native.png") == pixels["two"], "kept fresh"
+    assert not list(tmp_path.glob("*.backfill.png"))
+    prior["one__tiles"]["identical"] = True
+    # The pictures are now newer than the record: a run killed before writing its record
+    # leaves nothing a later backfill may trust (111's review).
+    assert style_wasm.backfill(tmp_path, jobs, natives, prior, hashes, (2, 2), 1)[0] == {}
+    later = time.time() + 50
+    os.utime(tmp_path / "parity.jsonl", (later, later))
+    stamped, _ = style_wasm.backfill(tmp_path, jobs, natives, prior, hashes, (2, 2), 1)
+    # A tiled job follows its frame's native; two's saved picture is now the fresh one.
+    assert set(stamped) == {"one", "one__tiles", "two"}
+    # A row that already has a hash is never offered to the backfill.
+    prior["one"][style_wasm.DRAWN_KEY] = "stale"
+    assert "one" not in style_wasm.backfill(tmp_path, jobs, natives, prior, hashes, (2, 2), 1)[0]
+
+
 def test_the_bundle_command_writes_it(tmp_path):
     from fractal_wallpapers import cli
 

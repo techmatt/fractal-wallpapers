@@ -563,6 +563,45 @@
         ],
         "supersample": 2
       }
+    },
+    {
+      "id": "style_showcase_try_again_r1/filigree_dials/c03/filigree_dials__coarse__c03",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "filigree_dials/c03",
+          "key": "filigree_dials__coarse__c03"
+        }
+      ],
+      "label": "no dial smaller than 0.03 of the frame, no inner dials, spokes at half",
+      "image": "style_showcase_try_again_r1__filigree_dials__coarse__c03.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "c": [
+              "0.5169327378461521",
+              "0.013670487056224784"
+            ],
+            "degree": 4,
+            "kind": "julia"
+          },
+          "viewport": {
+            "center_re": "0.6187020985618776",
+            "center_im": "0.1416242909446768",
+            "width": "0.08860066258073733"
+          },
+          "maxiter": 10097
+        },
+        "style": "filigree_dials",
+        "stack": "filigree_dials@7ec41db4",
+        "colormap": "filigree_dials_coarse",
+        "resolution": [
+          1280,
+          720
+        ],
+        "supersample": 2
+      }
     }
   ],
   "stacks": {
@@ -1093,6 +1132,246 @@
           },
           "blend": "screen",
           "opacity": 0.25
+        }
+      ]
+    },
+    "filigree_dials@7ec41db4": {
+      "name": "filigree_dials",
+      "interior": {
+        "palette": 0.05
+      },
+      "tone": {
+        "median": 0.428,
+        "p10": 0.003
+      },
+      "layers": [
+        {
+          "kind": "palette",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            }
+          },
+          "palette": {
+            "transfer": {
+              "kind": "rank"
+            },
+            "gamma": 2.4
+          }
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "field": {
+              "kind": "de"
+            }
+          },
+          "falloff": 0.03,
+          "color": {
+            "palette": 0.55
+          },
+          "blend": "screen",
+          "opacity": 0.3
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "bubble": {
+              "center": [
+                0.5,
+                0.5
+              ],
+              "radius": 0.3,
+              "spacing": 1.0,
+              "escaped": true,
+              "read": "height",
+              "largest": 0.25,
+              "smallest": 0.03
+            }
+          },
+          "color": {
+            "palette": 0.5
+          },
+          "blend": "screen",
+          "opacity": 0.2,
+          "power": 6.0
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "bubble": {
+              "center": [
+                0.5,
+                0.5
+              ],
+              "radius": 0.3,
+              "spacing": 1.0,
+              "escaped": true,
+              "read": "height",
+              "largest": 0.25,
+              "smallest": 0.03
+            }
+          },
+          "color": {
+            "palette": 1.0
+          },
+          "blend": "screen",
+          "opacity": 0.9,
+          "power": 30.0
+        },
+        {
+          "kind": "sheet",
+          "channel": {
+            "bubble": {
+              "center": [
+                0.5,
+                0.5
+              ],
+              "radius": 0.3,
+              "spacing": 1.0,
+              "escaped": true,
+              "read": "height",
+              "largest": 0.25,
+              "smallest": 0.03
+            }
+          },
+          "sheet": {
+            "period": 0.22,
+            "edge": 0.07,
+            "fill": 0.0
+          },
+          "color": {
+            "palette": 0.8
+          },
+          "blend": "screen",
+          "opacity": 0.9
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "bubble": {
+              "center": [
+                0.5,
+                0.5
+              ],
+              "radius": 0.3,
+              "spacing": 1.0,
+              "escaped": true,
+              "read": "height",
+              "largest": 0.25,
+              "smallest": 0.03
+            },
+            "invert": true
+          },
+          "color": {
+            "palette": 0.95
+          },
+          "blend": "screen",
+          "opacity": 0.95,
+          "power": 40.0
+        },
+        {
+          "kind": "sheet",
+          "channel": {
+            "bubble": {
+              "center": [
+                0.5,
+                0.5
+              ],
+              "radius": 0.3,
+              "spacing": 1.0,
+              "escaped": true,
+              "read": "angle",
+              "largest": 0.25,
+              "smallest": 0.03
+            }
+          },
+          "sheet": {
+            "period": 0.03125,
+            "edge": 0.3,
+            "fill": 0.0
+          },
+          "color": {
+            "palette": 0.92
+          },
+          "blend": "screen",
+          "opacity": 0.45,
+          "mask": {
+            "channel": {
+              "bubble": {
+                "center": [
+                  0.5,
+                  0.5
+                ],
+                "radius": 0.3,
+                "spacing": 1.0,
+                "escaped": true,
+                "read": "height",
+                "largest": 0.25,
+                "smallest": 0.03
+              },
+              "invert": true
+            },
+            "power": 30.0
+          }
+        },
+        {
+          "kind": "sheet",
+          "channel": {
+            "bubble": {
+              "center": [
+                0.5,
+                0.5
+              ],
+              "radius": 0.3,
+              "spacing": 1.0,
+              "escaped": true,
+              "read": "angle",
+              "largest": 0.25,
+              "smallest": 0.03
+            }
+          },
+          "sheet": {
+            "period": 0.0625,
+            "edge": 0.08,
+            "fill": 0.0
+          },
+          "color": {
+            "palette": 0.3
+          },
+          "blend": "screen",
+          "opacity": 0.15,
+          "mask": {
+            "channel": {
+              "bubble": {
+                "center": [
+                  0.5,
+                  0.5
+                ],
+                "radius": 0.3,
+                "spacing": 1.0,
+                "escaped": true,
+                "read": "height",
+                "largest": 0.25,
+                "smallest": 0.03
+              }
+            },
+            "power": 8.0
+          }
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "field": {
+              "kind": "de"
+            }
+          },
+          "falloff": 0.0005,
+          "color": {
+            "palette": 0.85
+          },
+          "blend": "screen",
+          "opacity": 0.5
         }
       ]
     },

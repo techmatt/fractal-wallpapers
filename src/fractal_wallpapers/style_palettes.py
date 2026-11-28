@@ -250,6 +250,30 @@ def open_round(row: dict[str, Any], colormap: str, default: str) -> bool:
     return changed
 
 
+#: Members the engine reads at a default when a stage leaves them out, and that default:
+#: a drawn stack that omits one draws what the stack spelling it at the default draws.
+DEFAULTED = {"opacity": 1.0, "blend": "normal"}
+
+
+def filled_like(base: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
+    """`other` with each [`DEFAULTED`] member that `base` spells on a layer or post stage,
+    and `other` leaves out, written at the engine's default: a draft that never spelled a
+    knob's `opacity` is the same stack, not another structure ([`values_between`])."""
+    other = copy.deepcopy(other)
+    for part in ("layers", "post"):
+        ours, theirs = base.get(part), other.get(part)
+        # Stages pair by index only when none is missing: a drawn stack short a layer is
+        # aligned by `values_between`'s drops, and a fill here would land on the wrong one.
+        if not isinstance(ours, list) or not isinstance(theirs, list) or len(ours) != len(theirs):
+            continue
+        for mine, stage in zip(ours, theirs, strict=False):
+            if isinstance(mine, dict) and isinstance(stage, dict):
+                for member, default in DEFAULTED.items():
+                    if member in mine and member not in stage:
+                        stage[member] = default
+    return other
+
+
 def add_keeps(
     row: dict[str, Any],
     stack: dict[str, Any],
@@ -261,7 +285,8 @@ def add_keeps(
     Each kept tile drawn in the style joins its map's entry, which is made when the set
     lacks it, with the values its drawn stack holds against the mode's (none when the
     tile was a formulation of another structure: the keep's record holds that stack).
-    A baseline tile (a named mode's render) is no palette of this mode's.
+    A baseline tile (a named mode's render) is no palette of this mode's. A keep filed
+    under another map than before (`style keep --as`) leaves the entry it was in.
     """
     added = []
     palettes = row.setdefault("palettes", [])
@@ -272,12 +297,15 @@ def add_keeps(
         entry = entry_for(row, render["colormap"])
         if entry is None:
             try:
-                values = values_between(stack, stacks[render["stack"]])
+                values = values_between(stack, filled_like(stack, stacks[render["stack"]]))
             except Incompatible:
                 values = {}
             entry = {"colormap": render["colormap"], "values": values, "keeps": []}
             palettes.append(entry)
             added.append(render["colormap"])
+        for other in palettes:
+            if other is not entry and keep["id"] in other.get("keeps", []):
+                other["keeps"].remove(keep["id"])
         if keep["id"] not in entry["keeps"]:
             entry["keeps"].append(keep["id"])
     return added

@@ -258,3 +258,37 @@ def test_a_new_rows_default_palette_is_the_stacks_own(tmp_path):
     assert [entry["colormap"] for entry in row["palettes"]] == ["lit_petals", "magma"]
     assert row["palettes"][0] == {"colormap": "lit_petals", "values": {}, "keeps": []}
     assert row["palettes"][1]["values"]
+
+
+def test_as_files_one_reading_in_one_map_under_the_copy():
+    """`style keep --as <map>` takes one reading drawn in one map, and renames its map."""
+    keeps = [
+        {"id": "p/a", "render": {"style": "s", "stack": "s@1", "colormap": "teal"}},
+        {"id": "p/b", "render": {"style": "s", "stack": "s@2", "colormap": "teal"}},
+    ]
+    assert style_keeps.filed_as(keeps, "teal_lifted") == "teal"
+    assert {entry["render"]["colormap"] for entry in keeps} == {"teal_lifted"}
+    mixed = [*keeps, {"id": "p/c", "render": {"style": "s", "stack": "s@1", "colormap": "x"}}]
+    with pytest.raises(style_keeps.KeepError, match="one reading in one map"):
+        style_keeps.filed_as(mixed, "teal_more")
+    baseline = [{"id": "p/d", "render": {"mode": "smooth", "colormap": "teal"}}]
+    with pytest.raises(style_keeps.KeepError, match="baseline"):
+        style_keeps.filed_as(baseline, "teal_more")
+    with pytest.raises(style_keeps.KeepError, match="already"):
+        style_keeps.filed_as([dict(keeps[0])], "teal_lifted")
+    with pytest.raises(style_keeps.KeepError, match="nothing"):
+        style_keeps.filed_as([], "teal_more")
+
+
+def test_a_rerun_without_as_keeps_an_earlier_filing(tmp_path):
+    """111's review: keeping the same picker again without `--as` leaves a keep filed
+    under its map copy, never back in the map it was drawn in."""
+    record = tmp_path / "s.keeps.json"
+    filed = {"id": "p/a", "render": {"style": "s", "stack": "s@1", "colormap": "teal_lifted"}}
+    record.write_text(json.dumps({"keeps": [filed], "stacks": {}}), encoding="utf-8")
+    again = [
+        {"id": "p/a", "render": {"style": "s", "stack": "s@1", "colormap": "teal"}},
+        {"id": "p/b", "render": {"style": "s", "stack": "s@1", "colormap": "teal"}},
+    ]
+    style_keeps.stay_filed(again, record)
+    assert [entry["render"]["colormap"] for entry in again] == ["teal_lifted", "teal"]

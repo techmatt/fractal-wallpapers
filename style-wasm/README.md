@@ -91,8 +91,23 @@ nothing cheaper covers the change. What a change owes, after its last code edit:
 | Docs, tests, catalog metadata (`score`, `tier`, captions), a palette entry's values | nothing beyond the fast lane: no job reads them (below) |
 | A name list both engines read on a knob's write (`styles.INTEGER_MEMBERS` and `src/lib.rs`'s twin) | `tests/test_style_wasm.py` plus `style wasm-parity --member <name>` per name added or removed: the modes whose knobs write it (none: nothing owed) |
 | One style's stack, knobs or a new `show` | `style wasm-parity <name>` |
+| Data edits across styles: keeps, `show` items, stacks added or changed | `style wasm-parity --new-only` |
 | An engine member no other stack sets | `identity` (0 differ) plus `style wasm-parity <name>` for the style setting it |
-| Any other engine or module code | the whole run |
+| Any other engine or module code | the whole run, never `--new-only` |
+
+`--new-only` draws a job only when the folder's `parity.jsonl` has no row for it or the
+row's `drawn_sha256` (`style_wasm.drawn_hash`: the request, how it is drawn, the native
+picture it is held to) differs or is missing; every other row is carried forward
+(`carried`), so the file stays the whole run's record and a job the run lost drops out.
+The hash holds no code, so it cannot see an engine or module change: that is why code
+still owes the whole run. A row from before the hash is backfilled once
+(`style_wasm.backfill`): its native picture alone is drawn again, the cheap side, and a row
+that was ok and identical is stamped and carried when the pixels are its saved
+`<id>.native.png`'s (a tiled job follows its frame's); any other is drawn whole. That is
+sound because the native picture is what the job draws, from the same location, stack
+and map as the module's request: the same pixels mean the same data, and with no code
+change the module, last identical to them, still is. Names and `--member` restrict the run first; `--new-only` then
+filters what is left, and that restricted run is the record the next one reads.
 
 The native side draws beside the workers (`style_wasm.PARITY_WORKERS` and
 `PARITY_NATIVE_THREADS` have the counts and what bounds the run; never shorter than its

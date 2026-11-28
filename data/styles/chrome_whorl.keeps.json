@@ -302,6 +302,52 @@
         ],
         "supersample": 2
       }
+    },
+    {
+      "id": "style_showcase_try_again_r1/chrome_whorl/c10/chrome_whorl__p4__c10",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "chrome_whorl/c10",
+          "key": "chrome_whorl__p4__c10"
+        }
+      ],
+      "label": "tubes every 4 escape steps (was 2)",
+      "image": "style_showcase_try_again_r1__chrome_whorl__p4__c10.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "c": [
+              "0.5667",
+              "0.0"
+            ],
+            "kind": "phoenix",
+            "p": [
+              "-0.5",
+              "0.0"
+            ],
+            "z_prev": [
+              "0.0",
+              "0.0"
+            ]
+          },
+          "viewport": {
+            "center_re": "-0.44117424450399023",
+            "center_im": "-1.0633931165914965",
+            "width": "0.03045862475066717"
+          },
+          "maxiter": 2000
+        },
+        "style": "chrome_whorl",
+        "stack": "chrome_whorl@a2edd1e6",
+        "colormap": "tempest_plumes_p4",
+        "resolution": [
+          1280,
+          720
+        ],
+        "supersample": 2
+      }
     }
   ],
   "stacks": {
@@ -361,6 +407,103 @@
             "period": 2.0,
             "fill": 0.0,
             "edge": 0.35
+          },
+          "color": {
+            "rgb": "#ffa53a"
+          },
+          "blend": "add",
+          "opacity": 1.0
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "field": {
+              "kind": "de"
+            }
+          },
+          "falloff": 0.0015,
+          "color": {
+            "rgb": "#040508"
+          },
+          "blend": "multiply",
+          "opacity": 0.75
+        },
+        {
+          "kind": "glow",
+          "channel": {
+            "field": {
+              "kind": "de"
+            }
+          },
+          "falloff": 0.00015,
+          "color": {
+            "palette": 1.0
+          },
+          "blend": "screen",
+          "opacity": 0.7
+        }
+      ],
+      "tone": {
+        "median": 0.424,
+        "p10": 0.055
+      }
+    },
+    "chrome_whorl@a2edd1e6": {
+      "name": "chrome_whorl",
+      "interior": {
+        "rgb": "#050608"
+      },
+      "layers": [
+        {
+          "kind": "palette",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            }
+          },
+          "palette": {
+            "transfer": {
+              "kind": "rank"
+            },
+            "gamma": 0.45,
+            "cycles": 1.0
+          }
+        },
+        {
+          "kind": "light",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            }
+          },
+          "light": {
+            "period": 4.0,
+            "rings": 0.6,
+            "slope": 0.2,
+            "azimuth": 135.0,
+            "elevation": 47.0,
+            "ambient": 0.25,
+            "diffuse": 0.75,
+            "specular": 1.1,
+            "shininess": 16.0,
+            "rim": 0.3,
+            "rim_power": 3.0,
+            "highlight": {
+              "rgb": "#f4f8ff"
+            }
+          }
+        },
+        {
+          "kind": "sheet",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            }
+          },
+          "sheet": {
+            "period": 4.0,
+            "fill": 0.0,
+            "edge": 0.2
           },
           "color": {
             "rgb": "#ffa53a"

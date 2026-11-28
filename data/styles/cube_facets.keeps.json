@@ -562,6 +562,374 @@
         ],
         "supersample": 2
       }
+    },
+    {
+      "id": "style_showcase_try_again_r1/cube_facets/c06/cube_facets__c06__showcase",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "cube_facets/c06",
+          "key": "cube_facets__c06__showcase"
+        }
+      ],
+      "label": "showcase final (crimson_cubes)",
+      "image": "style_showcase_try_again_r1__cube_facets__c06__showcase.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "mandelbrot"
+          },
+          "viewport": {
+            "center_re": "-0.7598099040404204",
+            "center_im": "-0.08534438576289138",
+            "width": "0.0011150013310299034"
+          },
+          "maxiter": 17672
+        },
+        "style": "cube_facets",
+        "stack": "cube_facets@0f330707",
+        "colormap": "crimson_cubes",
+        "resolution": [
+          2560,
+          1440
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/cube_facets/c06/cube_facets__fine__c06",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "cube_facets/c06",
+          "key": "cube_facets__fine__c06"
+        }
+      ],
+      "label": "one more level of cubes along the set (`smallest` 0.004 -> 0.002)",
+      "image": "style_showcase_try_again_r1__cube_facets__fine__c06.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "mandelbrot"
+          },
+          "viewport": {
+            "center_re": "-0.7598099040404204",
+            "center_im": "-0.08534438576289138",
+            "width": "0.0011150013310299034"
+          },
+          "maxiter": 17672
+        },
+        "style": "cube_facets",
+        "stack": "cube_facets@4a561f5b",
+        "colormap": "crimson_cubes_fine",
+        "resolution": [
+          1280,
+          720
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/cube_facets/c06/cube_facets__fine_o80__c06",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "cube_facets/c06",
+          "key": "cube_facets__fine_o80__c06"
+        }
+      ],
+      "label": "`smallest` 0.002 and `facets` 0.8",
+      "image": "style_showcase_try_again_r1__cube_facets__fine_o80__c06.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "mandelbrot"
+          },
+          "viewport": {
+            "center_re": "-0.7598099040404204",
+            "center_im": "-0.08534438576289138",
+            "width": "0.0011150013310299034"
+          },
+          "maxiter": 17672
+        },
+        "style": "cube_facets",
+        "stack": "cube_facets@853bbd0f",
+        "colormap": "crimson_cubes_fine",
+        "resolution": [
+          1280,
+          720
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/cube_facets/c08/cube_facets__fine__c08",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "cube_facets/c08",
+          "key": "cube_facets__fine__c08"
+        }
+      ],
+      "label": "one more level of cubes along the set (`smallest` 0.004 -> 0.002)",
+      "image": "style_showcase_try_again_r1__cube_facets__fine__c08.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "mandelbrot"
+          },
+          "viewport": {
+            "center_re": "-1.2514946371626112",
+            "center_im": "0.041108581786355486",
+            "width": "1.214842568782454e-06"
+          },
+          "maxiter": 3685
+        },
+        "style": "cube_facets",
+        "stack": "cube_facets@4a561f5b",
+        "colormap": "crimson_cubes_fine",
+        "resolution": [
+          1280,
+          720
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/cube_facets/c08/cube_facets__o50__c08",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "cube_facets/c08",
+          "key": "cube_facets__o50__c08"
+        }
+      ],
+      "label": "cubes at 50% (`facets` 0.5)",
+      "image": "style_showcase_try_again_r1__cube_facets__o50__c08.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "mandelbrot"
+          },
+          "viewport": {
+            "center_re": "-1.2514946371626112",
+            "center_im": "0.041108581786355486",
+            "width": "1.214842568782454e-06"
+          },
+          "maxiter": 3685
+        },
+        "style": "cube_facets",
+        "stack": "cube_facets@72f80e9b",
+        "colormap": "crimson_cubes",
+        "resolution": [
+          1280,
+          720
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/cube_facets/c10/cube_facets__fine__c10",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "cube_facets/c10",
+          "key": "cube_facets__fine__c10"
+        }
+      ],
+      "label": "one more level of cubes along the set (`smallest` 0.004 -> 0.002)",
+      "image": "style_showcase_try_again_r1__cube_facets__fine__c10.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "c": [
+              "0.5667",
+              "0.0"
+            ],
+            "kind": "phoenix",
+            "p": [
+              "-0.5",
+              "0.0"
+            ],
+            "z_prev": [
+              "0.0",
+              "0.0"
+            ]
+          },
+          "viewport": {
+            "center_re": "-0.44117424450399023",
+            "center_im": "-1.0633931165914965",
+            "width": "0.03045862475066717"
+          },
+          "maxiter": 2000
+        },
+        "style": "cube_facets",
+        "stack": "cube_facets@4a561f5b",
+        "colormap": "crimson_cubes_fine",
+        "resolution": [
+          1280,
+          720
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/cube_facets/c11/cube_facets__fine__c11",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "cube_facets/c11",
+          "key": "cube_facets__fine__c11"
+        }
+      ],
+      "label": "one more level of cubes along the set (`smallest` 0.004 -> 0.002)",
+      "image": "style_showcase_try_again_r1__cube_facets__fine__c11.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "julia",
+            "degree": 5,
+            "c": [
+              "0.6149843012079393",
+              "0.5310701294563551"
+            ]
+          },
+          "viewport": {
+            "center_re": "-0.1367938266766141",
+            "center_im": "-0.16122010789011787",
+            "width": "0.09342453562993397"
+          },
+          "maxiter": 3000
+        },
+        "style": "cube_facets",
+        "stack": "cube_facets@4a561f5b",
+        "colormap": "crimson_cubes_fine",
+        "resolution": [
+          1280,
+          720
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/cube_facets/c11/cube_facets__fine_o80__c11",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "cube_facets/c11",
+          "key": "cube_facets__fine_o80__c11"
+        }
+      ],
+      "label": "`smallest` 0.002 and `facets` 0.8",
+      "image": "style_showcase_try_again_r1__cube_facets__fine_o80__c11.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "julia",
+            "degree": 5,
+            "c": [
+              "0.6149843012079393",
+              "0.5310701294563551"
+            ]
+          },
+          "viewport": {
+            "center_re": "-0.1367938266766141",
+            "center_im": "-0.16122010789011787",
+            "width": "0.09342453562993397"
+          },
+          "maxiter": 3000
+        },
+        "style": "cube_facets",
+        "stack": "cube_facets@853bbd0f",
+        "colormap": "crimson_cubes_fine",
+        "resolution": [
+          1280,
+          720
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/cube_facets/c12/cube_facets__fine_o80__c12",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "cube_facets/c12",
+          "key": "cube_facets__fine_o80__c12"
+        }
+      ],
+      "label": "`smallest` 0.002 and `facets` 0.8",
+      "image": "style_showcase_try_again_r1__cube_facets__fine_o80__c12.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "julia",
+            "degree": 2,
+            "c": [
+              "-0.1672358484368567",
+              "-0.6504049641617877"
+            ]
+          },
+          "viewport": {
+            "center_re": "0.0",
+            "center_im": "0.0",
+            "width": "0.023747385478286524"
+          },
+          "maxiter": 1547
+        },
+        "style": "cube_facets",
+        "stack": "cube_facets@9b13e232",
+        "colormap": "cube_facets_fine",
+        "resolution": [
+          1280,
+          720
+        ],
+        "supersample": 2
+      }
+    },
+    {
+      "id": "style_showcase_try_again_r1/cube_facets/c17/cube_facets__fine__c17",
+      "picker": "style_showcase_try_again_r1",
+      "picked": [
+        {
+          "row": "cube_facets/c17",
+          "key": "cube_facets__fine__c17"
+        }
+      ],
+      "label": "one more level of cubes along the set (`smallest` 0.004 -> 0.002)",
+      "image": "style_showcase_try_again_r1__cube_facets__fine__c17.jpg",
+      "render": {
+        "location": {
+          "schema": 1,
+          "family": {
+            "kind": "multibrot",
+            "degree": 4
+          },
+          "viewport": {
+            "center_re": "0.31861353035139867336881744536562759",
+            "center_im": "0.75021546603772324118049689506170909",
+            "width": "2.16438122656e-07"
+          },
+          "maxiter": 5000
+        },
+        "style": "cube_facets",
+        "stack": "cube_facets@4a561f5b",
+        "colormap": "crimson_cubes_fine",
+        "resolution": [
+          1280,
+          720
+        ],
+        "supersample": 2
+      }
     }
   ],
   "stacks": {
@@ -596,6 +964,50 @@
           "largest": 0.5,
           "smallest": 0.004,
           "levels": 7,
+          "reach": 0.5,
+          "faces": [
+            1.0,
+            0.7,
+            0.42
+          ],
+          "inlay": {
+            "levels": 2,
+            "amount": 0.5
+          }
+        }
+      ]
+    },
+    "cube_facets@4a561f5b": {
+      "name": "cube_facets",
+      "interior": {
+        "palette": 0.5
+      },
+      "tone": {
+        "median": 0.357,
+        "p10": 0.038
+      },
+      "layers": [
+        {
+          "kind": "palette",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            }
+          },
+          "palette": {
+            "transfer": {
+              "kind": "rank"
+            },
+            "cycles": 2.0
+          }
+        }
+      ],
+      "post": [
+        {
+          "kind": "mosaic",
+          "largest": 0.5,
+          "smallest": 0.002,
+          "levels": 8,
           "reach": 0.5,
           "faces": [
             1.0,
@@ -650,6 +1062,96 @@
             "levels": 2,
             "amount": 0.5
           }
+        }
+      ]
+    },
+    "cube_facets@72f80e9b": {
+      "name": "cube_facets",
+      "interior": {
+        "palette": 0.5
+      },
+      "tone": {
+        "median": 0.357,
+        "p10": 0.038
+      },
+      "layers": [
+        {
+          "kind": "palette",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            }
+          },
+          "palette": {
+            "transfer": {
+              "kind": "rank"
+            },
+            "cycles": 2.0
+          }
+        }
+      ],
+      "post": [
+        {
+          "kind": "mosaic",
+          "largest": 0.5,
+          "smallest": 0.004,
+          "levels": 7,
+          "reach": 0.5,
+          "faces": [
+            1.0,
+            0.7,
+            0.42
+          ],
+          "inlay": {
+            "levels": 2,
+            "amount": 0.5
+          },
+          "opacity": 0.5
+        }
+      ]
+    },
+    "cube_facets@853bbd0f": {
+      "name": "cube_facets",
+      "interior": {
+        "palette": 0.5
+      },
+      "tone": {
+        "median": 0.357,
+        "p10": 0.038
+      },
+      "layers": [
+        {
+          "kind": "palette",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            }
+          },
+          "palette": {
+            "transfer": {
+              "kind": "rank"
+            },
+            "cycles": 2.0
+          }
+        }
+      ],
+      "post": [
+        {
+          "kind": "mosaic",
+          "largest": 0.5,
+          "smallest": 0.002,
+          "levels": 8,
+          "reach": 0.5,
+          "faces": [
+            1.0,
+            0.7,
+            0.42
+          ],
+          "inlay": {
+            "levels": 2,
+            "amount": 0.5
+          },
+          "opacity": 0.8
         }
       ]
     },
@@ -745,6 +1247,51 @@
             "levels": 2,
             "amount": 0.5
           }
+        }
+      ]
+    },
+    "cube_facets@9b13e232": {
+      "name": "cube_facets",
+      "interior": {
+        "palette": 0.5
+      },
+      "tone": {
+        "median": 0.484,
+        "p10": 0.184
+      },
+      "layers": [
+        {
+          "kind": "palette",
+          "channel": {
+            "field": {
+              "kind": "smooth"
+            }
+          },
+          "palette": {
+            "transfer": {
+              "kind": "rank"
+            },
+            "cycles": 2.0
+          }
+        }
+      ],
+      "post": [
+        {
+          "kind": "mosaic",
+          "largest": 0.5,
+          "smallest": 0.002,
+          "levels": 8,
+          "reach": 0.5,
+          "faces": [
+            1.0,
+            0.7,
+            0.42
+          ],
+          "inlay": {
+            "levels": 2,
+            "amount": 0.5
+          },
+          "opacity": 0.8
         }
       ]
     }

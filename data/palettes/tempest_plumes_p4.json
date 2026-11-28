@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "name": "tempest_plumes_p4",
+  "kind": "sequential",
+  "source": "a copy of tempest_plumes's stops, for the chrome_whorl entry `style keep --as tempest_plumes_p4` filed",
+  "stops": [
+    [0.0, [18, 6, 40]],
+    [0.2, [40, 14, 90]],
+    [0.4, [80, 30, 170]],
+    [0.55, [120, 50, 220]],
+    [0.7, [170, 60, 210]],
+    [0.85, [225, 90, 200]],
+    [0.93, [245, 160, 235]],
+    [1.0, [255, 220, 250]]
+  ]
+}

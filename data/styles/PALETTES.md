@@ -28,17 +28,24 @@ values, the entry moved first with none, the old map an entry with the old value
 written by hand. **Moving the stack's own constants** moves every entry that leaves those
 members to the stack: write each other entry the old value of every member moved, so it
 draws what it drew (`style_palettes.apply` before and after proves it). **A round-one
-re-tune of the default is an entry, not a moved default**: draw it as a copy of the map
-carrying the re-tune as values, and move the default only once Matt keeps it over the old
-reading (106 moved teal's early and pinned eleven entries; 108 kept both and moved it back
-as `soft_veils_teal_echoes`).
+re-tune of the default is an entry, not a moved default**: `style keep <mode> <choices>
+--as <map>` files one kept reading under `<map>`, a copy of the map it was drawn in
+(admitted as `palettes add` would), its values read off its drawn stack; move the default
+only once Matt keeps it over the old reading (106 moved teal's early and pinned eleven
+entries; 108 kept both, `soft_veils_teal_echoes`). 111's try-again read "over" as: kept in
+the default's map where the old tile sat beside it and was kept at no cell (scaled_folds'
+`lift_more`). A reading differing in structure (a channel's `transform`) is no entry: Matt
+made 111's log readings modes of their own (`chrome_whorl_log`, `dew_bloom_log`).
 
 **The lever rule: a shown keep is one the published stack draws.** The site opens an
 Example as the keep's entry plus the knob settings read off it; a keep showing a member
 no entry or knob reaches opens at the defaults instead (089's marbled_pour, 090's
 veil_shards). The fast lane's `style_catalog.check_reached` refuses one the moment `show`
 names it: move the stack to the kept reading (as above) or show another keep;
-`style_catalog.UNREACHED_SHOWN` (the website's `UNREACHED`) lists the accepted ones.
+`style_catalog.UNREACHED_SHOWN` (the website's `UNREACHED`) lists the accepted ones. Both
+stacks are compared as read: a layer's `blend` and `opacity`, and a post stage's
+`opacity`, filled at their defaults where left out, and a layer the entry sets at
+`opacity` 0 dropped when the keep was drawn without it (`style_catalog.unreached`).
 
 **Merging a style into a mode** (its kept stack is the mode's up to values): rename its
 map to the entry's name, write the entry with `was` the old style name and `values` from
@@ -55,6 +62,7 @@ recounted), `groups.jsonl` (its `admitted` row; no group id moves) and
 files are gone, refusing a map the grouping's cut placed or another map joined.
 Its kept pictures stay in `fractal-drive-sync/style-keeps/<mode>/`; a test or doc naming
 the mode is repointed. The deleted mode's shown keeps leave the parity run with it.
+`style delete <mode>` (`--dry-run` first) runs this recipe and lists what still names it.
 
 `style gallery` rebuilds `fractal-drive-sync/custom-modes/`, one card per mode; `style
 bundle` (the website's `custom-modes.json`) carries each published mode's kept entries.

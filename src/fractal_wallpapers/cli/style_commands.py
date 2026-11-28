@@ -185,6 +185,9 @@ def wasm_verb(args: argparse.Namespace, style_wasm) -> int:
             return 0 if len(drawn) == len(rows) else 1
         started = time.monotonic()
         if args.recolour:
+            if args.new_only:
+                print("--new-only filters a parity run; --recolour has no record to filter")
+                return 1
             return print_recolour(style_wasm, folder, args, started)
         if args.member:
             writers = style_wasm.knob_writers(args.member)
@@ -199,6 +202,7 @@ def wasm_verb(args: argparse.Namespace, style_wasm) -> int:
             args.supersample,
             names=args.names or None,
             workers=args.workers,
+            new_only=args.new_only,
         )
     except style_wasm.StyleWasmError as refusal:
         print(refusal)
@@ -221,8 +225,12 @@ def wasm_verb(args: argparse.Namespace, style_wasm) -> int:
             print(f"{row['id']:<32} {row['pixels']} pixels differ, by at most {row['worst']}")
     same = sum(1 for row in rows if row.get("identical"))
     minutes, seconds = divmod(round(time.monotonic() - started), 60)
+    carried = sum(1 for row in rows if row.get("carried"))
+    drew = ""
+    if args.new_only:
+        drew = f" ({len(rows) - carried} drawn, {carried} carried from the last run)"
     print(
-        f"{same} of {len(rows)} byte-identical in {minutes} min {seconds} s; "
+        f"{same} of {len(rows)} byte-identical{drew} in {minutes} min {seconds} s; "
         f"rows in {folder / 'parity.jsonl'}"
     )
     return 0 if same == len(rows) else 1
@@ -292,6 +300,7 @@ def keep_style(args: argparse.Namespace) -> int:
             resolve_input(args.choices),
             manifest_path=named["manifest"],
             renders_path=named["renders"],
+            as_map=args.as_map,
         )
     except style_keeps.KeepError as refusal:
         print(refusal)
@@ -307,6 +316,8 @@ def keep_style(args: argparse.Namespace) -> int:
     )
     if done["drawn"]:
         print(style_keeps.REDRAWN.format(count=done["drawn"]))
+    if done.get("copied_map"):
+        print(done["copied_map"])
     if done["palettes"] is None:
         print(
             f"{done['mode']} has no catalog row yet: once step 10 writes it, "
@@ -319,6 +330,30 @@ def keep_style(args: argparse.Namespace) -> int:
             f"left to {other} (it drew them): {', '.join(keys)}; "
             f"run `style keep {other} {args.choices}`"
         )
+    return 0
+
+
+def delete_style(args: argparse.Namespace) -> int:
+    """Delete one mode and the maps only it drew in; list what still names it."""
+    from fractal_wallpapers import style_delete
+
+    try:
+        report = style_delete.delete(args.name, dry_run=args.dry_run)
+    except style_delete.DeleteError as refusal:
+        print(f"[delete] refused: {refusal}")
+        return 1
+    verb = "would delete" if report["dry_run"] else "deleted"
+    row = "; catalog row" if report["row"] else ""
+    print(f"[delete] {report['mode']}: {verb} {', '.join(report['files']) or 'no files'}{row}")
+    for name in report["removed"]:
+        print(f"[delete]   map {name}: {'would be ' if report['dry_run'] else ''}removed")
+    for name, why in report["kept"].items():
+        print(f"[delete]   map {name}: stays ({why})")
+    if report["pictures"]:
+        print(f"[delete] kept pictures left in place: {report['pictures']}")
+    for what, files in [(report["mode"], report["naming"]), *report["map_naming"].items()]:
+        if files:
+            print(f"[delete] still naming {what} (repoint): {', '.join(files)}")
     return 0
 
 
@@ -724,6 +759,7 @@ VERBS = {
     "show": show_style,
     "tones": check_tones,
     "keep": keep_style,
+    "delete": delete_style,
     "scout": scout_style,
     "picker": build_picker,
     "knobs": list_knobs,
@@ -881,6 +917,26 @@ def add_commands(subcommands) -> None:
         help="the renders sidecar, one row per option key (default: renders.jsonl beside "
         "the manifest)",
     )
+    keep.add_argument(
+        "--as",
+        dest="as_map",
+        metavar="MAP",
+        help="file the kept tiles (one reading, drawn in one map) under MAP, a copy of that "
+        "map admitted to the library if new: the reading becomes an entry of its own, its "
+        "values read off its drawn stack (data/styles/PALETTES.md)",
+    )
+
+    delete = verbs.add_parser(
+        "delete",
+        help="delete a mode (data/styles/PALETTES.md, **Deleting a mode**): its style file, "
+        "keeps file and catalog row, and each map no surviving mode uses",
+    )
+    delete.add_argument("name", help="a mode `style list` prints (an alias is refused)")
+    delete.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print what would go and what would stay, writing nothing",
+    )
 
     knobs = verbs.add_parser(
         "knobs", help="a style's public knobs: default, range, and what each one turns"
@@ -979,6 +1035,15 @@ def add_commands(subcommands) -> None:
         help="also every published mode whose public knob writes this stack member: the "
         "owed check after an edit to a name list both engines read (`INTEGER_MEMBERS`), "
         "not the whole run; repeatable",
+    )
+    parity.add_argument(
+        "--new-only",
+        action="store_true",
+        help="draw only the jobs new or changed since the --out folder's last run (no row in "
+        "its parity.jsonl, or the row's drawn_sha256 differs or is missing) and carry the "
+        "rest of its rows forward: enough after data edits (keeps, shown keeps, stacks); an "
+        "engine or module change still owes the whole run. Names and --member restrict the "
+        "run first, then this filters it",
     )
     parity.add_argument(
         "--supersample",

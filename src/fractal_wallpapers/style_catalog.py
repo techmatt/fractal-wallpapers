@@ -294,7 +294,6 @@ UNREACHED_SHOWN = frozenset(
         "style_flame_veil_chalk_r1/formulations/f_blades_only__01_vj_d3_r1.08_t0.124_whole_flame_veil_chalk",  # noqa: E501
         "style_flame_wisp_amber_resave/redrawn/00_amber__f_close_views__01_vj_d2_r1.08_t0.131_whole_flame_wisp",  # noqa: E501
         "style_flame_wisps_r1/flame_wisp_spark/formulations/spark__f_close_views__01_vj_d2_r1.08_t0.131_whole_flame_wisp_spark",  # noqa: E501
-        "style_glossy_spirals_r1/golden_petals/locations/golden_petals__loc__05_julia-multibrot5_d032aac0_golden_petals",  # noqa: E501
         "style_light_beams_r1/starburst_veils/formulations/sbf_long",
         "style_november_r2/feather_plumes/kept/fp2_stack_2d84_tempest",
         "style_organic_relief_r1/scaled_folds/formulations/f_nocells__01_phoenix-classic_9a93355d_horror_scales",  # noqa: E501
@@ -304,19 +303,14 @@ UNREACHED_SHOWN = frozenset(
         "style_tri_mosaic_r1/formulations_a/fo_f_inlay__00_phoenix_fc131a7f_tri_mosaic",
         "style_tri_mosaic_r1/spiral/sp_f_spiral__00_julia-mandelbrot_35b23c31_tri_mosaic",
         "style_webs_clouds_r1/storm_clouds/formulations/scf_ledges",
-        # Pixel-identical to the stack: 108 spelled the mosaic's `opacity` default (1.0)
-        # for the `facets` knob, and the site's `asRead` fills layer members only.
-        "showcase_g7/cube_facets/cube_facets__c06",
-        "showcase_g7/cube_facets/cube_facets__c08",
-        "showcase_g7/cube_facets/cube_facets__c11",
-        "showcase_g7/cube_facets/cube_facets__c17",
-        "style_flat_graphic_r1/cube_facets/locations/cf_loc_14_julia-mandelbrot_e696b870",
     }
 )
 
 
 def _as_read(stack: dict[str, Any]) -> dict[str, Any]:
-    """A stack as the site compares it: each layer's `blend` and `opacity` filled."""
+    """A stack as the site compares it: each layer's `blend` ("normal") and `opacity`
+    (1.0), and each post stage's `opacity` (1.0), filled where left out. A knob on a post
+    stage's `opacity` (cube_facets' `facets`) spells the default a draft never did."""
     import copy
 
     stack = copy.deepcopy(stack)
@@ -324,6 +318,10 @@ def _as_read(stack: dict[str, Any]) -> dict[str, Any]:
     for layer in layers if isinstance(layers, list) else []:
         layer.setdefault("blend", "normal")
         layer.setdefault("opacity", 1.0)
+    post = stack.get("post")
+    for stage in post if isinstance(post, list) else []:
+        if isinstance(stage, dict):
+            stage.setdefault("opacity", 1.0)
     return stack
 
 
@@ -377,7 +375,21 @@ def unreached(row: dict[str, Any], document: dict[str, Any], shown: dict[str, An
             if knob["range"][0] <= value <= knob["range"][1]:
                 settings[knob["name"]] = value
     turned = styles.with_knobs({**document, "style": base}, settings)["style"]
-    return _differences(_as_read(turned), _as_read(keep))
+    return _differences(_without_dropped(_as_read(turned), keep), _as_read(keep))
+
+
+def _without_dropped(turned: dict[str, Any], keep: dict[str, Any]) -> dict[str, Any]:
+    """`turned` less the layers its entry drops (`opacity` 0) when the keep was drawn
+    without them: an entry writes a layer a reading left out as its opacity at 0
+    (`style_palettes.values_between`), which draws the same picture. Only when that
+    many layers are missing from the keep, and the rest then line up."""
+    ours, theirs = turned.get("layers"), keep.get("layers")
+    if not isinstance(ours, list) or not isinstance(theirs, list) or len(theirs) >= len(ours):
+        return turned
+    kept = [layer for layer in ours if layer.get("opacity") != 0]
+    if len(kept) != len(theirs):
+        return turned
+    return {**turned, "layers": kept}
 
 
 #: A `showcase` reading's fields; `passes` and `item` are required.

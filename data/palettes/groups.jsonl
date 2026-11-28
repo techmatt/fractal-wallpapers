@@ -304,3 +304,9 @@
 {"schema": 1, "kind": "admitted", "map": "soft_veils_indigo", "group": "map:soft_veils_indigo", "joined": false, "nearest": "map:wallhaven_wallhaven-g8ev1l", "m1": 0.055391}
 {"schema": 1, "kind": "admitted", "map": "soft_veils_forest", "group": "map:soft_veils_forest", "joined": false, "nearest": "map:Deco Lacquer", "m1": 0.055667}
 {"schema": 1, "kind": "admitted", "map": "soft_veils_teal_echoes", "group": "map:soft_veils_teal", "joined": true, "nearest": "map:soft_veils_teal", "m1": 0.0}
+{"schema": 1, "kind": "admitted", "map": "tempest_plumes_p4", "group": "map:tempest_plumes", "joined": true, "nearest": "map:tempest_plumes", "m1": 0.0}
+{"schema": 1, "kind": "admitted", "map": "dew_bloom_p6still", "group": "map:dew_bloom", "joined": true, "nearest": "map:dew_bloom", "m1": 0.0}
+{"schema": 1, "kind": "admitted", "map": "dew_bloom_p9ink", "group": "map:dew_bloom", "joined": true, "nearest": "map:dew_bloom", "m1": 0.0}
+{"schema": 1, "kind": "admitted", "map": "filigree_dials_coarse", "group": "map:filigree_dials", "joined": true, "nearest": "map:filigree_dials", "m1": 0.0}
+{"schema": 1, "kind": "admitted", "map": "crimson_cubes_fine", "group": "map:crimson_cubes", "joined": true, "nearest": "map:crimson_cubes", "m1": 0.0}
+{"schema": 1, "kind": "admitted", "map": "cube_facets_fine", "group": "map:cube_facets", "joined": true, "nearest": "map:cube_facets", "m1": 0.0}
