@@ -75,6 +75,72 @@ def test_a_knob_whose_ends_match_is_dead_and_a_slow_end_is_named(tmp_path):
     assert rows[4]["flags"] == []
 
 
+def test_a_knob_dead_at_the_first_seat_is_tried_at_the_others(tmp_path, monkeypatch):
+    """113's hunt: a hole's knobs read dead at a showcase seat with no interior. The flag
+    goes when the ends part at another seat, and stays when they match at every one."""
+    same = picture(tmp_path / "same.png", (10, 20, 30))
+
+    def drawn(item, out, resolution, supersample, tones=False):
+        moves = (item["location"] == "holes" and item["knobs"].get("rim") == 1) or (
+            item["location"] == "glowing" and item["knobs"].get("glow") == 1
+        )
+        path = picture(tmp_path / f"{item['variant']}.png", (10, 20, 31)) if moves else same
+        return {
+            "style": item["style"],
+            "variant": item["variant"],
+            "picture": str(path),
+            "flags": [],
+        }
+
+    monkeypatch.setattr(style_sweep, "draw", drawn)
+    todo = [
+        {"style": "s", "variant": "seat0", "location": "bare", "colormap": None, "knobs": {}},
+        {"style": "s", "variant": "seat1", "location": "holes", "colormap": None, "knobs": {}},
+    ]
+    for knob in ("rim", "glow", "dead"):
+        todo += [
+            {
+                "style": "s",
+                "variant": f"knob_{knob}_low",
+                "location": "bare",
+                "colormap": None,
+                "knobs": {knob: 0},
+                "against": None,
+            },
+            {
+                "style": "s",
+                "variant": f"knob_{knob}_high",
+                "location": "bare",
+                "colormap": None,
+                "knobs": {knob: 1},
+                "against": f"knob_{knob}_low",
+            },
+        ]
+    for item in todo:
+        item.setdefault("against", None)
+    rows = [{**drawn(item, tmp_path, None, 1), "per_msample": 1} for item in todo]
+    style_sweep.compare(rows, todo)
+    assert all(rows[index]["flags"] == ["dead_knob"] for index in (3, 5, 7))
+    # The kept places beyond the sweep's seats, those already drawn skipped.
+    places = [{"location": where, "colormap": None} for where in ("bare", "holes", "glowing")]
+    style_sweep.retry_dead(rows, todo, tmp_path, None, 1, log=None, kept=lambda style: places)
+    assert rows[3]["flags"] == [] and rows[3]["moved_at"] == "seat1"
+    assert rows[5]["flags"] == [] and rows[5]["moved_at"] == "kept2"
+    assert rows[7]["flags"] == ["dead_knob"], "dead at every seat stays dead"
+    assert [row["variant"] for row in rows[len(todo) :]] == [
+        "knob_rim_low_seat1",
+        "knob_rim_high_seat1",
+        "knob_glow_low_seat1",
+        "knob_glow_high_seat1",
+        "knob_glow_low_kept2",
+        "knob_glow_high_kept2",
+        "knob_dead_low_seat1",
+        "knob_dead_high_seat1",
+        "knob_dead_low_kept2",
+        "knob_dead_high_kept2",
+    ]
+
+
 def test_a_tone_miss_is_flagged_only_at_a_checked_width(tmp_path):
     reference = picture(tmp_path / "ref.png", (120, 120, 120))
     document = {"reference": {"folder": str(tmp_path), "image": reference.name}}

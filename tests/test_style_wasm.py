@@ -281,6 +281,42 @@ def test_a_new_only_run_with_nothing_new_carries_the_record_and_drops_lost_jobs(
     assert style_wasm.read_seconds(tmp_path) == {}, "a carried row's time is not re-laid"
 
 
+def test_a_run_restricted_by_name_keeps_the_other_styles_rows(tmp_path, monkeypatch):
+    """`wasm-parity <name>` into the folder a whole run wrote leaves every other style's
+    rows in `parity.jsonl` (113's hunt: it used to drop them, so the next `--new-only`
+    drew all ~400 jobs); its own style's lost jobs still drop, and it returns its own."""
+    jobs, natives = synthetic_parity_jobs()
+    jobs = [{**job, "id": f"mine__{job['id']}"} for job in jobs]
+    natives = {f"mine__{ident}": native for ident, native in natives.items()}
+    for job in jobs:
+        if "same_as" in job:
+            job["same_as"] = f"mine__{job['same_as']}"
+    monkeypatch.setattr(style_wasm, "parity_jobs", lambda *args: (jobs, natives))
+    monkeypatch.setattr(style_wasm, "start_node", lambda *args: pytest.fail("Node started"))
+    key = style_wasm.DRAWN_KEY
+    prior = [
+        {"id": "other__0", "ok": True, "identical": True, key: "1"},
+        {"id": "mine__gone", "ok": True, key: "0"},
+        *(
+            {
+                "id": job["id"],
+                "ok": True,
+                "identical": True,
+                key: style_wasm.drawn_hash(job, natives),
+            }
+            for job in jobs
+        ),
+    ]
+    (tmp_path / "parity.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in prior), encoding="utf-8", newline="\n"
+    )
+    rows = style_wasm.parity(tmp_path, names=["mine"], new_only=True, workers=1)
+    assert [row["id"] for row in rows] == [job["id"] for job in jobs]
+    record = style_wasm.read_parity(tmp_path)
+    assert list(record) == [*(job["id"] for job in jobs), "other__0"]
+    assert record["other__0"] == prior[0], "carried untouched, not marked"
+
+
 def test_a_row_from_before_the_hash_is_backfilled_from_its_native_picture(tmp_path, monkeypatch):
     """One-time backfill: only the native side is drawn again. Same pixels as the saved
     `<id>.native.png` and an ok, identical row: stamped and carried (a tiled job with its

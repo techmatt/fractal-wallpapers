@@ -351,7 +351,8 @@ def delete_style(args: argparse.Namespace) -> int:
         print(f"[delete]   map {name}: stays ({why})")
     if report["pictures"]:
         print(f"[delete] kept pictures left in place: {report['pictures']}")
-    for what, files in [(report["mode"], report["naming"]), *report["map_naming"].items()]:
+    named = {report["mode"]: report["naming"], **report["map_naming"]}  # a map may share it
+    for what, files in named.items():
         if files:
             print(f"[delete] still naming {what} (repoint): {', '.join(files)}")
     return 0

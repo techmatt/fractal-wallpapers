@@ -107,7 +107,9 @@ that was ok and identical is stamped and carried when the pixels are its saved
 sound because the native picture is what the job draws, from the same location, stack
 and map as the module's request: the same pixels mean the same data, and with no code
 change the module, last identical to them, still is. Names and `--member` restrict the run first; `--new-only` then
-filters what is left, and that restricted run is the record the next one reads.
+filters what is left. A restricted run rewrites its own styles' rows and leaves every other
+style's in `parity.jsonl`, so a one-style check between whole runs costs the next
+`--new-only` nothing.
 
 The native side draws beside the workers (`style_wasm.PARITY_WORKERS` and
 `PARITY_NATIVE_THREADS` have the counts and what bounds the run; never shorter than its

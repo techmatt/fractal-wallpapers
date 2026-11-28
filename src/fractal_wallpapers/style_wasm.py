@@ -600,13 +600,19 @@ def parity(
     With `new_only` the run (after `names` has restricted it) draws only what
     [`new_or_changed`] finds new or changed since the folder's last record, and carries
     the rest of that record's rows forward; a row from before the hash is first offered to
-    [`backfill`]. `parity.jsonl` is always this run's jobs, each
-    row with its [`DRAWN_KEY`]: a job the run no longer has is dropped from it.
+    [`backfill`]. `parity.jsonl` holds this run's jobs, each row with its [`DRAWN_KEY`]: a
+    job the run no longer has is dropped from it. A run restricted by `names` keeps the
+    record's rows of every style it did not name, after its own; the rows returned are
+    this run's alone.
     """
     within_pool(workers)
     jobs, natives = parity_jobs(resolution, supersample, names)
     hashes = {job["id"]: drawn_hash(job, natives) for job in jobs}
-    prior = read_parity(folder) if new_only else {}
+    previous = read_parity(folder) if new_only or names else {}
+    prior = previous if new_only else {}
+    # A run restricted by name leaves every other style's rows in the record: dropping
+    # them would make the next `--new-only` after a routine one-style check the whole run.
+    others = [row for ident, row in previous.items() if names and ident.split("__")[0] not in names]
     to_draw, carried = new_or_changed(jobs, natives, prior) if new_only else (jobs, {})
     folder.mkdir(parents=True, exist_ok=True)
     drawn_natively, rows = {}, {}
@@ -643,7 +649,7 @@ def parity(
     # stop every later run.
     partial = folder / "parity.jsonl.partial"
     with partial.open("w", encoding="utf-8", newline="\n") as handle:
-        for line in out:
+        for line in [*out, *others]:
             handle.write(json.dumps(line) + "\n")
     partial.replace(folder / "parity.jsonl")
     write_seconds(folder, [line for line in out if not line.get("carried")])

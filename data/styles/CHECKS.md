@@ -10,7 +10,9 @@ worktree's `cargo build`, `FRACTAL_ENGINE=<worktree>/engine/target/release/fract
 set for the run: `engine.ENGINE_ENV`) and compare bytes.
 
 A sweep's seats are distinct places: a keep at a place an earlier keep took (a later
-round's lever at its seat) is passed over for the next.
+round's lever at its seat) is passed over for the next. Knob ends are drawn at the first
+seat (since 107 a showcase cell); a knob whose ends match there is drawn again at the
+other seats (`<knob>_<end>_seat<n>`), and `dead_knob` stays only when it moves nowhere.
 
 **The page's palette switch**: `style wasm-parity --recolour [names]` measures each published
 mode's default entry at its first shown place, recolours it to every other kept entry and

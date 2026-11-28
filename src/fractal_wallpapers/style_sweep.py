@@ -5,7 +5,8 @@ change. For each style it draws, at a small size:
 
 - its **seats**: the locations of its first keeps (`<name>.keeps.json`), each at the
   colormap the keep was drawn in, or seeded gallery seats for a style with no keeps;
-- each **public knob** at both ends of its range, at the first seat;
+- each **public knob** at both ends of its range, at the first seat, and again at the
+  other seats when its ends match there ([`retry_dead`]);
 - each **palette entry** of its mode's set (`catalog.json`), at the first seat.
 
 Every picture is checked where it lands ([`look`], [`FLAGS`]): an engine refusal, a flat
@@ -45,6 +46,8 @@ DROWNED_SHARE = 0.95
 #: none at all. A faint knob (a sparkle's opacity) moves a 320-wide picture by well under
 #: a level, so anything above nothing is a knob doing something.
 SAME_PICTURE = 0.0
+#: Distinct kept places a knob dead at the first seat is tried at, before it is flagged.
+RETRY_SEATS = 6
 #: Seconds per million samples above this many times the median at the same seat: a knob end
 #: or palette entry far slower than the rest drawn there (a heavy stack is slow everywhere).
 SLOW_FACTOR = 8.0
@@ -279,6 +282,71 @@ def compare(rows: list[dict[str, Any]], todo: list[dict[str, Any]]) -> None:
                     row["flags"].append("slow")
 
 
+def retry_dead(
+    rows: list[dict[str, Any]],
+    todo: list[dict[str, Any]],
+    out: Path,
+    resolution,
+    supersample: int,
+    log=print,
+    kept=None,
+) -> None:
+    """Draw a knob found dead at the first seat again at the style's other seats.
+
+    A knob that turns a feature the first seat has none of (a hole's rim or an interior
+    glow at a seat with no interior) draws the same picture at both ends there and is not
+    dead: since 107 a record's first keeps are showcase cells, wherever the knob's feature
+    is. Its ends are drawn at the sweep's other seats, then at the style's further kept
+    places (`kept(style)`, up to [`RETRY_SEATS`] in all). The flag stays only when the
+    ends match at every one; where they part, the row records it (`moved_at`) and each
+    pair drawn joins the rows and the sheet.
+    """
+    kept = kept or (lambda style: seats_of(style, [], RETRY_SEATS))
+    seats = {}
+    for item in todo:
+        if item["variant"].startswith("seat") and item["variant"] != "seat0":
+            seats.setdefault(item["style"], []).append(item)
+    for item, row in list(zip(todo, rows, strict=True)):
+        if "dead_knob" not in row["flags"]:
+            continue
+        low_variant = item["against"]
+        drawn = seats.get(item["style"], [])
+        places = {json.dumps(seat["location"], sort_keys=True) for seat in drawn}
+        places.add(json.dumps(item["location"], sort_keys=True))
+        further = [
+            {**place, "variant": f"kept{index}"}
+            for index, place in enumerate(kept(item["style"]))
+            if json.dumps(place["location"], sort_keys=True) not in places
+        ]
+        for seat in drawn + further:
+            pair = []
+            for variant in (low_variant, item["variant"]):
+                again = {
+                    **item,
+                    "variant": f"{variant}_{seat['variant']}",
+                    "location": seat["location"],
+                    "colormap": seat["colormap"],
+                    "knobs": next(
+                        t["knobs"]
+                        for t in todo
+                        if t["variant"] == variant and t["style"] == item["style"]
+                    ),
+                }
+                pair.append(draw(again, out, resolution, supersample))
+            if any("failed" in each["flags"] for each in pair):
+                rows += pair
+                continue
+            gap = difference(Path(pair[0]["picture"]), Path(pair[1]["picture"]))
+            pair[1]["against"] = {"variant": pair[0]["variant"], "difference": round(gap, 5)}
+            rows += pair
+            if gap > SAME_PICTURE:
+                row["flags"].remove("dead_knob")
+                row["moved_at"] = seat["variant"]
+                if log is not None:
+                    log(f"{item['style']}/{item['variant']}: moves at {seat['variant']}, not dead")
+                break
+
+
 def gallery_seats(count: int, seed: int) -> list[dict[str, Any]]:
     """Seeded seats from the default published gallery, for styles with no keeps."""
     from fractal_wallpapers import style_scout
@@ -321,6 +389,7 @@ def sweep(
             mark = ",".join(row["flags"]) or "ok"
             log(f"[{index}/{len(todo)}] {item['style']}/{item['variant']}: {mark}")
     compare(rows, todo)
+    retry_dead(rows, todo, out, resolution, supersample, log)
     with (out / "sweep.jsonl").open("w", encoding="utf-8", newline="\n") as handle:
         for row in rows:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")

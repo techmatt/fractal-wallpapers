@@ -18,6 +18,47 @@ LOCATION = {
 }
 
 
+#: Knob ends whose tone the engine refuses, each a `docs/qa-findings.md` line: a ratchet,
+#: so a fixed one must leave this list. `(style, knob, end)`.
+REFUSED_TONE_ENDS = {
+    # The Brightness knob writes p10 at value - 0.162; its range starts at 0.098 to cover
+    # soft_veils_neon's median (087), so the bottom of the slider writes p10 < 0.
+    ("soft_veils", "brightness", "low"),
+}
+
+
+def tone_refusal(tone: dict | None) -> str | None:
+    """The engine's tone refusal (`engine/src/style.rs`'s `validate`), or None."""
+    if not tone:
+        return None
+    median, p10 = tone.get("median"), tone.get("p10")
+    if not 0.0 < median < 1.0:
+        return f"median {median} outside (0, 1)"
+    if p10 is not None and not 0.0 <= p10 < median:
+        return f"p10 {p10} outside [0, {median})"
+    return None
+
+
+def test_every_knob_end_writes_a_tone_the_engine_draws():
+    """113's hunt: soft_veils' Brightness at its range's low end drew nothing (the engine
+    refuses p10 < 0). Each style, its stack and every palette entry, each public knob at
+    both ends: the tone the engine reads must pass its check."""
+    refused = set()
+    rows = {row.get("style"): row for row in styles.catalog_rows()}
+    for name in styles.names():
+        document = styles.load(name)
+        knobs = (document.get("public") or {}).get("knobs") or []
+        maps = [None, *(entry["colormap"] for entry in rows.get(name, {}).get("palettes", []))]
+        for colormap in maps if knobs else []:
+            base = styles.at_palette(document, colormap)
+            for knob in knobs:
+                for end, value in zip(("low", "high"), knob["range"], strict=True):
+                    turned = styles.with_knobs(base, {knob["name"]: value})
+                    if tone_refusal(turned["style"].get("tone")):
+                        refused.add((name, knob["name"], end))
+    assert refused == REFUSED_TONE_ENDS
+
+
 def tunnel() -> dict:
     """A log-polar style with a whole-number `turns` knob: `yas` wrapped round a tunnel.
 

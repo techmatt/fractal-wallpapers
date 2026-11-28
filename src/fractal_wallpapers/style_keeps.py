@@ -449,11 +449,12 @@ def keep(
     record = record or keeps_path(mode)
     if not as_map:
         stay_filed(keeps, record)
-    copied_map = copy_map(source, as_map, mode) if as_map and catalog else None
-    folder.mkdir(parents=True, exist_ok=True)
     reference = styles.reference_path(document)
     if not reference.is_file():
         raise KeepError(f"no reference picture at {reference}")
+    # After the last refusal: a refused keep leaves no map copy admitted to the library.
+    copied_map = copy_map(source, as_map, mode) if as_map and catalog else None
+    folder.mkdir(parents=True, exist_ok=True)
     shutil.copy2(reference, folder / reference.name)
 
     copied = drawn = 0
