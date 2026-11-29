@@ -239,9 +239,10 @@ CI runs `pytest --slow -rs` on Ubuntu, macOS (Apple silicon) and Windows after
 fetched weights or a store; a test that needs the shipped heads skips on a missing file
 rather than failing.
 
-A red is readable without `gh` or admin rights:
+`gh run view <id> --log-failed` gives the failed steps' logs; `grep -E "_{5,} test"` over
+them names each failing test, one line per job. Without `gh`,
 `api.github.com/repos/techmatt/fractal-wallpapers/actions/runs/<id>/jobs` gives
-**step-level** conclusions, enough to name the failed step per job (job *logs* 403).
+**step-level** conclusions only (job *logs* 403).
 
 **Reproducing a failed Test step is a fresh clone with no store and no weights**, which
 is what a runner has: `git clone` the checkout into a scratch directory, copy the release
