@@ -159,6 +159,9 @@ A prune takes a dropped row's picture and `<stem>.leveled/` only; `fields/` and 
 records are outside it. The pool's levelled colormaps were swept except beside kept
 seats, so **a sheet rebuilt from a swept candidate needs `re-render` first**, or
 `pool_draw.leveled_dir` answers `None` and the plain map renders under the same identity.
+**The graded rows it took are a ratchet**: `data/gallery_grade/swept_colormaps.jsonl`
+lists them; `tests/test_gallery_grade_retention.py` fails on a loss outside it and on a
+listed row whose colormap is back (the set only shrinks).
 
 #### A prune cannot take a surviving row's colormap, and the reason is structural
 

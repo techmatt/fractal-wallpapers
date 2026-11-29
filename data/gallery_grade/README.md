@@ -5,6 +5,7 @@ render judge's bar** — an order inside a gate's own top, which the gate does n
 batches.jsonl          what generated each batch — registered before its rows exist
 rows/<batch>.jsonl     the verdicts, append-only, one row per finished render
 corpus/                a frozen training corpus for the head (its own README says why)
+swept_colormaps.jsonl  graded rows whose `.leveled/` the 2026-09-30 sweep took (a ratchet)
 ```
 
 Nothing outside `src/fractal_wallpapers/labeling/gallery_grade.py` opens `batches.jsonl` or
@@ -151,6 +152,11 @@ stores (human origin only, keyed through `finished.render_key`), and
 not the regime: a second ledger row on a key is protected too (the harmless direction);
 `tests/test_gallery_grade_retention.py` asserts that the drawn candidate itself is reached,
 and pins the plans.
+
+**The colormaps are not all held.** The 2026-09-30 sweep took graded rows' `.leveled/`;
+`swept_colormaps.jsonl` names them, one line per drawn candidate, and the guard fails on
+any other loss. The set only shrinks (a ceiling in the test): a row whose colormap is
+re-rendered fails until its line is deleted.
 
 ## The head fitted on it
 

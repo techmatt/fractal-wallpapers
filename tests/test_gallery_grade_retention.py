@@ -27,7 +27,8 @@ is that it does, and that the join lands where it has to.
 * **It reaches the real store**, over the tracked rows and this machine's ledger.
   The claim is per row and not per count: every graded row's drawn candidate is a
   ledger row the protection marks, its picture is on disk, and where the row says
-  `leveled` the directory beside that picture is there.
+  `leveled` the directory beside that picture is there, or the row is one the
+  2026-09-30 sweep took and [`SWEPT_NAME`] records (a ratchet: the set only shrinks).
 
 ## What a plan is doing in a retention guard
 
@@ -241,11 +242,119 @@ def graded_by_candidate() -> tuple[dict[str, dict], list[dict]]:
     return drawn, anchors
 
 
+# --------------------------------------------------------------------------- #
+# The swept levelled colormaps, held by a ratchet.
+# --------------------------------------------------------------------------- #
+#: The graded rows whose `<stem>.leveled/` went in the deliberate 2026-09-30 sweep of
+#: the pool's levelled colormaps (`curation/README.md`'s *What retention does not
+#: reach, and the swept levelled colormaps*). One row per drawn candidate, written once
+#: from the store's own reading; the set **only shrinks**. A loss outside it is a
+#: defect, and a recorded row whose colormap is back fails until its line is deleted,
+#: so the record never excuses more than is missing. Adding a line to make this pass
+#: is the forbidden edit, as repointing a mark is in `test_leveled_identity.py`.
+SWEPT_NAME = "swept_colormaps.jsonl"
+#: The record's size when it was written (2026-11-28) and the most it may ever hold:
+#: this is the ceiling that makes "only shrinks" a check rather than a promise.
+SWEPT_AT_MOST = 740
+SWEPT_AT = "2026-09-30"
+
+
+def swept_path() -> Path:
+    return gallery_grade.repo_root() / "data" / gallery_grade.NAME / SWEPT_NAME
+
+
+def recorded_sweep(path: Path | None = None) -> set[str]:
+    """The candidates the record excuses, refusing a malformed or repeated row."""
+    keys: list[str] = []
+    for line in (path or swept_path()).read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            assert (row["schema"], row["event"], row["at"]) == (1, "swept", SWEPT_AT), row
+            keys.append(str(row["candidate"]))
+    repeated = sorted({key for key in keys if keys.count(key) > 1})
+    assert not repeated, f"the sweep record names a candidate twice: {repeated[:5]}"
+    assert len(keys) <= SWEPT_AT_MOST, (
+        f"the sweep record holds {len(keys)} rows against the {SWEPT_AT_MOST} it was written "
+        f"with; it only shrinks, so a line was added to excuse a new loss"
+    )
+    return set(keys)
+
+
+def assert_within_the_sweep(missing: set[str], leveled: set[str], recorded: set[str]) -> None:
+    """`missing` colormaps of the `leveled` graded rows, held to the `recorded` sweep.
+
+    Three ways out, each naming its rows: a loss the record does not hold (new, so a
+    defect); a recorded row whose colormap is present again; and a recorded row that
+    is no longer a levelled graded row at all. The last two are the set shrinking,
+    which it may only do by deleting the line."""
+    unrecorded = sorted(missing - recorded)
+    assert not unrecorded, (
+        f"{len(unrecorded)} graded rows were judged through a `.leveled/` colormap that is "
+        f"no longer beside their picture, and the 2026-09-30 sweep ({SWEPT_NAME}) does not "
+        f"account for them, so a rebuild would serve a different picture under the same "
+        f"identity: {unrecorded[:5]}"
+    )
+    restored = sorted((recorded & leveled) - missing)
+    assert not restored, (
+        f"{len(restored)} rows in {SWEPT_NAME} have their colormap back; the set only "
+        f"shrinks, so delete their lines: {restored[:5]}"
+    )
+    stale = sorted(recorded - leveled)
+    assert not stale, (
+        f"{len(stale)} rows in {SWEPT_NAME} are no longer levelled graded rows with a "
+        f"picture; delete their lines: {stale[:5]}"
+    )
+
+
+def test_the_sweep_record_is_tracked_and_well_formed() -> None:
+    """Fast, tracked text only: the record parses, repeats nothing, and every line
+    names a levelled graded row, so a stale line fails without the ledger."""
+    recorded = recorded_sweep()
+    assert recorded, f"{swept_path()} is empty, so the ratchet excuses nothing it was made for"
+    drawn, _anchors = graded_by_candidate()
+    if not drawn:
+        pytest.skip("this machine holds no gallery grades")
+    not_levelled = sorted(key for key in recorded if not (drawn.get(key) or {}).get("leveled"))
+    assert not not_levelled, f"{SWEPT_NAME} names rows no grade levelled: {not_levelled[:5]}"
+
+
+def test_the_sweep_ratchet_fails_on_a_new_loss_and_on_a_restored_colormap(tmp_path) -> None:
+    """The ratchet biting, off a record file the reader parses. `a` is the recorded
+    sweep, `b` a levelled row that keeps its colormap."""
+    record = tmp_path / SWEPT_NAME
+    record.write_text(
+        json.dumps({"schema": 1, "event": "swept", "at": "2026-09-30", "candidate": "a"}) + "\n",
+        encoding="utf-8",
+    )
+    recorded = recorded_sweep(record)
+    leveled = {"a", "b", "c"}
+
+    assert_within_the_sweep({"a"}, leveled, recorded)  # the sweep, and only it
+    with pytest.raises(AssertionError, match=r"1 graded rows .* does not account .*\['c'\]"):
+        assert_within_the_sweep({"a", "c"}, leveled, recorded)
+    with pytest.raises(AssertionError, match=r"have their colormap back.*\['a'\]"):
+        assert_within_the_sweep(set(), leveled, recorded)
+    with pytest.raises(AssertionError, match=r"no longer levelled graded rows.*\['a'\]"):
+        assert_within_the_sweep(set(), {"b", "c"}, recorded)
+
+    record.write_text(record.read_text(encoding="utf-8") * 2, encoding="utf-8")
+    with pytest.raises(AssertionError, match="names a candidate twice"):
+        recorded_sweep(record)
+    grown = "".join(
+        json.dumps({"schema": 1, "event": "swept", "at": SWEPT_AT, "candidate": str(n)}) + "\n"
+        for n in range(SWEPT_AT_MOST + 1)
+    )
+    record.write_text(grown, encoding="utf-8")
+    with pytest.raises(AssertionError, match="it only shrinks"):
+        recorded_sweep(record)
+
+
 @pytest.mark.slow
 def test_every_graded_row_is_protected_on_the_real_store(tracked_ledger) -> None:
     """Per row and never per count: each graded row's drawn candidate is a ledger
     row the label protection marks, its picture is on disk, and where the row says
-    `leveled` the directory beside that picture is there.
+    `leveled` the directory beside that picture is there, unless the recorded sweep
+    took it ([`assert_within_the_sweep`]).
 
     The ledger reading is the session's — see `conftest.tracked_ledger` — so what
     this costs on top of it is one pass of the label stores and a stat per graded
@@ -285,22 +394,22 @@ def test_every_graded_row_is_protected_on_the_real_store(tracked_ledger) -> None
 
     tiers = Tiers.current()
     missing_picture: list[str] = []
-    missing_colormap: list[str] = []
+    leveled: set[str] = set()
+    missing_colormap: set[str] = set()
     for key, row in drawn.items():
         where = rehome(by_key[key].get("picture"), tiers)
         if where is None or not Path(where).is_file():
             missing_picture.append(key)
             continue
-        if row.get("leveled") and not (Path(where).parent / f"{Path(where).stem}.leveled").is_dir():
-            missing_colormap.append(key)
+        if row.get("leveled"):
+            leveled.add(key)
+            if not (Path(where).parent / f"{Path(where).stem}.leveled").is_dir():
+                missing_colormap.add(key)
     assert not missing_picture, (
         f"{len(missing_picture)} graded rows resolve no picture on disk: {missing_picture[:5]}"
     )
-    assert not missing_colormap, (
-        f"{len(missing_colormap)} graded rows were judged through a `.leveled/` colormap that "
-        f"is no longer beside their picture, so a rebuild would serve a different picture "
-        f"under the same identity: {missing_colormap[:5]}"
-    )
+    # Not `not missing_colormap`: the 2026-09-30 sweep took these by design.
+    assert_within_the_sweep(missing_colormap, leveled, recorded_sweep())
 
 
 def test_the_plans_that_name_the_levelled_colormaps_are_still_there() -> None:
