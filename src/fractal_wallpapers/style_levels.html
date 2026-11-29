@@ -18,7 +18,8 @@ body { margin:0; font:14px/1.4 system-ui, sans-serif; background:var(--bg); colo
 .count { font-weight:600; } .mute { color:var(--mute); }
 main { padding:8px 16px 80px; }
 .help { color:var(--mute); margin:8px 0; }
-.card { background:var(--card); border:2px solid var(--line); border-radius:8px; padding:10px; margin:10px 0; }
+.card { background:var(--card); border:2px solid var(--line); border-radius:8px; padding:10px; margin:10px 0;
+  scroll-margin-top:64px; }
 .card.focus { border-color:var(--acc); }
 .head { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 .head .name { font-weight:600; font-size:15px; } .head .rank { font-weight:700; min-width:2.2em; }
@@ -84,28 +85,44 @@ function counts() {
   document.getElementById("tally").textContent =
     LEVELS.map(lv => NAMES[lv] + " " + order[lv].length).join(" · ");
 }
-function chips(card) {
-  return el("span", {class: "chips"}, ...LEVELS.map((lv, i) => el("button", {
-    class: "chip" + (level[card.id] === lv ? " on" : ""), "data-level": lv, title: "key " + (i + 1),
+// Each card's node is built once and only re-placed and re-marked after that: a rebuilt card
+// brings fresh <img>s, which have no width until they load, so the page collapses for a frame
+// and the scroll position is lost. render() also puts the scroll offset back as it found it.
+const views = {};
+function view(card, ci) {
+  if (views[card.id]) return views[card.id];
+  const rank = el("span", {class: "rank"});
+  const chips = LEVELS.map((lv, i) => el("button", {
+    class: "chip", "data-level": lv, title: "key " + (i + 1),
     onclick: ev => { ev.stopPropagation(); setLevel(card.id, level[card.id] === lv ? null : lv); }
-  }, (i + 1) + " " + NAMES[lv])));
-}
-function strip(card, ci) {
-  return el("div", {class: "strip"}, ...card.pictures.map((p, pi) => el("img", {
+  }, (i + 1) + " " + NAMES[lv]));
+  const head = el("div", {class: "head"}, rank, el("span", {class: "name"}, card.label),
+    el("span", {class: "mute"}, card.note), el("span", {class: "chips"}, ...chips));
+  const strip = el("div", {class: "strip"}, ...card.pictures.map((p, pi) => el("img", {
     src: "/thumb/" + ci + "/" + pi, alt: p.key, title: p.key + " (" + p.picker + ")", draggable: "false",
     onclick: ev => { ev.stopPropagation(); openOv(ci, pi); }
   })));
+  const node = el("div", {class: "card", "data-id": card.id, onclick: () => { focus = ci; render(); }}, head, strip);
+  if (!card.pictures.length) node.append(el("div", {class: "mute"}, "no accepted pictures"));
+  // Every card drags in step 2, an unlabelled one too: dropping it into a band labels it.
+  node.ondragstart = ev => { dragged = card.id; node.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; };
+  node.ondragend = () => { dragged = null; node.classList.remove("dragging"); };
+  return (views[card.id] = {node, rank, chips});
 }
 function cardNode(card, ci, rank) {
-  const head = el("div", {class: "head"});
-  if (rank) head.append(el("span", {class: "rank"}, "#" + rank));
-  head.append(el("span", {class: "name"}, card.label), el("span", {class: "mute"}, card.note), chips(card));
-  const node = el("div", {class: "card" + (ci === focus ? " focus" : ""), "data-id": card.id,
-    onclick: () => { focus = ci; render(); }}, head, strip(card, ci));
-  if (!card.pictures.length) node.append(el("div", {class: "mute"}, "no accepted pictures"));
-  return node;
+  const v = view(card, ci);
+  v.rank.textContent = rank ? "#" + rank : "";
+  v.rank.hidden = !rank;
+  v.chips.forEach((chip, i) => chip.classList.toggle("on", level[card.id] === LEVELS[i]));
+  v.node.classList.toggle("focus", ci === focus);
+  v.node.classList.remove("dragging");
+  v.node.draggable = step === 2;
+  return v.node;
 }
-function render() {
+// `reveal` (the keys that move the outline) scrolls the outlined card into view; every other
+// change keeps the page where it was.
+function render(reveal) {
+  const y = window.scrollY;
   counts();
   const main = document.getElementById("main");
   main.replaceChildren();
@@ -125,14 +142,7 @@ function render() {
       if (!lv && !ids.length) continue;
       const band = el("div", {class: "band", "data-level": lv || ""},
         el("h2", {}, (lv ? TITLES[lv] : "Unlabelled") + " (" + ids.length + ")"));
-      ids.forEach((id, r) => {
-        const node = cardNode(cards[index[id]], index[id], lv ? r + 1 : 0);
-        // Every card drags, an unlabelled one too: dropping it into a band labels it.
-        node.draggable = true;
-        node.ondragstart = ev => { dragged = id; node.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; };
-        node.ondragend = () => { dragged = null; node.classList.remove("dragging"); };
-        band.append(node);
-      });
+      ids.forEach((id, r) => band.append(cardNode(cards[index[id]], index[id], lv ? r + 1 : 0)));
       if (lv) {
         band.ondragover = ev => { if (dragged) { ev.preventDefault(); band.classList.add("over"); } };
         band.ondragleave = () => band.classList.remove("over");
@@ -142,7 +152,8 @@ function render() {
     }
   }
   const f = main.querySelector(".card.focus");
-  if (f && step === 1 && !ov) f.scrollIntoView({block: "nearest"});
+  if (reveal && f && step === 1 && !ov) f.scrollIntoView({block: "nearest"});
+  else if (window.scrollY !== y) window.scrollTo(0, y);
 }
 function drop(lv, y, band) {
   if (!dragged) return;
@@ -161,11 +172,9 @@ function drop(lv, y, band) {
   if (was) order[was] = order[was].filter(x => x !== id);
   order[lv] = ids; level[id] = lv; dirty = true; render();
 }
+// Forward only: wrapping round to an unlabelled card above would jump the page back up.
 function nextUnlabelled(from) {
-  for (let k = 1; k <= cards.length; k++) {
-    const i = (from + k) % cards.length;
-    if (!level[cards[i].id]) return i;
-  }
+  for (let i = from + 1; i < cards.length; i++) if (!level[cards[i].id]) return i;
   return Math.min(from + 1, cards.length - 1);
 }
 function openOv(ci, pi) { ov = {ci, pi}; showOv(); document.getElementById("ov").classList.add("open"); }
@@ -204,9 +213,9 @@ document.addEventListener("keydown", ev => {
   if (ev.target.tagName === "INPUT") return;
   if ("123".includes(ev.key) && ev.key.length === 1) {
     setLevel(cards[focus].id, LEVELS[+ev.key - 1]);
-    if (step === 1) { focus = nextUnlabelled(focus); render(); }
-  } else if (ev.key === "ArrowDown" || ev.key === "j") { ev.preventDefault(); focus = Math.min(focus + 1, cards.length - 1); render(); }
-  else if (ev.key === "ArrowUp" || ev.key === "k") { ev.preventDefault(); focus = Math.max(focus - 1, 0); render(); }
+    if (step === 1) { focus = nextUnlabelled(focus); render(true); }
+  } else if (ev.key === "ArrowDown" || ev.key === "j") { ev.preventDefault(); focus = Math.min(focus + 1, cards.length - 1); render(true); }
+  else if (ev.key === "ArrowUp" || ev.key === "k") { ev.preventDefault(); focus = Math.max(focus - 1, 0); render(true); }
 });
 document.getElementById("step1").onclick = () => { step = 1; render(); };
 document.getElementById("step2").onclick = () => { step = 2; render(); };
