@@ -23,6 +23,7 @@ import pytest
 from tests.test_history_purity import MAX_TRACKED_BYTES
 
 from fractal_wallpapers.curation import colors, floors, records, rescore
+from fractal_wallpapers.labeling import store as label_store
 from fractal_wallpapers.palettes import codebook
 
 pytest.importorskip("numpy")
@@ -422,23 +423,22 @@ def test_a_carried_stage_keeps_the_date_it_was_actually_computed(
     first = colors.take(stages=("library", "picks"), log=lambda *a: None)
     when = first["stage_taken_at"]["picks"]
 
-    monkeypatch.setattr(colors, "datetime", _later(colors.datetime))
+    # The census reads the clock through `labeling.store.now`, the format's owner.
+    monkeypatch.setattr(label_store, "now", _a_day_after(label_store.now))
     second = colors.take(stages=("library",), log=lambda *a: None)
     assert second["stage_taken_at"]["picks"] == when
     assert second["stage_taken_at"]["library"] != when
 
 
-def _later(real):
-    class Clock:
-        UTC = real.now().tzinfo
+def _a_day_after(real_now):
+    """`real_now`'s stamp moved a day on, in the format it already spells."""
+    from datetime import datetime, timedelta
 
-        @staticmethod
-        def now(tz=None):
-            from datetime import timedelta
+    def now() -> str:
+        stamp = datetime.strptime(real_now(), "%Y-%m-%dT%H:%M:%SZ") + timedelta(days=1)
+        return stamp.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-            return real.now(tz) + timedelta(days=1)
-
-    return Clock
+    return now
 
 
 @pytest.mark.slow
