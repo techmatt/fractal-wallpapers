@@ -129,11 +129,14 @@ def sidecar_row(named: str, resolve=None) -> dict[str, Any]:
     render --from-key` redraws. A bare picker name is `artifacts/pickers/<picker>/`; a
     picker with a folder in it (`<folder>/<picker>/<key>`) is that folder. `resolve` is
     the CLI's tier-aware `resolve_input`, so an archived picker is still read."""
-    cut = max(named.rfind("/"), named.rfind("\\"))  # a folder typed either way on Windows
+    # A folder typed either way reads the same on every OS: POSIX's `Path` takes a backslash
+    # as part of a name, so `\tmp\p` would be one relative file there, never `/tmp/p`.
+    typed, named = named, named.replace("\\", "/")
+    cut = named.rfind("/")
     picker, key = named[: max(cut, 0)], named[cut + 1 :]
     if cut < 1 or not key:
-        raise PickerError(f"--from-key takes <picker>/<key>, got {named!r}")
-    where = picker if ("/" in picker or "\\" in picker) else f"artifacts/pickers/{picker}"
+        raise PickerError(f"--from-key takes <picker>/<key>, got {typed!r}")
+    where = picker if "/" in picker else f"artifacts/pickers/{picker}"
     folder = Path(resolve(where)) if resolve else Path(where)
     path = folder / SIDECAR_NAME
     row = read_sidecar(path).get(key)
