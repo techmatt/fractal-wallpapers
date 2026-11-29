@@ -127,11 +127,10 @@ function render() {
         el("h2", {}, (lv ? TITLES[lv] : "Unlabelled") + " (" + ids.length + ")"));
       ids.forEach((id, r) => {
         const node = cardNode(cards[index[id]], index[id], lv ? r + 1 : 0);
-        if (lv) {
-          node.draggable = true;
-          node.ondragstart = ev => { dragged = id; node.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; };
-          node.ondragend = () => { dragged = null; node.classList.remove("dragging"); };
-        }
+        // Every card drags, an unlabelled one too: dropping it into a band labels it.
+        node.draggable = true;
+        node.ondragstart = ev => { dragged = id; node.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; };
+        node.ondragend = () => { dragged = null; node.classList.remove("dragging"); };
         band.append(node);
       });
       if (lv) {
@@ -155,10 +154,12 @@ function drop(lv, y, band) {
     if (y < box.top + box.height / 2) { at = i; break; }
   }
   const was = level[id];
-  order[was] = order[was].filter(x => x !== id);
   const ids = others.map(n => n.dataset.id).filter(x => order[lv].includes(x));
   ids.splice(at, 0, id);
-  order[lv] = ids; level[id] = lv; dirty = true; dragged = null; render();
+  dragged = null;
+  if (was === lv && ids.join() === order[lv].join()) { render(); return; }  // dropped where it was
+  if (was) order[was] = order[was].filter(x => x !== id);
+  order[lv] = ids; level[id] = lv; dirty = true; render();
 }
 function nextUnlabelled(from) {
   for (let k = 1; k <= cards.length; k++) {
@@ -223,7 +224,7 @@ fetch("/cards.json").then(r => r.json()).then(d => {
   doc = d; cards = d.cards;
   document.getElementById("title").textContent = d.title;
   const known = new Set(cards.map(c => c.id));
-  if (d.saved) {
+  if (d.saved && Array.isArray(d.saved.rows)) {
     const rows = d.saved.rows.filter(r => known.has(r.id));
     for (const r of rows) { if (r.note) notes[r.id] = r.note; }
     for (const lv of LEVELS) {

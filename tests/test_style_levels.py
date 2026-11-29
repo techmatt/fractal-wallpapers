@@ -50,7 +50,9 @@ def test_a_save_reads_back_as_a_level_and_a_rank_per_mode(tmp_path: Path) -> Non
             {"id": "d", "level": None, "rank": None},
         ]
     }
-    written = style_levels.choices(document(ids), body, None)
+    written = style_levels.choices(document(ids), body)
+    assert [row["changed"] for row in written["rows"]] == [True, True, True, False]
+    assert written["changed"] == 3  # differs from the default of nothing selected
     assert [row["id"] for row in written["rows"]] == ids
     assert written["rows"][2]["key"] == "great" and written["rows"][2]["note"] == "fine"
     (tmp_path / style_levels.CARDS_FILE).write_text(json.dumps(document(ids)), encoding="utf-8")
@@ -59,6 +61,13 @@ def test_a_save_reads_back_as_a_level_and_a_rank_per_mode(tmp_path: Path) -> Non
     levels = style_levels.read(path, tmp_path)
     assert levels == {"a": ("good", 1), "b": ("great", 2), "c": ("great", 1), "d": (None, None)}
     assert style_levels.ordered(levels) == [("great", 1, "c"), ("great", 2, "b"), ("good", 1, "a")]
+    # A row without a level reads as unlabelled, never a KeyError; a broken file refuses.
+    bare = {"name": "levels_test", "rows": [{"id": i} for i in ids]}
+    path.write_text(json.dumps(bare), encoding="utf-8")
+    assert style_levels.read(path, tmp_path) == dict.fromkeys(ids, (None, None))
+    path.write_text("{not json", encoding="utf-8")
+    with pytest.raises(style_levels.LevelsError, match="not JSON"):
+        style_levels.read(path, tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -112,6 +121,11 @@ def test_the_server_serves_by_index_and_saves_to_its_picks_folder(tmp_path: Path
         saved = picks / "levels_test.choices.json"
         assert style_levels.read(saved, folder) == {"a": ("okay", 1), "b": (None, None)}
         assert json.loads(get("cards.json"))["saved"]["rows"][0]["level"] == "okay"
+        # A saved file of another shape is ignored, so the page still opens and Save still works.
+        saved.write_text('{"rows": 3}', encoding="utf-8")
+        assert json.loads(get("cards.json"))["saved"] is None
+        urllib.request.urlopen(request, timeout=10).close()
+        assert style_levels.read(saved, folder)["a"] == ("okay", 1)
     finally:
         server.shutdown()
         server.server_close()

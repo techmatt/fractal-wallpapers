@@ -43,7 +43,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from fractal_wallpapers.paths import drive_sync, repo_root
+from fractal_wallpapers.paths import drive_sync, repo_root, under
 
 #: The levels, best first: the order the site shows its sub-groups in.
 LEVELS = ("great", "good", "okay")
@@ -72,8 +72,8 @@ class LevelsError(ValueError):
 
 
 def picker_folder(name: str = NAME) -> Path:
-    """Where a round's cards, thumbnails and page go (never git)."""
-    return repo_root() / "artifacts" / "pickers" / name
+    """Where a round's cards, thumbnails and page go (never git), on the tier `pickers` is on."""
+    return under("pickers", name)
 
 
 #: The planner's control folder, a sibling of this checkout; its `picks/` holds every
@@ -160,7 +160,8 @@ def build(folder: Path, catalog: dict[str, Any] | None = None) -> dict[str, Any]
             picture["thumb"] = f"thumbs/{target.name}"
     with sources.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps(drawn, indent=1, sort_keys=True) + "\n")
-    document = {"schema": SCHEMA, "name": folder.name, "title": TITLE, "cards": built}
+    # The round's name, never the folder's: `--out` moves the cards, not the choices file.
+    document = {"schema": SCHEMA, "name": NAME, "title": TITLE, "cards": built}
     with (folder / CARDS_FILE).open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps(document, indent=1, ensure_ascii=False) + "\n")
     return {
@@ -176,7 +177,10 @@ def load_cards(folder: Path) -> dict[str, Any]:
     path = folder / CARDS_FILE
     if not path.is_file():
         raise LevelsError(f"no cards at {path}: run `style levels build` first")
-    return json.loads(path.read_text(encoding="utf-8"))
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as unreadable:
+        raise LevelsError(f"{path} is not JSON ({unreadable}): run `style levels build`") from None
 
 
 def check_rows(rows: Any, ids: list[str]) -> list[str]:
@@ -207,26 +211,28 @@ def check_rows(rows: Any, ids: list[str]) -> list[str]:
     return problems
 
 
-def choices(document: dict[str, Any], body: Any, saved: dict[str, Any] | None) -> dict[str, Any]:
-    """The choices file a page's save body makes, or a `LevelsError` naming why not."""
-    if not isinstance(body, dict):
-        raise LevelsError("the body is not a JSON object")
+def choices(document: dict[str, Any], body: Any) -> dict[str, Any]:
+    """The choices file a page's save body makes, or a `LevelsError` naming why not.
+
+    `changed` means what it means in every choices file: differs from the default, which
+    here is nothing selected, so a row is changed exactly when it has a level.
+    """
+    if not isinstance(body, dict) or not isinstance(body.get("rows", []), list):
+        raise LevelsError("the body is not a JSON object with a rows list")
     ids = [card["id"] for card in document["cards"]]
     by_id = {row.get("id"): row for row in body.get("rows", []) if isinstance(row, dict)}
     rows = []
-    before = {row["id"]: row for row in (saved or {}).get("rows", [])}
     for mode in ids:
         sent = by_id.get(mode, {})
         level, rank = sent.get("level"), sent.get("rank")
         note = str(sent.get("note") or "").strip()[:4000]
-        old = before.get(mode, {})
         rows.append(
             {
                 "id": mode,
                 "key": level or "",
                 "level": level,
                 "rank": rank if level else None,
-                "changed": (level, rank if level else None) != (old.get("level"), old.get("rank")),
+                "changed": level is not None,
                 "note": note,
             }
         )
@@ -236,7 +242,7 @@ def choices(document: dict[str, Any], body: Any, saved: dict[str, Any] | None) -
     return {
         "name": document["name"],
         "title": document["title"],
-        "manifest": f"{repo_root().name}/artifacts/pickers/{document['name']}/{CARDS_FILE}",
+        "manifest": manifest_ref(document["name"]),
         "saved_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "changed": sum(row["changed"] for row in rows),
         "notes": sum(bool(row["note"]) for row in rows),
@@ -244,17 +250,31 @@ def choices(document: dict[str, Any], body: Any, saved: dict[str, Any] | None) -
     }
 
 
+def manifest_ref(name: str) -> str:
+    """The cards file as `<checkout>/<path>`, the way a choices file names its manifest."""
+    cards_file = picker_folder(name) / CARDS_FILE
+    try:
+        return cards_file.relative_to(repo_root().parent).as_posix()
+    except ValueError:  # the pickers tier is on another drive
+        return cards_file.as_posix()
+
+
 def read(path: Path, folder: Path | None = None) -> dict[str, tuple[str | None, int | None]]:
     """A saved round as `{mode: (level, rank)}`, held to the cards it was saved against."""
     if not path.is_file():
         raise LevelsError(f"no choices at {path}")
-    saved = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as unreadable:
+        raise LevelsError(f"{path.name} is not JSON: {unreadable}") from None
+    if not isinstance(saved, dict):
+        raise LevelsError(f"{path.name} is not a choices file")
     folder = folder or picker_folder(saved.get("name", NAME))
     ids = [card["id"] for card in load_cards(folder)["cards"]]
     problems = check_rows(saved.get("rows"), ids)
     if problems:
         raise LevelsError(f"{path.name} does not read back: " + "; ".join(problems))
-    return {row["id"]: (row["level"], row["rank"]) for row in saved["rows"]}
+    return {row["id"]: (row.get("level"), row.get("rank")) for row in saved["rows"]}
 
 
 def ordered(levels: dict[str, tuple[str | None, int | None]]) -> list[tuple[str, int, str]]:
@@ -308,14 +328,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if self.path != "/save" or self.headers.get("Content-Type") != "application/json":
             return self._send(404, b"not found", "text/plain")
-        length = int(self.headers.get("Content-Length") or 0)
-        if length > 1_000_000:
-            return self._json(400, {"error": "body over 1 MB"})
+        length = self.headers.get("Content-Length") or ""
+        if not length.isdigit() or int(length) > 1_000_000:
+            return self._json(400, {"error": "a body needs a Content-Length of at most 1 MB"})
         try:
-            written = choices(
-                self.server.document, json.loads(self.rfile.read(length)), self.server.saved()
-            )
-        except (ValueError, LevelsError) as refusal:
+            written = choices(self.server.document, json.loads(self.rfile.read(int(length))))
+        except ValueError as refusal:  # bad JSON, or a LevelsError naming the rows
             return self._json(400, {"error": str(refusal)})
         with self.server.target.open("w", encoding="utf-8", newline="\n") as handle:
             handle.write(json.dumps(written, indent=1, ensure_ascii=False) + "\n")
@@ -338,9 +356,12 @@ class Server(http.server.ThreadingHTTPServer):
         if not self.target.is_file():
             return None
         try:
-            return json.loads(self.target.read_text(encoding="utf-8"))
+            saved = json.loads(self.target.read_text(encoding="utf-8"))
         except ValueError:
             return None
+        # A file of another shape is ignored, as conductor ignores one, so the page opens empty.
+        ok = isinstance(saved, dict) and isinstance(saved.get("rows"), list)
+        return saved if ok else None
 
     @property
     def url(self) -> str:
