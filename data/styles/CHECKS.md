@@ -52,3 +52,9 @@ Windows, so write the record under `out/<item>/` first. A Python printing repo t
 (`·`, `λ`, curly quotes) on this box sets `PYTHONIOENCODING=utf-8` (cp1252 console), and
 one reading it opens with `encoding="utf-8"`: a bare `open()` decodes cp1252, so a
 manifest's `·` reads as `Â·` and looks double-encoded when it is not (112).
+
+**Every knob's ends at a mode's Example** (130's `knob_ends_r1` picker): 567 pictures
+(each mode's rest plus 257 knobs' two ends) took 35 minutes at 640x400 ss2 on three
+engines of two threads; 1280x800 ss2 reads about four times that, over two hours.
+flame_wisp_frost alone is ~240 s a picture at 640x400 (16x its sweep size), the next
+dearest (flame_wisp_crimson, _waves, _amber) under a minute.

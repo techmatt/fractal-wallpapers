@@ -36,8 +36,8 @@ given in, with its date and the item it came from.
   compact hand form, never a canonical dump. Explorer cost stays in a style's notes; the
   catalog gets no `cost` field.
 - ~~New modes enter the lab tier~~ (2026-11-19), superseded when 129 landed the levels:
-  a newly published mode enters at the bottom of Okay until Matt's next level round
-  places it (129's default, held for Matt: `questions/fractal-wallpapers__129_land_custom_levels__1`).
+  **a newly published mode goes at the bottom of Okay until a level round places it**
+  (Matt, 2026-11-29; 129's default, confirmed).
 - **Custom levels replace the Custom / Custom (lab) tiers** (Matt, 2026-11-28; 124): every
   published mode is **Custom**, in one of three levels, **Great**, **Good** or **Okay**. On
   the site they show as the sub-groups "Custom: Great", "Custom: Good" and "Custom: Okay",
@@ -47,7 +47,8 @@ given in, with its date and the item it came from.
   124), so former lab modes get public knobs too: landed by 129, three to five each.
 - **A `_log` variant merges into its base mode** (Matt, 2026-11-28; 129), keeping every
   keep and Example, even where the merged mode can't redraw some of them
-  (`style_catalog.UNREACHED_SHOWN`).
+  (`style_catalog.UNREACHED_SHOWN`). The merged `_log` readings stay shown images: no
+  engine enum knob is added to reach them (Matt, 2026-11-29).
 - **A round-one style gets a catalog row at once** (Matt, 2026-11-19; 059's audit):
   `style_catalog.check` accepts an unscored row with no status, so its references stop
   reading as untried in `style refs --unused`.
