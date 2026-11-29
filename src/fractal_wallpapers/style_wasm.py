@@ -173,14 +173,15 @@ def knob_writers(members: list[str]) -> list[str]:
 def bundle() -> dict[str, Any]:
     """Every published mode as a page draws it, and every map they name.
 
-    A mode is its public name, its tier (`curated` or `lab`, which a page lists apart) and
-    palette, its palette set (`palettes`: each kept map and the values tuned for it, which a
-    page cycles, and `rests`, what a knob rests at on that entry where not its default,
-    `style_palettes.knob_rest`), its knobs (the style file's `public.knobs` whole: label,
-    line, default, range, and where each writes; a lab mode's may be empty), the stack,
-    and the pictures the catalog shows, each with the location and map it was drawn at:
-    the places a page can open the mode at, known to hold the look (a lab example's is a
-    draft's).
+    A mode is its public name, its level (`great`, `good` or `okay`: the sub-groups
+    "Custom: Great", "Custom: Good" and "Custom: Okay" a page lists apart, in that order) and
+    rank (its place in the level, Matt's), its palette, its palette set (`palettes`: each
+    kept map and the values tuned for it, which a page cycles, and `rests`, what a knob
+    rests at on that entry where not its default, `style_palettes.knob_rest`), its knobs
+    (the style file's `public.knobs` whole: label, line, default, range, and where each
+    writes), the stack, and the pictures the catalog shows, each with the location and map
+    it was drawn at: the places a page can open the mode at, known to hold the look (an
+    example's is a draft's). Modes come best first: by level, then rank.
 
     **The text a site reader sees** comes from three fields, all in American spelling
     (106): the row's `what` (else the style file's `description`, a fallback no
@@ -189,12 +190,15 @@ def bundle() -> dict[str, Any]:
     from fractal_wallpapers import style_catalog, style_palettes, styles
 
     modes, maps = [], {}
-    for row in published_rows():
+    from fractal_wallpapers.style_levels import LEVELS
+
+    best_first = sorted(published_rows(), key=lambda row: (LEVELS.index(row["level"]), row["rank"]))
+    for row in best_first:
         document = styles.load(row["style"])
         shown = []
         # A keep's stack is the one it was drawn with, which an earlier round's keep may
         # have drawn before the published stack settled: the keep's own picture is this,
-        # and the mode's `stack` at its location is close. A lab example (no `keep`) is a
+        # and the mode's `stack` at its location is close. An example (no `keep`) is a
         # draft's location under the mode's own stack.
         for item in style_catalog.shown_of(row):
             shown.append({key: value for key, value in item.items() if key != "picture"})
@@ -203,7 +207,7 @@ def bundle() -> dict[str, Any]:
         maps.setdefault(palette, colormap_of(palette))
         # The set a page cycles: each kept map with the values tuned for it, written over
         # `stack` at their pointers (`style_palettes`), the default first. The default is
-        # the mode's own map, there whether or not a keep was drawn in it (a lab mode shows
+        # the mode's own map, there whether or not a keep was drawn in it (a mode may show
         # an example), so the page can always switch back to it.
         palettes = []
         knobs = (document.get("public") or {}).get("knobs") or []
@@ -229,8 +233,9 @@ def bundle() -> dict[str, Any]:
             {
                 "name": row["public"]["name"],
                 "style": row["style"],
-                # `curated` is the website's *Custom* list, `lab` its *Custom (lab)*.
-                "tier": row["tier"],
+                # The site's sub-group ("Custom: Great", ...) and the place in it.
+                "level": row["level"],
+                "rank": row["rank"],
                 "palette": palette,
                 "palettes": palettes,
                 # Old style names merged into this mode (`styles.alias_of`), each resolving
@@ -880,7 +885,7 @@ def kept_seats(name: str) -> list[dict[str, Any]]:
     and cap (a keep reopened at a lower cap is a seat of its own). Ties keep the keep
     record's order.
 
-    A style with no keep record offers the catalog's shown locations instead (a lab
+    A style with no keep record offers the catalog's shown locations instead (an
     example's draft seats).
     """
     from fractal_wallpapers import style_catalog, style_keeps

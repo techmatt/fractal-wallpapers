@@ -39,6 +39,39 @@
         "default": 3,
         "range": [3, 4],
         "set": ["/stir/0/steps"]
+      },
+      {
+        "name": "swirl",
+        "label": "Swirl strength",
+        "what": "how hard the stir pushes the ink, from gentle waves to tightly wound curls and hooks",
+        "default": 1.0,
+        "range": [0.6, 1.5],
+        "set": [{"path": "/stir/0/strength", "scale": 3.0, "offset": 0.0},
+                {"path": "/stir/1/strength", "scale": 2.0, "offset": 0.0}]
+      },
+      {
+        "name": "light_angle",
+        "label": "Light direction",
+        "what": "where the light on the glossy ink comes from, in degrees round the frame (135 is the upper left)",
+        "default": 120.0,
+        "range": [45.0, 225.0],
+        "set": ["/layers/1/light/azimuth"]
+      },
+      {
+        "name": "gloss",
+        "label": "Gloss",
+        "what": "how strong the wet shine is on the ink's folds, from a satin sheen to a bright gloss",
+        "default": 0.7,
+        "range": [0.2, 1.0],
+        "set": ["/layers/1/light/specular"]
+      },
+      {
+        "name": "crest_glow",
+        "label": "Crest glow",
+        "what": "how brightly the wide glow along the folds' crest lines shines",
+        "default": 0.4,
+        "range": [0.1, 0.7],
+        "set": ["/layers/3/opacity"]
       }
     ]
   },

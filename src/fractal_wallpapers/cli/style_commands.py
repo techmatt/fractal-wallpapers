@@ -290,6 +290,16 @@ def level_picker(args: argparse.Namespace) -> int:
         name = style_levels.load_cards(folder)["name"]
         picks = Path(args.picks) if args.picks else None
         levels = style_levels.read(style_levels.choices_path(name, picks), folder)
+        if args.action == "land":
+            # Read unchecked: a row the round has not placed yet does not check until it has.
+            catalog = json.loads(style_catalog.catalog_path().read_text(encoding="utf-8"))
+            landed = style_levels.land(catalog, levels)
+            style_catalog.write(catalog)
+            style_catalog.load()  # the written catalog still checks
+            print(f"{landed['landed']} published modes took a level and rank")
+            for mode in landed["gone"]:
+                print(f"no longer published, its level closed up: {mode}")
+            return 0
     except (style_levels.LevelsError, style_catalog.CatalogError) as refusal:
         print(refusal)
         return 1
@@ -1199,9 +1209,10 @@ def add_commands(subcommands) -> None:
     )
     levels.add_argument(
         "action",
-        choices=("build", "serve", "read"),
+        choices=("build", "serve", "read", "land"),
         help="build: the cards and thumbnails; serve: the page on 127.0.0.1, Save writing the "
-        "choices file; read: a saved round as level and rank per mode",
+        "choices file; read: a saved round as level and rank per mode; land: that round "
+        "written onto data/styles/catalog.json's published rows",
     )
     levels.add_argument(
         "--out",

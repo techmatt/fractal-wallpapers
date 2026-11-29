@@ -19,6 +19,81 @@
     "The stack: the smooth count by rank at 1.5 cycles; `tia` inverted as a dark multiply (the valleys' plumes); `stripe` 64 as a pale screen near the set (the grain); `stripe` 256 at power 8, masked to the set, as the frost; `gaussian_int` inverted at power 30 as sparkle; the `inside` channel warped by `gaussian_int` (each interior cell mottled: ovaline's honeycomb, whose honey_cells entry kept nothing and left the library); a dark `de` hair. Round one's readings: s3_plumes (`curvature` in place of the frost: white plumes curling into the spirals), s3_dust (`stripe` 512, more grain), s3_plain (grain, frost and sparkle off: smooth_bands with plumes).",
     "Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 288 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (phoenix_d4ce71a6, maxiter 14,307), under the 5-minute bar."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "grain",
+        "label": "Feather grain",
+        "what": "how strongly the pale feathered grain shows along the set",
+        "default": 0.3,
+        "range": [
+          0.0,
+          0.6
+        ],
+        "set": [
+          "/layers/2/opacity"
+        ]
+      },
+      {
+        "name": "frost_fineness",
+        "label": "Frost fineness",
+        "what": "how fine and close the frost's stipple is, from coarse crystals to a dust",
+        "default": 256.0,
+        "range": [
+          128.0,
+          512.0
+        ],
+        "set": [
+          "/layers/3/channel/field/density"
+        ]
+      },
+      {
+        "name": "plumes",
+        "label": "Valley plumes",
+        "what": "how dark the soft plumes in the valleys between the waves are",
+        "default": 0.35,
+        "range": [
+          0.0,
+          0.7
+        ],
+        "set": [
+          "/layers/1/opacity"
+        ]
+      },
+      {
+        "name": "sparkle",
+        "label": "Sparkle",
+        "what": "how bright the scattered sparkle points in the frost are",
+        "default": 1.0,
+        "range": [
+          0.0,
+          1.0
+        ],
+        "set": [
+          "/layers/4/opacity"
+        ]
+      },
+      {
+        "name": "brightness",
+        "label": "Brightness",
+        "what": "the picture's overall lightness, from dusk gray to a pale frost",
+        "default": 0.494,
+        "range": [
+          0.35,
+          0.62
+        ],
+        "set": [
+          "/tone/median",
+          {
+            "path": "/tone/p10",
+            "scale": 1.0,
+            "offset": -0.285,
+            "min": 0.0
+          }
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "frost_stipple",
     "interior": {

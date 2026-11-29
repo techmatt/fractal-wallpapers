@@ -22,6 +22,84 @@
     "Tone held at all six seats checked (median 0.572, p10 0.139). No lighting, no glow, no lace: the set's fine structure is the top sheets' outlines.",
     "Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 12 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (phoenix_71e305f0, maxiter 11,030), under the 5-minute bar."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "sheets",
+        "label": "Sheets",
+        "what": "how many sheets of paper the picture is cut into",
+        "default": 12,
+        "range": [
+          8,
+          20
+        ],
+        "set": [
+          "/post/0/levels"
+        ]
+      },
+      {
+        "name": "taper",
+        "label": "Sheet taper",
+        "what": "how much the sheets thin towards the fractal; at 1 every sheet takes an equal share",
+        "default": 0.86,
+        "range": [
+          0.75,
+          1.0
+        ],
+        "set": [
+          "/post/0/taper"
+        ]
+      },
+      {
+        "name": "shadow",
+        "label": "Shadow strength",
+        "what": "how dark the soft shadow each sheet's edge casts on the sheet under it is",
+        "default": 0.6,
+        "range": [
+          0.0,
+          0.9
+        ],
+        "set": [
+          "/post/0/shadow/opacity"
+        ]
+      },
+      {
+        "name": "depth",
+        "label": "Paper depth",
+        "what": "how far apart the sheets seem to stand: the shadow's softness and how far it falls",
+        "default": 1.0,
+        "range": [
+          0.5,
+          1.8
+        ],
+        "set": [
+          {
+            "path": "/post/0/shadow/width",
+            "scale": 0.05,
+            "offset": 0.0
+          },
+          {
+            "path": "/post/0/shadow/offset",
+            "scale": 0.012,
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "name": "light_angle",
+        "label": "Light direction",
+        "what": "where the light casting the sheets' shadows comes from, in degrees round the frame",
+        "default": 120.0,
+        "range": [
+          30.0,
+          210.0
+        ],
+        "set": [
+          "/post/0/shadow/azimuth"
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "paper_layers",
     "interior": {

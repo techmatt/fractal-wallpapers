@@ -25,6 +25,90 @@
     "Round one (picker style_ornate_rings_orbs_r1): formulations at mandelbrot_53ede0c4 (maxiter 33087) and julia-multibrot5_24d90f8f; ten locations kept by eye from forty `style scout --seed 74` seats. Tone: 8 of the first 10 drafts held number-of-the-hours' balance, the two phoenix-classic seats with large black interiors missing on the black share (0.254 and 0.200 vs 0.141), so 01 and 27 replaced them: all ten shown hold. The entries miss p90 against their own references (precious_dials 0.61 to 0.70 vs 0.485, shadow_dials 0.51 to 0.61 vs 0.400) with or without their values (a fainter lace and haze, a dimmer rim): the open dials' bright rings sit in the top decile, so round two's lever is the rings' sheet or a darker top to the maps. Cost (074, box loaded beside the fast lane, an upper bound): 64 s as WebAssembly on one thread at 1280x800 ss2 at the parity seat (17 s native); a draft (1280x800 ss2) at the Mandelbrot formulation seat (maxiter 33087) took 26 s native at six threads, 156 thread-seconds; the parity run's native side draws on three threads, so WebAssembly costs about 1.25 times native thread-time, about 195 s there, under the 5-minute bar.",
     "Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 117 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (mandelbrot_53ede0c4, maxiter 33,087), under the 5-minute bar."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "rings",
+        "label": "Ring shine",
+        "what": "how bright the polished rings round each dial are",
+        "default": 0.9,
+        "range": [
+          0.4,
+          0.95
+        ],
+        "set": [
+          "/layers/3/opacity",
+          {
+            "path": "/layers/5/opacity",
+            "scale": 1.0,
+            "offset": 0.05
+          }
+        ]
+      },
+      {
+        "name": "markings",
+        "label": "Dial markings",
+        "what": "how strongly the engraved tick marks round each dial show",
+        "default": 0.9,
+        "range": [
+          0.3,
+          1.0
+        ],
+        "set": [
+          "/layers/6/opacity",
+          {
+            "path": "/layers/7/opacity",
+            "scale": 0.5,
+            "offset": -0.15
+          }
+        ]
+      },
+      {
+        "name": "dial_glow",
+        "label": "Dial glow",
+        "what": "the soft glow filling each dial, from a crisp face to a broad luminous one",
+        "default": 0.2,
+        "range": [
+          0.1,
+          0.5
+        ],
+        "set": [
+          "/layers/2/opacity",
+          {
+            "path": "/layers/2/power",
+            "scale": -15.0,
+            "offset": 9.0
+          }
+        ]
+      },
+      {
+        "name": "haze",
+        "label": "Haze",
+        "what": "the faint colored mist round the set between the dials",
+        "default": 0.3,
+        "range": [
+          0.1,
+          0.6
+        ],
+        "set": [
+          "/layers/1/opacity"
+        ]
+      },
+      {
+        "name": "brightness",
+        "label": "Brightness",
+        "what": "the picture's overall lightness, from a dark case to a bright face",
+        "default": 0.428,
+        "range": [
+          0.13,
+          0.55
+        ],
+        "set": [
+          "/tone/median"
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "filigree_dials",
     "interior": {

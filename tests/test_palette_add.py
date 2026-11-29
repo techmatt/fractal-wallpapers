@@ -416,7 +416,7 @@ def test_rename_moves_a_map_through_every_table_and_back_byte_for_byte(library) 
 
 
 def test_rename_reaches_a_shown_example_s_map_in_the_catalog() -> None:
-    # A lab mode's example (no keep) names its own map; a keep's comes from its record.
+    # A mode's example (no keep) names its own map; a keep's comes from its record.
     catalog = {
         "modes": [
             {

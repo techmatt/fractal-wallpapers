@@ -27,6 +27,75 @@
     "Round one (Matt, 3/5: everything here is interesting but nothing amazing): ten tiles kept, one location, f_inlay, f_fine, f_fold, the base and three spiral readings (f_spiral at both seats, f_spiral_plates), and the ice entry at both formulation seats.",
     "Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 10 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (julia-multibrot3_2e04e5e2, maxiter 10,220), under the 5-minute bar."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "light_angle",
+        "label": "Light direction",
+        "what": "where the light on the tilted and folded facets comes from, in degrees round the frame",
+        "default": 120.0,
+        "range": [
+          45.0,
+          195.0
+        ],
+        "set": [
+          "/post/0/azimuth"
+        ]
+      },
+      {
+        "name": "fold",
+        "label": "Facet fold",
+        "what": "how deeply each triangle folds into three lit faces, from flat tiles to low pyramids",
+        "default": 0.35,
+        "range": [
+          0.0,
+          0.6
+        ],
+        "set": [
+          "/post/0/fold"
+        ]
+      },
+      {
+        "name": "relief",
+        "label": "Facet tilt",
+        "what": "how strongly each facet tilts to follow the light and dark of the picture under it",
+        "default": 6.0,
+        "range": [
+          0.0,
+          12.0
+        ],
+        "set": [
+          "/post/0/relief"
+        ]
+      },
+      {
+        "name": "reach",
+        "label": "Split reach",
+        "what": "how far from the fractal the triangles keep splitting smaller, from big calm tiles to an even fine weave",
+        "default": 0.7,
+        "range": [
+          0.3,
+          1.0
+        ],
+        "set": [
+          "/post/0/reach"
+        ]
+      },
+      {
+        "name": "seams",
+        "label": "Seam strength",
+        "what": "how visible the thin lines between the triangles are",
+        "default": 0.35,
+        "range": [
+          0.0,
+          0.85
+        ],
+        "set": [
+          "/post/0/seam/opacity"
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "tri_mosaic",
     "interior": {

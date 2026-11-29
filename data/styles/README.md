@@ -68,9 +68,9 @@ below 0).
 
 `catalog.json` is one row per mode: Matt's score (1–5) and status, **`references`**
 (every reference file the mode was fitted or tried against, kept or not), and a
-published mode's **tier**, `curated` (four or five knobs, kept pictures only) or `lab`,
-where every new mode starts. `style_catalog.py`'s docstring has the row's shape and the
-tiers; `style_catalog.check` holds the rows to the style files. `style refs --unused`
+published mode's **level** (`great`, `good`, `okay`) and **rank** in it, Matt's (`style
+levels land` writes his round). `style_catalog.py`'s docstring has the row's shape;
+`style_catalog.check` holds the rows to the style files. `style refs --unused`
 reads the planner's triage, `picks/wallpaper_triage.choices.json`; `--sheet <dir>`
 shows its unused references as captioned sheets plus `unused.txt`.
 
@@ -182,10 +182,10 @@ zoomed in, and its structure reads as the fractal's own (`docs/rulings.md`). Bac
    taking its rows and unscoped ones; a tile goes to the catalog mode that drew it (a
    baseline's keep is that mode's: run the `style keep <mode>` it prints). Maps go as
    `PALETTES.md` says.
-10. **Catalogue it**: the row's score and status as Matt gave them, a published one's
-    `tier` (`lab`), `variant`, `show` and `public`, and `references` naming its reference
-    (an entry's round adds the entry's file to the mode's `references` and the entry's
-    `reference`, kept or not); then `style palettes <name> --sync` to lay its keeps' maps
+10. **Catalogue it**: score and status as Matt gave them, a published row's `level`,
+    `rank` (last in `okay` till a level round), `variant`, `show`, `public`, and
+    `references` naming its reference (an entry's round adds its file there and to the
+    entry's `reference`, kept or not); then `style palettes <name> --sync` to lay its keeps' maps
     in (each entry Matt's score) and `style gallery`. A `drop` row keeps its default
     entry: only discarded and round-one rows have `"palettes": []`. A new style whose stack is an
     existing mode's is merged into it.

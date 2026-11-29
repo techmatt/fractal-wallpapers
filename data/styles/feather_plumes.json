@@ -16,6 +16,139 @@
   ],
   "adds": [],
   "notes": "Round one (075): triage group (9)'s feathered strokes, wallhaven-0w8gpp as the default, tempest, mean and starlight as palette entries (tone only). Not reachable by one escape loop: a flame's plumes are accumulated density, drawn here as three loops (the frame's and two views), each laying stripe grain at density 48 masked hard to the set (inverted de at power 6 for the body, 12 for the tips), so the barbs comb off the set's own lace instead of crossing the frame (flame_wisp_frost's veils are density-3 stripes over the whole frame). The one_loop formulation is the single-loop answer. gaussian_int sparks are defined inside the set, so a last `inside` glow at 10 iterations keeps the interior dark. Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 73 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (phoenix_2d843082, maxiter 9,266), under the 5-minute bar. Round two (picker style_november_r2, Matt 2026-11-24): Matt kept his readings on tempest_plumes, so tempest_plumes (tempest-25) is the default map and the stack carries its tone (median 0.224, p10 0.087); the feather_plumes map (wallhaven-0w8gpp, median 0.061, p10 0.007) is an entry. Entry copper_feathers (item 094, round one; wallhaven-xld8rd, silver, copper and white feathered bands streaming along a Julia set's arms on black): the stack at the reference's tone (median 0.268, p10 0.025) in its own map, at two quadratic Julia seats; crescent_lines drew the same map beside it for comparison. Matt (2026-11-26): copper_feathers kept at seat a, 3/5.",
+  "public": {
+    "knobs": [
+      {
+        "name": "brightness",
+        "label": "Brightness",
+        "what": "the picture's overall lightness, from a dark night sky to a bright glow",
+        "default": 0.224,
+        "range": [
+          0.05,
+          0.4
+        ],
+        "set": [
+          "/tone/median",
+          {
+            "path": "/tone/p10",
+            "scale": 1.0,
+            "offset": -0.137,
+            "min": 0.0
+          }
+        ]
+      },
+      {
+        "name": "plumes",
+        "label": "Plume strength",
+        "what": "how bright the feather barbs combed off the set are, soft body and sharp tips together",
+        "default": 1.0,
+        "range": [
+          0.5,
+          1.1
+        ],
+        "set": [
+          {
+            "path": "/layers/2/opacity",
+            "scale": 0.9,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/3/opacity",
+            "scale": 0.9,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/4/opacity",
+            "scale": 0.9,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/5/opacity",
+            "scale": 0.5,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/6/opacity",
+            "scale": 0.5,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/7/opacity",
+            "scale": 0.5,
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "name": "barb_fade",
+        "label": "Barb fade",
+        "what": "how quickly the barbs fade as they leave the set; lower lets the feathers reach further out",
+        "default": 1.0,
+        "range": [
+          0.4,
+          1.5
+        ],
+        "set": [
+          {
+            "path": "/layers/2/mask/power",
+            "scale": 6.0,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/3/mask/power",
+            "scale": 6.0,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/4/mask/power",
+            "scale": 6.0,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/5/mask/power",
+            "scale": 12.0,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/6/mask/power",
+            "scale": 12.0,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/7/mask/power",
+            "scale": 12.0,
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "name": "sheen",
+        "label": "Background sheen",
+        "what": "the faint broad bands of color behind the plumes",
+        "default": 0.12,
+        "range": [
+          0.0,
+          0.3
+        ],
+        "set": [
+          "/layers/1/opacity"
+        ]
+      },
+      {
+        "name": "sparks",
+        "label": "Star sparks",
+        "what": "how bright the star sparks scattered among the feathers are",
+        "default": 0.8,
+        "range": [
+          0.0,
+          1.0
+        ],
+        "set": [
+          "/layers/10/opacity"
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "feather_plumes",
     "interior": {

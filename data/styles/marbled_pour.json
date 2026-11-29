@@ -21,6 +21,51 @@
     "Explorer cost (089, no held box: an upper bound): 47 s as WebAssembly on one thread at 1280x800 ss2 at its deepest formulation seat (julia-mandelbrot_df5d31a1, maxiter 11,005), whole frame with the paper pass; 45 s without it, so the pass is about a second and the stir's seven loops are the rest.",
     "Published stack set to its kept reading (Matt, 2026-11-26, the lever rule; item 094): the paper pass's `levels` 16 became 10, f_broad's, since the card's Example must draw its kept tile and f_broad was drawn at 10. f_nostir, kept beside it in the default entry, was drawn at 16 without the stir, so no default stack draws it, before this change or after. The tone figures above were read at 16."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "bands",
+        "label": "Bands",
+        "what": "how many flat inks the pour is cut into, from a few broad bands to many fine ones",
+        "default": 10,
+        "range": [8, 16],
+        "set": ["/post/0/levels"]
+      },
+      {
+        "name": "swirl",
+        "label": "Swirl strength",
+        "what": "how hard the comb drags the bands, from gentle waves to tight hooks and S-curls",
+        "default": 1.0,
+        "range": [0.5, 1.4],
+        "set": [{"path": "/stir/0/strength", "scale": 4.0, "offset": 0.0},
+                {"path": "/stir/1/strength", "scale": 2.5, "offset": 0.0}]
+      },
+      {
+        "name": "vein",
+        "label": "Vein strength",
+        "what": "how strongly the thin vein along each band's edge shows",
+        "default": 0.5,
+        "range": [0.0, 0.9],
+        "set": ["/post/0/shadow/opacity"]
+      },
+      {
+        "name": "vein_width",
+        "label": "Vein width",
+        "what": "how wide the vein along each band's edge is",
+        "default": 0.004,
+        "range": [0.002, 0.007],
+        "set": ["/post/0/shadow/width"]
+      },
+      {
+        "name": "vein_angle",
+        "label": "Vein side",
+        "what": "which side of each band the vein falls on, in degrees round the frame",
+        "default": 120.0,
+        "range": [0.0, 360.0],
+        "set": ["/post/0/shadow/azimuth"]
+      }
+    ]
+  },
   "style": {
     "name": "marbled_pour",
     "interior": {"palette": 0.5},

@@ -20,6 +20,120 @@
     "Lessons: came in one item with flame_veil_blue; its notes hold them.",
     "Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 25 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (vj_d3_r1.08_t0.124_whole, maxiter 800), under the 5-minute bar."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "shards",
+        "label": "Shard strength",
+        "what": "how bright the angular translucent shards crossing the frame are",
+        "default": 1.0,
+        "range": [
+          0.4,
+          1.8
+        ],
+        "set": [
+          {
+            "path": "/layers/10/opacity",
+            "scale": 0.3,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/11/opacity",
+            "scale": 0.25,
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "name": "shard_angle",
+        "label": "Shard angle",
+        "what": "which way the shards lean, in degrees (the second set stays 95 degrees across the first)",
+        "default": 20.0,
+        "range": [
+          0.0,
+          90.0
+        ],
+        "set": [
+          "/layers/10/channel/bubble/tilt",
+          {
+            "path": "/layers/11/channel/bubble/tilt",
+            "scale": 1.0,
+            "offset": 95.0
+          }
+        ]
+      },
+      {
+        "name": "haze",
+        "label": "Chalk haze",
+        "what": "how strong the soft gray veils behind the shards are",
+        "default": 1.0,
+        "range": [
+          0.3,
+          2.0
+        ],
+        "set": [
+          {
+            "path": "/layers/1/opacity",
+            "scale": 0.22,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/3/opacity",
+            "scale": 0.22,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/5/opacity",
+            "scale": 0.22,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/2/opacity",
+            "scale": 0.15,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/4/opacity",
+            "scale": 0.15,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/6/opacity",
+            "scale": 0.15,
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "name": "stars",
+        "label": "Star panes",
+        "what": "how bright the star-shaped panes the set's own cross trap draws are",
+        "default": 0.3,
+        "range": [
+          0.0,
+          0.6
+        ],
+        "set": [
+          "/layers/7/opacity",
+          "/layers/8/opacity",
+          "/layers/9/opacity"
+        ]
+      },
+      {
+        "name": "snowflake_halo",
+        "label": "Snowflake halo",
+        "what": "how strong the soft glow round the crisp Julia snowflakes is",
+        "default": 0.45,
+        "range": [
+          0.15,
+          0.8
+        ],
+        "set": [
+          "/layers/12/opacity"
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "flame_veil_chalk",
     "interior": {

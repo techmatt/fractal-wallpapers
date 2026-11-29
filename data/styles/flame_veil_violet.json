@@ -20,6 +20,97 @@
     "Lessons: came in one item with flame_veil_blue; its notes hold them.",
     "Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 19 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (vm_d3, maxiter 800), under the 5-minute bar."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "veils",
+        "label": "Veil strength",
+        "what": "how bright the violet-blue ribbons swirling round the frame are",
+        "default": 0.32,
+        "range": [
+          0.12,
+          0.55
+        ],
+        "set": [
+          "/layers/1/opacity",
+          "/layers/4/opacity",
+          "/layers/7/opacity",
+          "/layers/10/opacity",
+          "/layers/13/opacity"
+        ]
+      },
+      {
+        "name": "rims",
+        "label": "Rim light",
+        "what": "how bright the lit edge of each ribbon is",
+        "default": 0.45,
+        "range": [
+          0.15,
+          0.8
+        ],
+        "set": [
+          "/layers/2/opacity",
+          "/layers/5/opacity",
+          "/layers/8/opacity",
+          "/layers/11/opacity",
+          "/layers/14/opacity"
+        ]
+      },
+      {
+        "name": "strands",
+        "label": "Silky strands",
+        "what": "how bright the fine silky strands running along each ribbon are",
+        "default": 0.14,
+        "range": [
+          0.0,
+          0.32
+        ],
+        "set": [
+          "/layers/3/opacity",
+          "/layers/6/opacity",
+          "/layers/9/opacity",
+          "/layers/12/opacity",
+          "/layers/15/opacity"
+        ]
+      },
+      {
+        "name": "strand_spacing",
+        "label": "Strand spacing",
+        "what": "how close the silky strands lie, from a fine silk to coarser threads",
+        "default": 0.25,
+        "range": [
+          0.15,
+          0.4
+        ],
+        "set": [
+          "/layers/3/sheet/period",
+          "/layers/6/sheet/period",
+          "/layers/9/sheet/period",
+          "/layers/12/sheet/period",
+          "/layers/15/sheet/period"
+        ]
+      },
+      {
+        "name": "brightness",
+        "label": "Brightness",
+        "what": "the picture's overall lightness, from a dark navy to a bright violet glow",
+        "default": 0.258,
+        "range": [
+          0.16,
+          0.4
+        ],
+        "set": [
+          "/tone/median",
+          {
+            "path": "/tone/p10",
+            "scale": 1.0,
+            "offset": -0.183,
+            "min": 0.0
+          }
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "flame_veil_violet",
     "interior": {

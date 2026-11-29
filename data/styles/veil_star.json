@@ -19,6 +19,162 @@
     "Explorer cost (092, read beside the test lane: an upper bound): 64.8 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (08_vj_d2, maxiter 800), under the 5-minute bar.",
     "Matt (2026-11-26): the flame veils (veil_shards, veil_star) are \"very good\", 5/5."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "points",
+        "label": "Star points",
+        "what": "how many points the kaleidoscope folds the veils into",
+        "default": 5,
+        "range": [
+          3,
+          8
+        ],
+        "set": [
+          "/projection/kaleidoscope/turns"
+        ]
+      },
+      {
+        "name": "veil_scale",
+        "label": "Veil scale",
+        "what": "how large the crossing veils of light are, from many smaller veils to broad sheets spanning the frame",
+        "default": 1.0,
+        "range": [
+          0.5,
+          1.2
+        ],
+        "set": [
+          {
+            "path": "/layers/2/channel/view/zoom",
+            "scale": 1.0,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/3/channel/view/zoom",
+            "scale": 1.218,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/4/channel/view/zoom",
+            "scale": 1.484,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/5/channel/view/zoom",
+            "scale": 1.806,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/6/channel/view/zoom",
+            "scale": 1.0,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/7/channel/view/zoom",
+            "scale": 1.0,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/8/channel/view/zoom",
+            "scale": 1.218,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/9/channel/view/zoom",
+            "scale": 1.218,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/10/channel/view/zoom",
+            "scale": 1.484,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/11/channel/view/zoom",
+            "scale": 1.484,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/12/channel/view/zoom",
+            "scale": 1.806,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/13/channel/view/zoom",
+            "scale": 1.806,
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "name": "rims",
+        "label": "Rim brightness",
+        "what": "how bright the hard creases along each pane's edge are",
+        "default": 0.45,
+        "range": [
+          0.2,
+          0.8
+        ],
+        "set": [
+          "/layers/7/opacity",
+          "/layers/9/opacity",
+          "/layers/11/opacity",
+          "/layers/13/opacity",
+          {
+            "path": "/layers/15/opacity",
+            "scale": 1.0,
+            "offset": 0.15
+          },
+          {
+            "path": "/layers/17/opacity",
+            "scale": 1.0,
+            "offset": 0.15
+          }
+        ]
+      },
+      {
+        "name": "shard_size",
+        "label": "Shard size",
+        "what": "how wide the curved shards cut across the fractal's field lines are",
+        "default": 1.0,
+        "range": [
+          0.5,
+          1.5
+        ],
+        "set": [
+          {
+            "path": "/layers/16/sheet/period",
+            "scale": 0.125,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/17/sheet/period",
+            "scale": 0.125,
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "name": "halo",
+        "label": "Halo",
+        "what": "the glow hugging the fractal's own fine threads",
+        "default": 0.25,
+        "range": [
+          0.0,
+          0.6
+        ],
+        "set": [
+          "/layers/18/opacity",
+          {
+            "path": "/layers/19/opacity",
+            "scale": 1.0,
+            "offset": -0.15,
+            "min": 0.0
+          }
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "veil_star",
     "tone": {

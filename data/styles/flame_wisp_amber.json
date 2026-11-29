@@ -21,6 +21,105 @@
     "Item 050: the engine now keeps one stripe sum per density, so the strands draw at the 10 above for the first time (they drew at 3 before); the keep was redrawn and reads as long straighter strokes over the haze.",
     "Explorer cost (085, `style cost`, quiet box, three workers): 264.5 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (phoenix_1b501757, maxiter 945, 082's keeps), under the 5-minute bar but close to it; 080 read 44 s at the deepest seat before it (vj_d2_r1.08_t0.131_whole, maxiter 800)."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "veils",
+        "label": "Veil strength",
+        "what": "how bright the soft amber veils behind the strands are",
+        "default": 0.12,
+        "range": [
+          0.04,
+          0.25
+        ],
+        "set": [
+          "/layers/1/opacity",
+          "/layers/2/opacity",
+          "/layers/3/opacity",
+          "/layers/4/opacity",
+          "/layers/5/opacity",
+          "/layers/6/opacity",
+          "/layers/7/opacity"
+        ]
+      },
+      {
+        "name": "strands",
+        "label": "Strand strength",
+        "what": "how bright the fine golden wisps crossing the frame are",
+        "default": 0.36,
+        "range": [
+          0.15,
+          0.6
+        ],
+        "set": [
+          "/layers/8/opacity",
+          "/layers/9/opacity",
+          "/layers/10/opacity",
+          "/layers/11/opacity",
+          "/layers/12/opacity",
+          "/layers/13/opacity",
+          "/layers/14/opacity"
+        ]
+      },
+      {
+        "name": "strand_fineness",
+        "label": "Strand fineness",
+        "what": "how thin the wisps are drawn, from soft thick ribbons to hair-fine lines",
+        "default": 10.0,
+        "range": [
+          5.0,
+          20.0
+        ],
+        "set": [
+          "/layers/8/power",
+          "/layers/9/power",
+          "/layers/10/power",
+          "/layers/11/power",
+          "/layers/12/power",
+          "/layers/13/power",
+          "/layers/14/power"
+        ]
+      },
+      {
+        "name": "strand_density",
+        "label": "Strand density",
+        "what": "how many fine wisps each loop draws across the frame",
+        "default": 10.0,
+        "range": [
+          5.0,
+          16.0
+        ],
+        "set": [
+          "/layers/8/channel/field/density",
+          "/layers/9/channel/field/density",
+          "/layers/10/channel/field/density",
+          "/layers/11/channel/field/density",
+          "/layers/12/channel/field/density",
+          "/layers/13/channel/field/density",
+          "/layers/14/channel/field/density"
+        ]
+      },
+      {
+        "name": "brightness",
+        "label": "Brightness",
+        "what": "the picture's overall lightness, from a dark smolder to a bright glow",
+        "default": 0.345,
+        "range": [
+          0.2,
+          0.5
+        ],
+        "set": [
+          "/tone/median",
+          {
+            "path": "/tone/p10",
+            "scale": 1.0,
+            "offset": -0.125,
+            "min": 0.0
+          }
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "flame_wisp_amber",
     "interior": {

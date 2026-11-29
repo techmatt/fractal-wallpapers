@@ -21,6 +21,95 @@
     "Lessons: came in one item with teal_filaments; its notes hold them.",
     "Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 9 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (rg_d3_0.65_0.0_w4.5, maxiter 3,000), under the 5-minute bar."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "strands",
+        "label": "Strand strength",
+        "what": "how bright the fine strands curving out of the ring and in to the star are",
+        "default": 0.25,
+        "range": [
+          0.08,
+          0.5
+        ],
+        "set": [
+          "/layers/1/opacity"
+        ]
+      },
+      {
+        "name": "strand_spacing",
+        "label": "Strand spacing",
+        "what": "how far apart the strands run, from a dense fan to a few bold rays",
+        "default": 0.07,
+        "range": [
+          0.035,
+          0.12
+        ],
+        "set": [
+          "/layers/1/sheet/period"
+        ]
+      },
+      {
+        "name": "rings",
+        "label": "Outer rings",
+        "what": "how bright the faint equipotential rings beyond the eye are",
+        "default": 0.35,
+        "range": [
+          0.1,
+          0.65
+        ],
+        "set": [
+          "/layers/2/opacity"
+        ]
+      },
+      {
+        "name": "line_weight",
+        "label": "Line weight",
+        "what": "how thick the strands and rings are drawn",
+        "default": 0.06,
+        "range": [
+          0.025,
+          0.1
+        ],
+        "set": [
+          "/layers/1/sheet/edge",
+          "/layers/2/sheet/edge"
+        ]
+      },
+      {
+        "name": "glow",
+        "label": "Eye glow",
+        "what": "how bright the pale blue glow round the ring and its fine threads is",
+        "default": 1.0,
+        "range": [
+          0.5,
+          1.6
+        ],
+        "set": [
+          {
+            "path": "/layers/3/opacity",
+            "scale": 0.5,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/4/opacity",
+            "scale": 0.3,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/5/opacity",
+            "scale": 0.45,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/6/opacity",
+            "scale": 0.45,
+            "offset": 0.0
+          }
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "star_eye",
     "interior": {

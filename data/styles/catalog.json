@@ -5,7 +5,8 @@
       "style": "bronze_packing",
       "score": 4,
       "status": "publish",
-      "tier": "curated",
+      "level": "great",
+      "rank": 1,
       "item": "009",
       "reference": "795549-3840x2160-desktop-4k-fractal-background.jpg",
       "references": [
@@ -160,7 +161,8 @@
       "style": "glossy_lobes",
       "score": 4,
       "status": "publish",
-      "tier": "curated",
+      "level": "good",
+      "rank": 1,
       "item": "019",
       "reference": "blessed-by-the-night-25.jpg",
       "references": [
@@ -240,7 +242,8 @@
       "style": "floating_on_dreams",
       "score": 3,
       "status": "publish",
-      "tier": "curated",
+      "level": "good",
+      "rank": 2,
       "item": "002",
       "reference": "floating-on-dreams-25.jpg",
       "references": [
@@ -352,7 +355,8 @@
       "style": "yas",
       "score": 3,
       "status": "publish",
-      "tier": "curated",
+      "level": "okay",
+      "rank": 1,
       "item": "003",
       "reference": "yas-25.jpg",
       "references": [
@@ -476,7 +480,8 @@
       "style": "ribbon_packing",
       "score": 3,
       "status": "publish",
-      "tier": "curated",
+      "level": "okay",
+      "rank": 2,
       "item": "014",
       "reference": "795565-3840x2160-desktop-4k-fractal-wallpaper-image.jpg",
       "references": [
@@ -536,7 +541,8 @@
       "style": "lit_petals",
       "score": 3,
       "status": "publish",
-      "tier": "curated",
+      "level": "good",
+      "rank": 3,
       "item": "020",
       "reference": "carnival-25.jpg",
       "references": [
@@ -706,7 +712,8 @@
       "style": "teal_filaments",
       "score": 2,
       "status": "publish",
-      "tier": "lab",
+      "level": "okay",
+      "rank": 3,
       "item": "022",
       "reference": "alina-25.jpg",
       "references": [
@@ -740,7 +747,13 @@
       "public": {
         "name": "teal-mist",
         "palette": "teal_filaments",
-        "knobs": []
+        "knobs": [
+          "mist_bands",
+          "band_spacing",
+          "haze",
+          "filaments",
+          "glow_reach"
+        ]
       },
       "what": "Soft glowing teal filaments in a green-gray mist.",
       "kept": "1 location, flame formulation",
@@ -768,7 +781,8 @@
       "style": "star_eye",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "okay",
+      "rank": 4,
       "item": "022",
       "reference": "Abstract-Desktop-Backgrounds-Pictures.jpg",
       "references": [
@@ -804,7 +818,13 @@
       "public": {
         "name": "star-eye",
         "palette": "star_eye",
-        "knobs": []
+        "knobs": [
+          "strands",
+          "strand_spacing",
+          "rings",
+          "line_weight",
+          "glow"
+        ]
       },
       "what": "A luminous blue eye: a Julia set's ring glowing round a dark pupil that holds a star, fine strands curving out of the ring and in to the star.",
       "kept": "2 locations, fine and sharp formulations; retrospective (style_retrospective_082): the default at the cubic and quartic rings; the seam-free lever; seam-free on library map soft_veils_amber (the entry draws the default stack: seam-free is another structure)",
@@ -883,7 +903,8 @@
       "style": "clockwork_rings",
       "score": 4,
       "status": "publish",
-      "tier": "curated",
+      "level": "okay",
+      "rank": 5,
       "item": "027",
       "reference": "commons_Chaos_Clock_-_The_Steampunk_Spell-Shaper.jpg",
       "references": [
@@ -951,7 +972,8 @@
       "style": "flame_veil_blue",
       "score": 2,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 4,
       "item": "028",
       "reference": "bluebird-25.jpg",
       "references": [
@@ -976,7 +998,13 @@
       "public": {
         "name": "blue-veils",
         "palette": "flame_veil_blue",
-        "knobs": []
+        "knobs": [
+          "veils",
+          "rims",
+          "veil_spacing",
+          "set_glow",
+          "brightness"
+        ]
       },
       "what": "Translucent blue flame veils crossing over a crisp fractal, their rims lit lemon yellow, on a deep blue ground.",
       "kept": "2 locations; retrospective (style_retrospective_082): the default; set-bound stripe crests over the veils",
@@ -1004,7 +1032,8 @@
       "style": "flame_veil_violet",
       "score": 2,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 5,
       "item": "028",
       "reference": "cipher-25.jpg",
       "references": [
@@ -1040,7 +1069,13 @@
       "public": {
         "name": "violet-ribbons",
         "palette": "flame_veil_violet",
-        "knobs": []
+        "knobs": [
+          "veils",
+          "rims",
+          "strands",
+          "strand_spacing",
+          "brightness"
+        ]
       },
       "what": "Violet-blue flame ribbons swirling round the frame, each a veil of fine silky strands, a few teal, on a navy ground.",
       "kept": "3 locations, the no-strands formulation; retrospective (style_retrospective_082): no_strands and the default at vm_d3; set-bound stripe crests over the veils",
@@ -1073,7 +1108,8 @@
       "style": "flame_veil_chalk",
       "score": 2,
       "status": "publish",
-      "tier": "lab",
+      "level": "okay",
+      "rank": 6,
       "item": "028",
       "reference": "chalk-drawing-25.jpg",
       "references": [
@@ -1110,7 +1146,13 @@
       "public": {
         "name": "chalk-shards",
         "palette": "flame_veil_chalk",
-        "knobs": []
+        "knobs": [
+          "shards",
+          "shard_angle",
+          "haze",
+          "stars",
+          "snowflake_halo"
+        ]
       },
       "what": "Angular translucent shards in royal blue and chalk gray crossing soft gray veils, with crisp pale Julia snowflakes among them.",
       "kept": "2 locations, the blades-only formulation",
@@ -1140,7 +1182,8 @@
       "style": "corkscrew_smooth",
       "score": 2,
       "status": "publish",
-      "tier": "lab",
+      "level": "okay",
+      "rank": 7,
       "item": "031",
       "reference": "corkscrew-25.jpg",
       "references": [
@@ -1185,7 +1228,13 @@
       "public": {
         "name": "corkscrew-ribbons",
         "palette": "corkscrew_smooth",
-        "knobs": []
+        "knobs": [
+          "bands",
+          "sheen",
+          "light_angle",
+          "hairline",
+          "brightness"
+        ]
       },
       "what": "A double spiral of banded ribbons in dark teal, khaki, cream, black and sky blue, each polished with a metallic sheen.",
       "kept": "nothing",
@@ -1210,7 +1259,8 @@
       "style": "flame_wisp_waves",
       "score": 2,
       "status": "publish",
-      "tier": "lab",
+      "level": "okay",
+      "rank": 8,
       "item": "032",
       "reference": "commons_Waves_Apophysis_Fractal_Flame.jpg",
       "references": [
@@ -1250,7 +1300,13 @@
       "public": {
         "name": "ember-waves",
         "palette": "flame_wisp_waves",
-        "knobs": []
+        "knobs": [
+          "veils",
+          "strands",
+          "strand_fineness",
+          "strand_density",
+          "brightness"
+        ]
       },
       "what": "Fine teal flame wisps and crescents crossing over smoldering red and orange streaks on a dark slate ground.",
       "kept": "nothing",
@@ -1274,7 +1330,8 @@
       "style": "flame_wisp_amber",
       "score": 2,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 6,
       "item": "032",
       "reference": "convocation-dragons-25.jpg",
       "references": [
@@ -1294,7 +1351,13 @@
       "public": {
         "name": "amber-flames",
         "palette": "flame_wisp_amber",
-        "knobs": []
+        "knobs": [
+          "veils",
+          "strands",
+          "strand_fineness",
+          "strand_density",
+          "brightness"
+        ]
       },
       "what": "Glowing orange and gold flame ribbons curling over one another in a warm brown haze, brightest at the middle.",
       "kept": "the close-views formulation; retrospective (style_retrospective_082): close views; close views tied to the set at frost's phoenix seat",
@@ -1321,7 +1384,8 @@
       "style": "flame_wisp_spark",
       "score": 2,
       "status": "publish",
-      "tier": "lab",
+      "level": "great",
+      "rank": 2,
       "item": "032",
       "reference": "cosmic-forces-25.jpg",
       "references": [
@@ -1353,7 +1417,13 @@
       "public": {
         "name": "spark-veils",
         "palette": "flame_wisp_spark",
-        "knobs": []
+        "knobs": [
+          "veils",
+          "strands",
+          "strand_fineness",
+          "sparks",
+          "brightness"
+        ]
       },
       "what": "Lit blue flame veils and strands crossing on a deep blue ground, strewn with gold star sparks.",
       "kept": "the close-views formulation; retrospective (style_retrospective_082): close views; star-cross sparks at frost's phoenix seat",
@@ -1383,7 +1453,8 @@
       "style": "flame_wisp_frost",
       "score": 4,
       "status": "publish",
-      "tier": "curated",
+      "level": "great",
+      "rank": 3,
       "item": "032",
       "reference": "creeping-frost-25.jpg",
       "references": [
@@ -1457,7 +1528,8 @@
       "style": "molten_flow",
       "score": 4,
       "status": "publish",
-      "tier": "curated",
+      "level": "good",
+      "rank": 7,
       "item": "033",
       "reference": "consequences-25.jpg",
       "references": [
@@ -1571,7 +1643,8 @@
       "style": "cauliflower_scales",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 8,
       "item": "033",
       "reference": "corporeal-25.jpg",
       "references": [
@@ -1600,7 +1673,13 @@
       "public": {
         "name": "cauliflower-scales",
         "palette": "cauliflower_scales",
-        "knobs": []
+        "knobs": [
+          "light_angle",
+          "shadow_fill",
+          "cells",
+          "rim",
+          "gloss"
+        ]
       },
       "what": "Billowing cauliflower scales: each band of color a lit scale, tan to blue, packed with small domed bumps.",
       "kept": "horror_scales: 1 location; the default map: 1 baseline tile (054); retrospective (style_retrospective_082): the new three-layer default at seat 8fa2; horror_scales on it; library map soft_veils_ember",
@@ -1657,7 +1736,8 @@
       "style": "crescent_lines",
       "score": 3,
       "status": "publish",
-      "tier": "curated",
+      "level": "okay",
+      "rank": 9,
       "item": "034",
       "reference": "crescent-25.jpg",
       "references": [
@@ -1748,7 +1828,8 @@
       "style": "glossy_spirals",
       "score": 3,
       "status": "publish",
-      "tier": "curated",
+      "level": "okay",
+      "rank": 10,
       "item": "036",
       "reference": "evening-radiance-25.jpg",
       "references": [
@@ -2001,7 +2082,8 @@
       "style": "smooth_bands",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 9,
       "item": "031",
       "reference": "council.jpg",
       "references": [
@@ -2045,7 +2127,13 @@
       "public": {
         "name": "smooth-bands",
         "palette": "council_smooth",
-        "knobs": []
+        "knobs": [
+          "bands",
+          "band_shift",
+          "hairline",
+          "hairline_width",
+          "brightness"
+        ]
       },
       "what": "Smooth bands of color flowing out from the set, a dark hairline keeping its lace crisp, in a choice of palettes.",
       "kept": "five palettes (council, crisis, dalooka; krinshinda and learned from item 045, lander kept nothing): 4 locations, 2 no-hair formulations; texture and lace round one (style_texture_lace_r1): the starburst_lace entry at seat a",
@@ -2203,7 +2291,8 @@
       "style": "lace_holes",
       "score": 3,
       "status": "publish",
-      "tier": "curated",
+      "level": "great",
+      "rank": 4,
       "item": "037",
       "reference": "devilfish-25.jpg",
       "references": [
@@ -2427,7 +2516,8 @@
       "style": "soft_veils",
       "score": 5,
       "status": "publish",
-      "tier": "curated",
+      "level": "great",
+      "rank": 5,
       "item": "041",
       "reference": "fish-head-25.jpg",
       "references": [
@@ -2841,7 +2931,8 @@
       "style": "banded_lines",
       "score": 2,
       "status": "publish",
-      "tier": "lab",
+      "level": "great",
+      "rank": 6,
       "item": "043",
       "reference": "forbidden-borders-25.jpg",
       "references": [
@@ -2887,7 +2978,13 @@
       "public": {
         "name": "line-bands",
         "palette": "banded_lines_rose",
-        "knobs": []
+        "knobs": [
+          "line_density",
+          "line_weight",
+          "band_shadow",
+          "glints",
+          "brightness"
+        ]
       },
       "what": "Bands of fine parallel hairlines sweeping through and around the set, a second family crossing them, each band its own shade.",
       "kept": "two palettes (banded_lines_teal, banded_lines_rose): 1 palette tile (teal) and 1 formulation (glints, in rose)",
@@ -2950,7 +3047,8 @@
       "style": "ribbed_tubes",
       "score": 2,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 10,
       "item": "052",
       "reference": "giger-esque-25.jpg",
       "references": [
@@ -2987,7 +3085,13 @@
       "public": {
         "name": "ribbed-hoses",
         "palette": "ribbed_tubes",
-        "knobs": []
+        "knobs": [
+          "light_angle",
+          "gloss",
+          "lace",
+          "scales",
+          "brightness"
+        ]
       },
       "what": "Glossy ribbed hoses curling out of the set, one lit segment per escape band, fat in the far field and ever finer toward the gray lace.",
       "kept": "two palettes (ribbed_tubes, heliograph_scales): 2 locations, 2 formulations (fat ribs, scales) and 1 heliograph_scales entry tile; retrospective (style_retrospective_082): the default at both seats; scales with rays; heliograph_scales with six-spoke stars",
@@ -3041,7 +3145,8 @@
       "style": "sliced_strips",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "okay",
+      "rank": 11,
       "item": "053",
       "reference": "linear-dimensions-25.jpg",
       "references": [
@@ -3065,7 +3170,13 @@
       "public": {
         "name": "sliced-mirrors",
         "palette": "sliced_strips",
-        "knobs": []
+        "knobs": [
+          "slice_angle",
+          "slice_width",
+          "slice_shadow",
+          "sheen",
+          "lace_glow"
+        ]
       },
       "what": "Straight hard-edged slices across the set, each holding a mirrored, shifted copy of its lace in blue and copper over lit satin folds.",
       "kept": "2 locations, 3 formulations (default, bold, blue)",
@@ -3094,7 +3205,8 @@
       "style": "scaled_folds",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "great",
+      "rank": 7,
       "item": "054",
       "reference": "horror-25.jpg",
       "references": [
@@ -3174,7 +3286,13 @@
       "public": {
         "name": "scaled-folds",
         "palette": "horror_scales",
-        "knobs": []
+        "knobs": [
+          "light_angle",
+          "shadow_fill",
+          "cells",
+          "folds",
+          "veins"
+        ]
       },
       "what": "Lit scaly folds in dark red and gray-green on black, crossed by translucent viewed folds kept off the lace, fine red veins along the set.",
       "kept": "1 formulation (without the cells)",
@@ -3251,7 +3369,8 @@
       "style": "copper_webs",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "great",
+      "rank": 8,
       "item": "054",
       "reference": "interstellar-25.jpg",
       "references": [
@@ -3287,7 +3406,13 @@
       "public": {
         "name": "copper-webs",
         "palette": "interstellar_webs",
-        "knobs": []
+        "knobs": [
+          "lace",
+          "light_angle",
+          "gloss",
+          "sparkle",
+          "threads"
+        ]
       },
       "what": "Orange-copper webs folding over blue hollows: glossy relief and translucent folds in copper, a blue far field, sparkle dust along the set.",
       "kept": "2 locations; retrospective (style_retrospective_082): the default at seat 364f",
@@ -3317,7 +3442,8 @@
       "style": "tri_mosaic",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "great",
+      "rank": 9,
       "item": "057",
       "reference": "wallhaven_wallhaven-47k2py.jpg",
       "references": [
@@ -3373,7 +3499,13 @@
       "public": {
         "name": "tri-mosaic",
         "palette": "tri_mosaic",
-        "knobs": []
+        "knobs": [
+          "light_angle",
+          "fold",
+          "relief",
+          "reach",
+          "seams"
+        ]
       },
       "what": "A mosaic of triangles nested inside triangles: large calm facets far from the set, splitting ever finer toward it, each tilted and folded into lit faces.",
       "kept": "10 tiles: 1 location, inlay, fine, fold, the base and three spiral readings, the ice entry twice; retrospective (style_retrospective_082): inlay at seat fc13 and fine at seat 70e1; levers plates_thin and shards' re-tone; the ice entry on inlay and on fine; flat graphic round one (style_flat_graphic_r1): its baseline tile at both cube_facets seats",
@@ -3434,7 +3566,8 @@
       "style": "stirred_ink",
       "score": 4,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 11,
       "item": "058",
       "reference": "meditation-25.jpg",
       "references": [
@@ -3487,7 +3620,11 @@
         "name": "stirred-ink",
         "palette": "stirred_ink",
         "knobs": [
-          "stir_length"
+          "stir_length",
+          "swirl",
+          "light_angle",
+          "gloss",
+          "crest_glow"
         ]
       },
       "what": "A poured liquid stirred into S-curls and hooks: one glossy blue ink combed along a turned copy of the fractal, bright crests along the folds, the curls tightening toward the set.",
@@ -3578,7 +3715,8 @@
       "style": "paper_layers",
       "score": 4,
       "status": "publish",
-      "tier": "lab",
+      "level": "great",
+      "rank": 10,
       "item": "061",
       "reference": "no-mans-land-25.jpg",
       "references": [
@@ -3610,7 +3748,13 @@
       "public": {
         "name": "paper-layers",
         "palette": "paper_layers",
-        "knobs": []
+        "knobs": [
+          "sheets",
+          "taper",
+          "shadow",
+          "depth",
+          "light_angle"
+        ]
       },
       "what": "Stacked sheets of cut paper: the set's bands as flat cream, rust and slate sheets, each casting a soft shadow on the one under it.",
       "kept": "2 tiles: p_tia at the formulations seat, the stack at a second phoenix seat",
@@ -3659,7 +3803,8 @@
       "style": "hairline_rays",
       "score": 4,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 12,
       "item": "062",
       "reference": "sear-the-sky-25.jpg",
       "references": [
@@ -3691,7 +3836,13 @@
       "public": {
         "name": "hairline-rays",
         "palette": "hairline_rays",
-        "knobs": []
+        "knobs": [
+          "line_weight",
+          "halo",
+          "rotation",
+          "lace",
+          "brightness"
+        ]
       },
       "what": "Hundreds of fine bright hairlines sweeping out of the spiral centers and crossing in a mesh, blue on deep blue.",
       "kept": "2 tiles: r_six at the formulations seat, the stack at a phoenix spiral seat",
@@ -3719,7 +3870,8 @@
       "style": "frost_stipple",
       "score": 4,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 13,
       "item": "064",
       "reference": "molemou.jpg",
       "references": [
@@ -3752,7 +3904,13 @@
       "public": {
         "name": "frost-stipple",
         "palette": "frost_stipple",
-        "knobs": []
+        "knobs": [
+          "grain",
+          "frost_fineness",
+          "plumes",
+          "sparkle",
+          "brightness"
+        ]
       },
       "what": "Frosted seahorse waves in lilac and gray: fine feathered grain and sparkle stipple along the set, soft dark plumes in the valleys, each interior cell mottled.",
       "kept": "2 tiles: s3_dust at the seahorse-tail seat, the baseline at gilded_leaves' phoenix seat (066); the honey_cells entry kept nothing",
@@ -3781,7 +3939,8 @@
       "style": "grain_fans",
       "score": 4,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 14,
       "item": "064",
       "reference": "touch.jpg",
       "references": [
@@ -3809,7 +3968,13 @@
       "public": {
         "name": "grain-fans",
         "palette": "grain_fans",
-        "knobs": []
+        "knobs": [
+          "fans",
+          "grain_fineness",
+          "grain",
+          "scoop",
+          "brightness"
+        ]
       },
       "what": "Broad fans of alternating teal and orange bands, each scooped darker toward its edge and carrying fine parallel grain, the set's beads along the edges.",
       "kept": "1 tile: g3_six at the formulations seat",
@@ -3836,7 +4001,8 @@
       "style": "draped_folds",
       "score": 4,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 15,
       "item": "064",
       "reference": "underworld-25.jpg",
       "references": [
@@ -3873,7 +4039,13 @@
       "public": {
         "name": "draped-folds",
         "palette": "draped_folds",
-        "knobs": []
+        "knobs": [
+          "folds",
+          "creases",
+          "sheen",
+          "light_angle",
+          "brightness"
+        ]
       },
       "what": "Gold and teal spirals over dark smooth folds that read as draped cloth, a slow stripe's creases and sheen over a glossy relief.",
       "kept": "2 tiles: d3_one and d3_plumes at the formulations seat; the molten_flow baseline there is molten_flow's keep; the molten_sheets entry kept nothing",
@@ -3902,7 +4074,8 @@
       "style": "chrome_whorl",
       "score": 2,
       "status": "publish",
-      "tier": "lab",
+      "level": "okay",
+      "rank": 12,
       "item": "072",
       "reference": "metal-emblem-25.jpg",
       "references": [
@@ -3922,15 +4095,25 @@
         {
           "keep": "style_showcase_try_again_r1/chrome_whorl/c10/chrome_whorl__p4__c10",
           "caption": "Tubes every 4 escape steps (was 2), at showcase c10, in tempest_plumes_p4 (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/chrome_whorl/c06/chrome_whorl__log__c06",
+          "caption": "Tubes on the log of the count, 6 bands: big tubes far out, no crowding by the set, at showcase c06, in tempest_plumes (try-again)"
         }
       ],
       "public": {
         "name": "chrome-whorl",
         "palette": "chrome_whorl",
-        "knobs": []
+        "knobs": [
+          "period",
+          "roundness",
+          "shine",
+          "ember",
+          "light_angle"
+        ]
       },
-      "kept": "2 tiles: cw_soft at the formulations seat and cw_wide_ember at the phoenix seat; no palette entry and no location kept; round two (style_november_r2): wide_ember at seat e756; library maps tempest_plumes, gilded_leaves and twilight on soft (rings 0.6)",
-      "note": "Matt: round one 2/5 (2026-11-22); kept cw_soft and cw_wide_ember (phoenix seat), no entries (bone_whorl, unfolding_whorl and noir_whorl leave the set and the library), no locations. Round two (2026-11-24): kept wide_ember at seat e756; library maps tempest_plumes, gilded_leaves and twilight on soft (rings 0.6); Scores unchanged. Default (2026-11-25, 087): the kept soft reading (rings 0.6) is the published stack, as light_shafts did. Item 093's thorn_whorl entry (zhgiu1cypaac1) kept nothing and left the set (Matt, 2026-11-26: neither its version nor nautilus_fins' was kept).",
+      "kept": "2 tiles: cw_soft at the formulations seat and cw_wide_ember at the phoenix seat; no palette entry and no location kept; round two (style_november_r2): wide_ember at seat e756; library maps tempest_plumes, gilded_leaves and twilight on soft (rings 0.6); chrome_whorl_log's, merged in (129): the showcase try-again's log readings (108): chrome_whorl__log__c06",
+      "note": "Matt: round one 2/5 (2026-11-22); kept cw_soft and cw_wide_ember (phoenix seat), no entries (bone_whorl, unfolding_whorl and noir_whorl leave the set and the library), no locations. Round two (2026-11-24): kept wide_ember at seat e756; library maps tempest_plumes, gilded_leaves and twilight on soft (rings 0.6); Scores unchanged. Default (2026-11-25, 087): the kept soft reading (rings 0.6) is the published stack, as light_shafts did. Item 093's thorn_whorl entry (zhgiu1cypaac1) kept nothing and left the set (Matt, 2026-11-26: neither its version nor nautilus_fins' was kept). Merged (129, Matt 2026-11-28): chrome_whorl_log's log readings (`transform: log`, `bands`) join as Examples the published stack cannot draw (UNREACHED_SHOWN); its keeps and entries' keeps are this mode's.",
       "palettes": [
         {
           "colormap": "chrome_whorl",
@@ -3946,7 +4129,8 @@
           "colormap": "tempest_plumes",
           "values": {},
           "keeps": [
-            "style_november_r2/chrome_whorl/maps/cw2_map_tempest_plumes"
+            "style_november_r2/chrome_whorl/maps/cw2_map_tempest_plumes",
+            "style_showcase_try_again_r1/chrome_whorl/c06/chrome_whorl__log__c06"
           ]
         },
         {
@@ -3975,61 +4159,20 @@
         }
       ],
       "showcase": {
-        "passes": 1,
+        "passes": 2,
         "item": "107",
-        "note": "too high frequency, try again with some techniques to get the same effect but not so high frequency · try-again (108, landed 111): p4 as entry tempest_plumes_p4 (c10); log became chrome_whorl_log"
-      }
-    },
-    {
-      "style": "chrome_whorl_log",
-      "score": 2,
-      "status": "publish",
-      "tier": "lab",
-      "item": "111",
-      "reference": "metal-emblem-25.jpg",
-      "references": [
-        "metal-emblem-25.jpg"
-      ],
-      "what": "Polished chrome petals whirling out of a small rosette, one lit tube per two escape bands, an amber ember glowing in each seam, the bands spaced on the log of the escape count so they widen outward.",
-      "variant": "current",
-      "show": [
-        {
-          "keep": "style_showcase_try_again_r1/chrome_whorl/c06/chrome_whorl__log__c06",
-          "caption": "Tubes on the log of the count, 6 bands: big tubes far out, no crowding by the set, at showcase c06, in tempest_plumes (try-again)"
-        }
-      ],
-      "public": {
-        "name": "chrome-whorl-log",
-        "palette": "chrome_whorl",
-        "knobs": []
+        "note": "too high frequency, try again with some techniques to get the same effect but not so high frequency · try-again (108, landed 111): p4 as entry tempest_plumes_p4 (c10); log became chrome_whorl_log · chrome_whorl_log merged in (129): too high frequency, try again with some techniques to get the same effect but not so high frequency · try-again (108, landed 111): log (c06), chrome_whorl's log reading as a mode of its own"
       },
-      "kept": "the showcase try-again's log readings (108): chrome_whorl__log__c06",
-      "note": "Matt (message 4366, 2026-11-27): chrome_whorl's log readings, a mode of their own; chrome_whorl's default does not move.",
-      "palettes": [
-        {
-          "colormap": "chrome_whorl",
-          "values": {},
-          "keeps": []
-        },
-        {
-          "colormap": "tempest_plumes",
-          "values": {},
-          "keeps": [
-            "style_showcase_try_again_r1/chrome_whorl/c06/chrome_whorl__log__c06"
-          ]
-        }
-      ],
-      "showcase": {
-        "passes": 1,
-        "item": "107",
-        "note": "too high frequency, try again with some techniques to get the same effect but not so high frequency · try-again (108, landed 111): log (c06), chrome_whorl's log reading as a mode of its own"
-      }
+      "aliases": [
+        "chrome_whorl_log"
+      ]
     },
     {
       "style": "dew_bloom",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 16,
       "item": "072",
       "reference": "wallhaven_wallhaven-45pqz1.png",
       "references": [
@@ -4069,15 +4212,33 @@
         {
           "keep": "style_showcase_try_again_r1/dew_bloom/c14/dew_bloom__p9ink__c14",
           "caption": "Petals every 9 steps, wider dark ink on the lace, dew sparser, at showcase c14, in dew_bloom_p9ink (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/dew_bloom/c10/dew_bloom__logstill__c10",
+          "caption": "Log of the count, 5 bands, dew sparse and half as bright, at showcase c10, in tempest_plumes (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/dew_bloom/c11/dew_bloom__log__c11",
+          "caption": "Petals on the log of the count, 5 bands, dew sparser, at showcase c11, in dew_bloom (try-again)"
+        },
+        {
+          "keep": "style_showcase_try_again_r1/dew_bloom/c14/dew_bloom__logstill__c14",
+          "caption": "Log of the count, 5 bands, dew sparse and half as bright, at showcase c14, in dew_bloom (try-again)"
         }
       ],
       "public": {
         "name": "dew-bloom",
         "palette": "dew_bloom",
-        "knobs": []
+        "knobs": [
+          "period",
+          "rims",
+          "sparkle",
+          "lace_ink",
+          "bloom"
+        ]
       },
-      "kept": "2 tiles: dew_tubes at the formulations seat and the stack at location dwl_08; round two (style_november_r2): the stack at seat be08; library map tempest_plumes on tubes",
-      "note": "Matt: round one 3/5 (2026-11-22); kept dew_tubes and location dwl_08. Round two (2026-11-24): kept the stack at seat be08; library map tempest_plumes on tubes; Scores unchanged.",
+      "kept": "2 tiles: dew_tubes at the formulations seat and the stack at location dwl_08; round two (style_november_r2): the stack at seat be08; library map tempest_plumes on tubes; dew_bloom_log's, merged in (129): the showcase try-again's log readings (108): dew_bloom__log__c11, dew_bloom__logstill__c10, dew_bloom__logstill__c14",
+      "note": "Matt: round one 3/5 (2026-11-22); kept dew_tubes and location dwl_08. Round two (2026-11-24): kept the stack at seat be08; library map tempest_plumes on tubes; Scores unchanged. Merged (129, Matt 2026-11-28): dew_bloom_log's log readings (`transform: log`, `bands`) join as Examples the published stack cannot draw (UNREACHED_SHOWN); its keeps and entries' keeps are this mode's.",
       "palettes": [
         {
           "colormap": "dew_bloom",
@@ -4088,7 +4249,9 @@
             "style_november_r2/dew_bloom/kept/dw2_stack_be08",
             "showcase_g4/dew_bloom/dew_bloom__c06",
             "showcase_g4/dew_bloom/dew_bloom__c11",
-            "style_showcase_try_again_r1/dew_bloom/c06/dew_bloom__c06__showcase"
+            "style_showcase_try_again_r1/dew_bloom/c06/dew_bloom__c06__showcase",
+            "style_showcase_try_again_r1/dew_bloom/c11/dew_bloom__log__c11",
+            "style_showcase_try_again_r1/dew_bloom/c14/dew_bloom__logstill__c14"
           ],
           "score": 3
         },
@@ -4100,7 +4263,8 @@
           },
           "keeps": [
             "style_november_r2/dew_bloom/maps/dw2_map_tempest_plumes",
-            "style_showcase_try_again_r1/dew_bloom/c10/dew_bloom__c10__showcase"
+            "style_showcase_try_again_r1/dew_bloom/c10/dew_bloom__c10__showcase",
+            "style_showcase_try_again_r1/dew_bloom/c10/dew_bloom__logstill__c10"
           ]
         },
         {
@@ -4133,75 +4297,18 @@
       "showcase": {
         "passes": 4,
         "item": "107",
-        "note": "too high frequency · try-again (108, landed 111): the showcase reading at c06 and c10; p6still and p9ink as entries dew_bloom_p6still (c06, c11) and dew_bloom_p9ink (c14); log and logstill became dew_bloom_log"
-      }
-    },
-    {
-      "style": "dew_bloom_log",
-      "score": 3,
-      "status": "publish",
-      "tier": "lab",
-      "item": "111",
-      "reference": "wallhaven_wallhaven-45pqz1.png",
-      "references": [
-        "wallhaven_wallhaven-45pqz1.png"
-      ],
-      "what": "A translucent violet bloom: soft lit petals ringed by glowing pink rims, the set's lace inked dark and beaded with dew sparkles, the bands spaced on the log of the escape count so they widen outward.",
-      "variant": "current",
-      "show": [
-        {
-          "keep": "style_showcase_try_again_r1/dew_bloom/c10/dew_bloom__logstill__c10",
-          "caption": "Log of the count, 5 bands, dew sparse and half as bright, at showcase c10, in tempest_plumes (try-again)"
-        },
-        {
-          "keep": "style_showcase_try_again_r1/dew_bloom/c11/dew_bloom__log__c11",
-          "caption": "Petals on the log of the count, 5 bands, dew sparser, at showcase c11, in dew_bloom (try-again)"
-        },
-        {
-          "keep": "style_showcase_try_again_r1/dew_bloom/c14/dew_bloom__logstill__c14",
-          "caption": "Log of the count, 5 bands, dew sparse and half as bright, at showcase c14, in dew_bloom (try-again)"
-        }
-      ],
-      "public": {
-        "name": "dew-bloom-log",
-        "palette": "dew_bloom",
-        "knobs": [
-          "sparkle"
-        ]
+        "note": "too high frequency · try-again (108, landed 111): the showcase reading at c06 and c10; p6still and p9ink as entries dew_bloom_p6still (c06, c11) and dew_bloom_p9ink (c14); log and logstill became dew_bloom_log · dew_bloom_log merged in (129): too high frequency · try-again (108, landed 111): log (c11) and logstill (c10, c14, the `sparkle` knob at 0.5), dew_bloom's log readings as a mode of their own"
       },
-      "kept": "the showcase try-again's log readings (108): dew_bloom__log__c11, dew_bloom__logstill__c10, dew_bloom__logstill__c14",
-      "note": "Matt (message 4366, 2026-11-27): dew_bloom's log readings, a mode of their own; dew_bloom's default does not move.",
-      "palettes": [
-        {
-          "colormap": "dew_bloom",
-          "values": {},
-          "keeps": [
-            "style_showcase_try_again_r1/dew_bloom/c11/dew_bloom__log__c11",
-            "style_showcase_try_again_r1/dew_bloom/c14/dew_bloom__logstill__c14"
-          ]
-        },
-        {
-          "colormap": "tempest_plumes",
-          "values": {
-            "/layers/1/light/rings": 1.0,
-            "/layers/1/light/slope": 0.3
-          },
-          "keeps": [
-            "style_showcase_try_again_r1/dew_bloom/c10/dew_bloom__logstill__c10"
-          ]
-        }
-      ],
-      "showcase": {
-        "passes": 3,
-        "item": "107",
-        "note": "too high frequency · try-again (108, landed 111): log (c11) and logstill (c10, c14, the `sparkle` knob at 0.5), dew_bloom's log readings as a mode of their own"
-      }
+      "aliases": [
+        "dew_bloom_log"
+      ]
     },
     {
       "style": "filigree_dials",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "okay",
+      "rank": 13,
       "item": "074",
       "reference": "number-of-the-hours-25.jpg",
       "references": [
@@ -4224,7 +4331,13 @@
       "public": {
         "name": "filigree-dials",
         "palette": "filigree_dials",
-        "knobs": []
+        "knobs": [
+          "rings",
+          "markings",
+          "dial_glow",
+          "haze",
+          "brightness"
+        ]
       },
       "kept": "5 tiles: the lit formulation, locations fdl_22, fdl_23 and fdl_27, and shadow_dials at seat 1 (plus the bronze_packing baseline tile, kept to that mode); round two (style_november_r2): lit at seat faae, shadow_dials at seat 59b2 and its darker-top lever; library maps tempest_plumes, gilded_leaves and soft_veils_amber on lit",
       "note": "Matt: round one 3/5 (2026-11-23); kept fdf_lit, entry shadow_dials (seat 1), locations fdl_22, fdl_23, fdl_27; precious_dials kept nothing and leaves the set and the library. Round two (2026-11-24): kept lit at seat faae, shadow_dials at seat 59b2 and its darker-top lever; library maps tempest_plumes, gilded_leaves and soft_veils_amber on lit; the stack stays the default; shadow_dials takes the darker map top. Scores unchanged.",
@@ -4334,7 +4447,8 @@
       "style": "feather_plumes",
       "score": 4,
       "status": "publish",
-      "tier": "lab",
+      "level": "great",
+      "rank": 11,
       "item": "075",
       "reference": "wallhaven_wallhaven-0w8gpp.png",
       "references": [
@@ -4369,7 +4483,13 @@
       "public": {
         "name": "feather-plumes",
         "palette": "tempest_plumes",
-        "knobs": []
+        "knobs": [
+          "brightness",
+          "plumes",
+          "barb_fade",
+          "sheen",
+          "sparks"
+        ]
       },
       "kept": "7 tiles: fpf_long at both seats and fpf2_stack; entries tempest_plumes, mean_plumes, starlight_plumes (seat 2); lilac_plumes (lilac_kaleidoscope's unfolded tile); plus the flame_wisp_frost baseline tile, kept to that mode; round two (style_november_r2): long and the stack with tempest_plumes at seat 2d84, the brighter-tips lever on tempest_plumes, starlight_plumes with dimmed barbs; library maps magma and flame_wisp_frost on long; texture and lace round one (style_texture_lace_r1): the copper_feathers entry at seat a",
       "note": "Matt: round one (2026-11-24) feather_plumes 3/5, tempest_plumes 4/5 (Matt suspects the palette carries it: the paged backlog), mean and starlight 3/5; lilac_kaleidoscope kept only its unfolded tile (3/5), so it is this stack with the lilac map and merged here as lilac_plumes; the kaleidoscope projection stays in the engine. Round two (2026-11-24): kept long and the stack with tempest_plumes at seat 2d84, the brighter-tips lever on tempest_plumes, starlight_plumes with dimmed barbs; library maps magma and flame_wisp_frost on long; tempest_plumes is the default map (Matt kept his readings on it). Scores unchanged. Follow-up (2026-11-24, the planner's default by the round-two rule): starlight_plumes, kept only on its dim-barbs lever, takes barbs 0.55; the card shows fp2_stack_2d84_tempest, the new default. Item 094's copper_feathers entry (wallhaven-xld8rd): kept at seat a, scored 3 (Matt, 2026-11-26).",
@@ -4508,7 +4628,8 @@
       "style": "hollow_webs",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 17,
       "item": "077",
       "reference": "thermal-pockets-25.jpg",
       "references": [
@@ -4540,7 +4661,13 @@
       "public": {
         "name": "hollow-webs",
         "palette": "hollow_webs",
-        "knobs": []
+        "knobs": [
+          "fibers",
+          "well_depth",
+          "rims",
+          "lace_glow",
+          "brightness"
+        ]
       },
       "kept": "1 tile: the stack at the formulations seat, kept as the mode's example (no tile picked); plus the lace_holes baseline tile, kept to that mode; texture and lace round one (style_texture_lace_r1): the knit_webs entry at seat a",
       "note": "Matt: round one (2026-11-24): \"these are fine, 3/5, although some palettes are not great here\"; no tile of its own picked (only the lace_holes baseline), so the stack tile is kept for the mode to open in lab; entries violet_cells and spellcaster_webs kept nothing and leave the set and the library. Item 094's knit_webs entry (within-25): kept at seat a, scored 3 (Matt, 2026-11-26).",
@@ -4578,7 +4705,8 @@
       "style": "storm_clouds",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "great",
+      "rank": 12,
       "item": "077",
       "reference": "wallhaven_wallhaven-45oz58.jpg",
       "references": [
@@ -4618,7 +4746,12 @@
       "public": {
         "name": "storm-clouds",
         "palette": "storm_clouds",
-        "knobs": []
+        "knobs": [
+          "cloud_glow",
+          "relief",
+          "grain",
+          "sparkle"
+        ]
       },
       "kept": "7 tiles: scf_ledges at both seats, locations scl_03 and scl_05; entries tributary_clouds (seat 2) and crimson_nebula (both seats); plus the molten_flow baseline tile, kept to that mode; round two (style_november_r2): ledges at seats 9a93 and bf30, crimson_nebula on ledges at bf30; library maps molten_flow and soft_veils_drift on ledges; item 092's baseline tile (style_light_lines_nebulae_r1): the stack in jewqgw's blue_nebula map at that round's seat a (phoenix_6046d762), an entry (unscored)",
       "note": "Matt: round one (2026-11-24): \"these are fine, 3/5, although some palettes are not great here\"; storm_clouds, tributary_clouds and crimson_nebula 3/5. Round two (2026-11-24): kept ledges at seats 9a93 and bf30, crimson_nebula on ledges at bf30; library maps molten_flow and soft_veils_drift on ledges; Scores unchanged.",
@@ -4708,7 +4841,8 @@
       "style": "starburst_veils",
       "score": 2,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 18,
       "item": "078",
       "reference": "visions-25.jpg",
       "references": [
@@ -4741,7 +4875,13 @@
       "public": {
         "name": "starburst-veils",
         "palette": "starburst_veils",
-        "knobs": []
+        "knobs": [
+          "beam_length",
+          "beam_strength",
+          "star_count",
+          "veils",
+          "brightness"
+        ]
       },
       "kept": "6 tiles: sbf_long, location sbl_13; entries jade_starbursts, moss_starbursts, garnet_starbursts, gilt_starbursts; round two (style_november_r2): long at seat 8b21, the subtler lever at c480, the four entries on subtler; library maps soft_veils_gold, soft_veils_drift and soft_veils_teal on subtler",
       "note": "Matt: round one (2026-11-24), 2/5: \"the effect feels a bit forced\"; every entry 2/5; the streak locations kept nothing. Round two (2026-11-24): kept long at seat 8b21, the subtler lever at c480, the four entries on subtler; library maps soft_veils_gold, soft_veils_drift and soft_veils_teal on subtler; the stack stays the default with subtler a keep; the four entries, kept only on subtler, take its values. Scores unchanged.",
@@ -4888,7 +5028,8 @@
       "style": "light_shafts",
       "score": 2,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 19,
       "item": "078",
       "reference": "wallhaven_wallhaven-398e39.png",
       "references": [
@@ -4915,7 +5056,13 @@
       "public": {
         "name": "light-shafts",
         "palette": "light_shafts",
-        "knobs": []
+        "knobs": [
+          "shaft_length",
+          "shaft_strength",
+          "light_height",
+          "lace",
+          "brightness"
+        ]
       },
       "kept": "1 tile: the stack at location lsl_21; round two (style_november_r2): the subtler lever only",
       "note": "Matt: round one (2026-11-24), 2/5: \"the effect feels a bit forced\"; only location lsl_21 kept; entries scarlet_shafts and ice_shafts kept nothing and leave the set and the library. Round two (2026-11-24): kept the subtler lever only; subtler is the default (no tile of the old reading kept). Scores unchanged. The card shows ls2_subtler, the new default (2026-11-24).",
@@ -4941,7 +5088,8 @@
       "style": "flat_spirals",
       "score": 4,
       "status": "publish",
-      "tier": "lab",
+      "level": "okay",
+      "rank": 14,
       "item": "088",
       "reference": "wallhaven_wallhaven-d67kpg.png",
       "references": [
@@ -4971,7 +5119,12 @@
       "public": {
         "name": "flat-spirals",
         "palette": "flat_spirals",
-        "knobs": []
+        "knobs": [
+          "disc_size",
+          "largest_disc",
+          "disc_colors",
+          "brightness"
+        ]
       },
       "kept": "12 tiles: f_dense at both seats, f_hues, locations fs_loc_02, 04, 06 and 09; entries coral_spirals, ember_spirals, slate_rosettes (both seats) and umber_spirals",
       "note": "Matt: round one 4/5 (2026-11-26), its own mode (no bronze_packing merge); ash_clouds kept nothing and leaves the set and the library.",
@@ -5049,7 +5202,8 @@
       "style": "cube_facets",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "great",
+      "rank": 13,
       "item": "088",
       "reference": "wallhaven_wallhaven-nrl8ym.png",
       "references": [
@@ -5124,7 +5278,10 @@
         "name": "cube-facets",
         "palette": "cube_facets",
         "knobs": [
-          "facets"
+          "facets",
+          "face_contrast",
+          "inlay",
+          "reach"
         ]
       },
       "kept": "8 tiles: f_seams, f_coarse (seat b), crimson_cubes and locations cf_loc_07, 14, 22, 27 and 32 (plus the two tri_mosaic baseline tiles, kept to that mode)",
@@ -5201,7 +5358,8 @@
       "style": "marbled_pour",
       "score": 4,
       "status": "publish",
-      "tier": "lab",
+      "level": "okay",
+      "rank": 15,
       "item": "089",
       "reference": "wallhaven_wallhaven-xl8gmd.png",
       "references": [
@@ -5223,7 +5381,13 @@
       "public": {
         "name": "marbled-pour",
         "palette": "marbled_pour",
-        "knobs": []
+        "knobs": [
+          "bands",
+          "swirl",
+          "vein",
+          "vein_width",
+          "vein_angle"
+        ]
       },
       "kept": "3 tiles: f_broad and f_nostir at seat a, teal_marbling at seat b (plus three stirred_ink baseline tiles, kept to that mode); no location kept",
       "note": "Matt: round one 4/5 (2026-11-26), poured paint; no location tile kept.",
@@ -5273,7 +5437,8 @@
       "style": "pour_cells",
       "score": 4,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 20,
       "item": "089",
       "reference": "wallhaven_wallhaven-exqwvk.jpg",
       "references": [
@@ -5307,7 +5472,13 @@
       "public": {
         "name": "pour-cells",
         "palette": "pour_cells",
-        "knobs": []
+        "knobs": [
+          "swirl",
+          "veils",
+          "cell_size",
+          "rim",
+          "brightness"
+        ]
       },
       "kept": "12 tiles: f_small, f_holes, f_ringed, f_calm at seat a, f_base and f_small at seat b, crimson_cells, locations pc_loc_01, 04, 06, 07 and 11",
       "note": "Matt: round one 4/5 (2026-11-26), poured paint.",
@@ -5355,7 +5526,8 @@
       "style": "veil_shards",
       "score": 5,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 22,
       "item": "090",
       "reference": "wallhaven_wallhaven-r7ev9m.png",
       "references": [
@@ -5386,7 +5558,13 @@
       "public": {
         "name": "veil-shards",
         "palette": "veil_shards",
-        "knobs": []
+        "knobs": [
+          "veil_scale",
+          "veil_fill",
+          "rims",
+          "shard_size",
+          "halo"
+        ]
       },
       "kept": "10 tiles: f_broad and f_gilt at both seats, locations vs_loc_05 and vs_loc_16; entries bone_star and silk_shards at both seats",
       "note": "Matt: round one 5/5 (2026-11-26), the flame veils \"very good\"; the star fold's two keeps became their own mode, veil_star.",
@@ -5481,7 +5659,8 @@
       "style": "veil_star",
       "score": 5,
       "status": "publish",
-      "tier": "lab",
+      "level": "good",
+      "rank": 21,
       "item": "090",
       "reference": "wallhaven_wallhaven-wqg52p.png",
       "references": [
@@ -5514,7 +5693,13 @@
       "public": {
         "name": "veil-star",
         "palette": "veil_shards",
-        "knobs": []
+        "knobs": [
+          "points",
+          "veil_scale",
+          "rims",
+          "shard_size",
+          "halo"
+        ]
       },
       "kept": "2 tiles: s_base at seat a (veil_shards' map), bone_star at the quadratic star seat",
       "note": "Matt: round one 5/5 (2026-11-26), the flame veils \"very good\"; drawn in 090's veil_shards round as the star fold (s_base) and made its own mode at keep time (item 092), since a projection is not an entry value.",
@@ -5550,7 +5735,8 @@
       "style": "nautilus_fins",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "okay",
+      "rank": 16,
       "item": "093",
       "reference": "wallhaven_wallhaven-ey2zv8.jpg",
       "references": [
@@ -5582,7 +5768,13 @@
       "public": {
         "name": "nautilus-fins",
         "palette": "nautilus_fins",
-        "knobs": []
+        "knobs": [
+          "period",
+          "rim_lines",
+          "beads",
+          "heart_ink",
+          "brightness"
+        ]
       },
       "kept": "5 tiles: nf_layered and nf_glass at seat b, locations nf_loc_29 and nf_loc_03; entry shell_tunnels at seat a (plus glossy_spirals' baseline tile in this map at seat a, kept to that mode)",
       "note": "Matt: round one 3/5 (2026-11-26); catalogued at score 3, lab tier. Kept entry shell_tunnels (score 3); the waltz_orbs and thorn_whorl entries kept nothing and left the set (waltz_orbs lives on as glossy_lobes' entry). Ships as drawn: its p10 miss (0.24 to 0.38 against 0.012) is accepted, no round two.",
@@ -5626,7 +5818,8 @@
       "style": "bokeh_bloom",
       "score": 3,
       "status": "publish",
-      "tier": "lab",
+      "level": "great",
+      "rank": 14,
       "item": "093",
       "reference": "wallhaven_wallhaven-8xz1mk.jpg",
       "references": [
@@ -5651,7 +5844,13 @@
       "public": {
         "name": "bokeh-bloom",
         "palette": "bokeh_bloom",
-        "knobs": []
+        "knobs": [
+          "bokeh",
+          "bokeh_size",
+          "sparkle",
+          "veining",
+          "heart"
+        ]
       },
       "kept": "5 tiles: bb_veins at seat a, bb_base at seat b, locations bb_loc_01, bb_loc_08 and bb_loc_09",
       "note": "Matt: round one 3/5 (2026-11-26); catalogued at score 3, lab tier.",
@@ -5680,7 +5879,8 @@
       "style": "netted_leaves",
       "score": 4,
       "status": "publish",
-      "tier": "lab",
+      "level": "great",
+      "rank": 15,
       "item": "094",
       "reference": "zulu-25.jpg",
       "references": [
@@ -5713,7 +5913,13 @@
       "public": {
         "name": "netted-leaves",
         "palette": "netted_leaves",
-        "knobs": []
+        "knobs": [
+          "net",
+          "mesh_size",
+          "outlines",
+          "gloss",
+          "light_angle"
+        ]
       },
       "kept": "9 tiles: nl_base and nl_bold at seat a, nl_fine, nl_gilt and nl_bold at seat b, locations nl_loc_01, nl_loc_04, nl_loc_07 and nl_loc_10",
       "note": "Matt: round one 4/5 (2026-11-26); published at lab tier. nl_nomesh (the headline removed) kept nothing.",

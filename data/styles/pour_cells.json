@@ -21,6 +21,50 @@
     "Tone held at all 14 picker tiles as shipped (median 0.251 to 0.257 against 0.254); crimson_cells at both its seats against yxlvkk.",
     "Explorer cost (089, no held box: an upper bound): 44 s as WebAssembly on one thread at 1280x800 ss2 at its deepest formulation seat (phoenix_71e305f0, maxiter 11,030)."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "swirl",
+        "label": "Pour strength",
+        "what": "how far the pour drags the paint and its cells along the flow, from calm streams to tight folds",
+        "default": 3.0,
+        "range": [1.5, 4.5],
+        "set": ["/stir/0/strength"]
+      },
+      {
+        "name": "veils",
+        "label": "Color veils",
+        "what": "how much the streams change color across the folds",
+        "default": 0.35,
+        "range": [0.1, 0.6],
+        "set": ["/layers/0/warp/amount"]
+      },
+      {
+        "name": "cell_size",
+        "label": "Largest cells",
+        "what": "how big the largest cells may grow; the small ones stay",
+        "default": 0.1,
+        "range": [0.06, 0.15],
+        "set": ["/layers/1/channel/bubble/largest", "/layers/2/channel/bubble/largest"]
+      },
+      {
+        "name": "rim",
+        "label": "Cell rim",
+        "what": "how dark each cell's rim is, from a faint shade to a dark ring",
+        "default": 1.0,
+        "range": [0.3, 1.0],
+        "set": ["/layers/2/opacity"]
+      },
+      {
+        "name": "brightness",
+        "label": "Brightness",
+        "what": "the picture's overall lightness, from a dark key to a bright pour",
+        "default": 0.254,
+        "range": [0.14, 0.4],
+        "set": ["/tone/median"]
+      }
+    ]
+  },
   "style": {
     "name": "pour_cells",
     "interior": {"palette": 0.0},

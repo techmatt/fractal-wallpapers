@@ -70,6 +70,34 @@ def test_a_save_reads_back_as_a_level_and_a_rank_per_mode(tmp_path: Path) -> Non
         style_levels.read(path, tmp_path)
 
 
+def test_landing_a_round_writes_level_and_rank_and_closes_up_a_merged_mode() -> None:
+    """`style levels land`: each published row takes its level and rank where its `tier`
+    stood; a placed mode merged away since closes up its level; an unplaced one refuses."""
+    rows = [
+        {"style": "a", "status": "publish", "tier": "lab", "item": "1"},
+        {"style": "b", "status": "publish", "item": "2"},
+        {"style": "c", "status": "publish", "tier": "curated", "item": "3"},
+        {"style": "x", "status": "drop"},
+    ]
+    levels = {"a": ("good", 1), "gone": ("good", 2), "b": ("good", 3), "c": ("okay", 1)}
+    catalog = {"modes": rows}
+    landed = style_levels.land(catalog, levels)
+    assert landed == {"landed": 3, "gone": ["gone"]}
+    assert list(rows[0]) == ["style", "status", "level", "rank", "item"]
+    assert [(row.get("level"), row.get("rank")) for row in rows] == [
+        ("good", 1),
+        ("good", 2),
+        ("okay", 1),
+        (None, None),
+    ]
+    # Landed again, a row keeps its key order: a re-land rewrites nothing that held.
+    before = [list(row) for row in rows]
+    style_levels.land(catalog, levels)
+    assert [list(row) for row in rows] == before
+    with pytest.raises(style_levels.LevelsError, match="places no level for c"):
+        style_levels.land({"modes": rows}, {"a": ("good", 1), "b": ("good", 2)})
+
+
 @pytest.mark.parametrize(
     "rows, problem",
     [

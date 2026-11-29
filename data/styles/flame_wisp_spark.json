@@ -21,6 +21,118 @@
     "Item 050: the strands' stripe density reads 3, not the 10 above: until then one escape loop carried one stripe density, the first a layer asked for, so 10 was never drawn. The stack now says what every kept picture shows (Matt's ruling; pixel-identical).",
     "Explorer cost (085, `style cost`, quiet box, three workers): 211.1 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (phoenix_1b501757, maxiter 945, 082's star keep), under the 5-minute bar; 080 read 34 s at the deepest seat before it (vj_d2_r1.08_t0.131_whole, maxiter 800)."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "veils",
+        "label": "Veil strength",
+        "what": "how bright the soft veils of light behind the strands are",
+        "default": 0.18,
+        "range": [
+          0.06,
+          0.32
+        ],
+        "set": [
+          "/layers/1/opacity",
+          "/layers/2/opacity",
+          "/layers/3/opacity",
+          "/layers/4/opacity",
+          "/layers/5/opacity",
+          "/layers/6/opacity",
+          "/layers/7/opacity"
+        ]
+      },
+      {
+        "name": "strands",
+        "label": "Strand strength",
+        "what": "how bright the fine crossing wisps are",
+        "default": 0.28,
+        "range": [
+          0.1,
+          0.5
+        ],
+        "set": [
+          "/layers/8/opacity",
+          "/layers/9/opacity",
+          "/layers/10/opacity",
+          "/layers/11/opacity",
+          "/layers/12/opacity",
+          "/layers/13/opacity",
+          "/layers/14/opacity"
+        ]
+      },
+      {
+        "name": "strand_fineness",
+        "label": "Strand fineness",
+        "what": "how thin the wisps are drawn, from soft thick ribbons to hair-fine lines",
+        "default": 10.0,
+        "range": [
+          5.0,
+          20.0
+        ],
+        "set": [
+          "/layers/8/power",
+          "/layers/9/power",
+          "/layers/10/power",
+          "/layers/11/power",
+          "/layers/12/power",
+          "/layers/13/power",
+          "/layers/14/power"
+        ]
+      },
+      {
+        "name": "sparks",
+        "label": "Sparks",
+        "what": "how bright the hot white-gold sparks clinging to the set's threads are",
+        "default": 1.0,
+        "range": [
+          0.3,
+          1.8
+        ],
+        "set": [
+          {
+            "path": "/layers/15/opacity",
+            "scale": 0.12,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/16/opacity",
+            "scale": 0.45,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/17/opacity",
+            "scale": 0.12,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/18/opacity",
+            "scale": 0.45,
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "name": "brightness",
+        "label": "Brightness",
+        "what": "the picture's overall lightness, from a dark smolder to a bright glow",
+        "default": 0.32,
+        "range": [
+          0.18,
+          0.46
+        ],
+        "set": [
+          "/tone/median",
+          {
+            "path": "/tone/p10",
+            "scale": 1.0,
+            "offset": -0.165,
+            "min": 0.0
+          }
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "flame_wisp_spark",
     "interior": {

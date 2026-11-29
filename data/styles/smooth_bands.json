@@ -35,6 +35,81 @@
     "Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 63 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (mandelbrot_4f741337, maxiter 37,430), under the 5-minute bar.",
     "Entry starburst_lace (item 094, round one; web_burst, blue lace with radial starbursts and cream spiral eyes in a rust-red field): a plain escape-time reference, so the stack in its own map at the reference's dark tone (median 0.185, p10 0.008) with a near-black interior, at two Mandelbrot spiral seats (`style scout --spiral --partition mandelbrot`). Matt (2026-11-26): starburst_lace kept at seat a, 3/5, the mode's best entry, so the mode scores 3."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "bands",
+        "label": "Band count",
+        "what": "how many times the colors repeat between the edge of the frame and the set",
+        "default": 2.0,
+        "range": [
+          1.0,
+          6.0
+        ],
+        "set": [
+          "/layers/0/palette/cycles"
+        ]
+      },
+      {
+        "name": "band_shift",
+        "label": "Band shift",
+        "what": "slides the colors along the bands without changing their width",
+        "default": 0.0,
+        "range": [
+          0.0,
+          1.0
+        ],
+        "set": [
+          "/layers/0/palette/phase"
+        ]
+      },
+      {
+        "name": "hairline",
+        "label": "Dark hairline",
+        "what": "how dark the fine hairline tracing the set's lace is",
+        "default": 0.5,
+        "range": [
+          0.0,
+          0.9
+        ],
+        "set": [
+          "/layers/1/opacity"
+        ]
+      },
+      {
+        "name": "hairline_width",
+        "label": "Hairline width",
+        "what": "how far the dark hairline spreads off the set's threads",
+        "default": 0.0003,
+        "range": [
+          0.00015,
+          0.0006
+        ],
+        "set": [
+          "/layers/1/falloff"
+        ]
+      },
+      {
+        "name": "brightness",
+        "label": "Brightness",
+        "what": "the picture's overall lightness, from deep and dark to pale and bright",
+        "default": 0.643,
+        "range": [
+          0.15,
+          0.7
+        ],
+        "set": [
+          "/tone/median",
+          {
+            "path": "/tone/p10",
+            "scale": 1.0,
+            "offset": -0.341,
+            "min": 0.0
+          }
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "smooth_bands",
     "interior": {

@@ -8,18 +8,23 @@ import sys
 
 import pytest
 
-from fractal_wallpapers import engine, style_catalog, style_keeps, style_wasm, styles
+from fractal_wallpapers import engine, style_catalog, style_keeps, style_levels, style_wasm, styles
 
 
 def test_the_bundle_carries_every_published_mode_whole():
     document = style_wasm.bundle()
-    published = style_wasm.published_rows()
+    # Best first: by level, then Matt's rank inside it.
+    published = sorted(
+        style_wasm.published_rows(),
+        key=lambda row: (style_levels.LEVELS.index(row["level"]), row["rank"]),
+    )
     assert document["schema"] == style_wasm.BUNDLE_SCHEMA
     assert [mode["style"] for mode in document["modes"]] == [row["style"] for row in published]
     for mode, row in zip(document["modes"], published, strict=True):
         source = styles.load(row["style"])
         assert mode["name"] == row["public"]["name"]
-        assert mode["tier"] == row["tier"] and mode["tier"] in style_catalog.TIERS
+        assert (mode["level"], mode["rank"]) == (row["level"], row["rank"])
+        assert "tier" not in mode
         assert mode["stack"] == source["style"]
         assert mode["knobs"] == ((source.get("public") or {}).get("knobs") or [])
         assert mode["palette"] in document["colormaps"]
@@ -46,15 +51,15 @@ def test_the_bundle_carries_every_published_mode_whole():
         stacks = style_keeps.read_record(row["style"])["stacks"]
         for shown, item in zip(mode["shown"], row["show"], strict=True):
             assert shown["colormap"] in document["colormaps"]
-            if "keep" not in item:  # a lab example: its draft's place, the mode's stack
+            if "keep" not in item:  # an example: its draft's place, the mode's stack
                 assert shown["location"] == item["location"]
                 assert shown["stack"] == source["style"]
                 continue
             render = keeps[shown["keep"]]["render"]
             assert shown["location"] == render["location"]
             assert shown["stack"] == stacks[render["stack"]]
-    tiers = {mode["tier"] for mode in document["modes"]}
-    assert tiers == set(style_catalog.TIERS), "the bundle carries both tiers, told apart"
+    levels = [mode["level"] for mode in document["modes"]]
+    assert set(levels) == set(style_levels.LEVELS), "the bundle carries every level"
     for name, colormap in document["colormaps"].items():
         assert colormap == style_wasm.colormap_of(name)
 

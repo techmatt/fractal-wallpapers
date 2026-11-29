@@ -7,7 +7,7 @@ import json
 import pytest
 from tests.test_styles import tunnel
 
-from fractal_wallpapers import cli, style_catalog, style_palettes, styles
+from fractal_wallpapers import cli, style_catalog, style_levels, style_palettes, styles
 
 
 def published():
@@ -183,37 +183,36 @@ def test_the_catalog_is_not_a_style():
 def test_a_published_mode_exposes_knobs_whose_defaults_are_its_stack(row):
     document = styles.load(row["style"])
     knobs = (document.get("public") or {}).get("knobs") or []
-    low, high = style_catalog.KNOBS[row["tier"]]
+    low, high = style_catalog.KNOBS
     assert low <= len(knobs) <= high
-    if knobs:
-        assert styles.check_public(document) == []
+    assert styles.check_public(document) == []
     assert row["public"]["palette"] == document["suggested_colormap"]
 
 
-def test_the_two_tiers_are_matt_s_ruling():
-    """Custom: the nine first published and the seven item 050 added, less the three 107
-    deleted (no showcase pick); Custom (lab): every
-    other mode Matt did not drop or discard. A round-one row has no status yet, and so
-    no tier."""
+def test_every_published_mode_has_a_level_and_a_rank_and_no_tier():
+    """Matt's levels (124, landed by 129): every published mode is Custom at `great`, `good`
+    or `okay`, its rank running 1..n inside its level; a mode not published has neither,
+    and no row carries the old `tier`."""
     rows = style_catalog.load()["modes"]
-    curated = {row["style"] for row in rows if row.get("tier") == "curated"}
-    assert curated == CURATED
+    ranks: dict[str, list[int]] = {level: [] for level in style_levels.LEVELS}
     for row in rows:
-        if "status" not in row:
-            assert "tier" not in row and "score" not in row, row["style"]
+        assert "tier" not in row, row["style"]
+        if row.get("status") != "publish":
+            assert "level" not in row and "rank" not in row, row["style"]
             continue
-        ruled_out = row.get("status") in ("drop", "discarded")
-        assert (row.get("status") == "publish") != ruled_out, row["style"]
-        if not ruled_out:
-            assert row["tier"] == ("curated" if row["style"] in CURATED else "lab")
+        ranks[row["level"]].append(row["rank"])
+    for level, held in ranks.items():
+        assert sorted(held) == list(range(1, len(held) + 1)), level
+    assert all(ranks.values()), "each level holds a mode"
 
 
-CURATED = {
-    *("bronze_packing", "glossy_lobes", "floating_on_dreams", "yas"),
-    *("ribbon_packing", "lit_petals"),
-    *("soft_veils", "clockwork_rings", "molten_flow", "flame_wisp_frost", "crescent_lines"),
-    *("glossy_spirals", "lace_holes"),
-}
+def test_a_level_or_rank_out_of_step_is_refused():
+    rows = [row for row in style_catalog.load()["modes"] if row.get("status") == "publish"]
+    good = {"schema": style_catalog.SCHEMA, "modes": rows[:1]}
+    first = {**rows[0], "level": "great", "rank": 1}
+    assert style_catalog.check({**good, "modes": [first]}) == []
+    for bad in ({"rank": 2}, {"level": "lab"}, {"rank": 1.0}, {"tier": "curated"}):
+        assert style_catalog.check({**good, "modes": [{**first, **bad}]}), bad
 
 
 def test_a_showcase_reading_is_a_published_mode_s_passes_out_of_ten():
@@ -233,17 +232,15 @@ def test_a_showcase_reading_is_a_published_mode_s_passes_out_of_ten():
     assert style_catalog.check_showcase({**row, "status": "drop"})
 
 
-def test_an_example_is_a_lab_mode_s_and_names_a_place_and_a_map():
+def test_an_example_names_a_place_and_a_map():
     maps = {"m"}
     place = {"family": {"kind": "mandelbrot"}, "viewport": {}, "maxiter": 100}
-    lab = {"tier": "lab"}
     good = {"location": place, "colormap": "m", "caption": "c", "picture": "artifacts/p.png"}
-    assert style_catalog.check_example(lab, good, maps) == []
-    assert style_catalog.check_example({"tier": "curated"}, good, maps)
-    assert style_catalog.check_example(lab, {**good, "colormap": "x"}, maps)
-    assert style_catalog.check_example(lab, {**good, "caption": ""}, maps)
-    assert style_catalog.check_example(lab, {**good, "picture": "C:\\p.png"}, maps)
-    assert style_catalog.check_example(lab, {**good, "location": {}}, maps)
+    assert style_catalog.check_example(good, maps) == []
+    assert style_catalog.check_example({**good, "colormap": "x"}, maps)
+    assert style_catalog.check_example({**good, "caption": ""}, maps)
+    assert style_catalog.check_example({**good, "picture": "C:\\p.png"}, maps)
+    assert style_catalog.check_example({**good, "location": {}}, maps)
 
 
 @pytest.mark.parametrize("row", published(), ids=lambda row: row["style"])

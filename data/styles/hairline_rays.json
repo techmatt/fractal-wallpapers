@@ -20,6 +20,122 @@
     "Round one's lessons: with a bloom on the `de` channel the lace-heavy spiral seats drew the set and hid the lines; `smallest` 0.02 drops the short fur along the set that 0.004 draws. A deep seat costs minutes: the loop runs until the curves are frame-sized. Quiet, as WebAssembly on one thread at 1280x800 ss2 (068): the published stack 112 s at the Julia spiral keep and 71 s at the phoenix one, the six-line keep 166 s (380 s before the curves shared one orbit). Readings: r_one (one line), r_six (six: a dense mesh), r_taper (`taper` 0.25: the long lines thicker).",
     "Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 81 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (julia-mandelbrot_291fb1ab, maxiter 8,393), under the 5-minute bar."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "line_weight",
+        "label": "Line weight",
+        "what": "how thick each hairline is, from a thread to a fine pen line",
+        "default": 0.0005,
+        "range": [
+          0.0003,
+          0.0009
+        ],
+        "set": [
+          "/layers/3/channel/stroke/width",
+          "/layers/4/channel/stroke/width",
+          "/layers/5/channel/stroke/width",
+          "/layers/6/channel/stroke/width",
+          "/layers/7/channel/stroke/width",
+          "/layers/8/channel/stroke/width"
+        ]
+      },
+      {
+        "name": "halo",
+        "label": "Line halo",
+        "what": "the faint glow running beside each hairline",
+        "default": 0.3,
+        "range": [
+          0.0,
+          0.6
+        ],
+        "set": [
+          "/layers/3/opacity",
+          "/layers/5/opacity",
+          "/layers/7/opacity"
+        ]
+      },
+      {
+        "name": "rotation",
+        "label": "Mesh angle",
+        "what": "turns the three lines the rays are drawn from, reweaving the mesh they cross in",
+        "default": 0.0,
+        "range": [
+          -60.0,
+          60.0
+        ],
+        "set": [
+          {
+            "path": "/layers/3/channel/stroke/tilt",
+            "scale": 1.0,
+            "offset": 20.0
+          },
+          {
+            "path": "/layers/4/channel/stroke/tilt",
+            "scale": 1.0,
+            "offset": 20.0
+          },
+          {
+            "path": "/layers/5/channel/stroke/tilt",
+            "scale": 1.0,
+            "offset": 80.0
+          },
+          {
+            "path": "/layers/6/channel/stroke/tilt",
+            "scale": 1.0,
+            "offset": 80.0
+          },
+          {
+            "path": "/layers/7/channel/stroke/tilt",
+            "scale": 1.0,
+            "offset": 140.0
+          },
+          {
+            "path": "/layers/8/channel/stroke/tilt",
+            "scale": 1.0,
+            "offset": 140.0
+          }
+        ]
+      },
+      {
+        "name": "lace",
+        "label": "Set glow",
+        "what": "how much of the set's own faint lace shows behind the rays",
+        "default": 0.1,
+        "range": [
+          0.0,
+          0.3
+        ],
+        "set": [
+          "/layers/1/opacity",
+          {
+            "path": "/layers/2/opacity",
+            "scale": 0.8,
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "name": "brightness",
+        "label": "Brightness",
+        "what": "the picture's overall lightness, from a deep night blue to a brighter sky",
+        "default": 0.144,
+        "range": [
+          0.09,
+          0.24
+        ],
+        "set": [
+          "/tone/median",
+          {
+            "path": "/tone/p10",
+            "scale": 1.0,
+            "offset": -0.081,
+            "min": 0.0
+          }
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "hairline_rays",
     "interior": {

@@ -38,6 +38,54 @@
         "set": [
           "/post/0/opacity"
         ]
+      },
+      {
+        "name": "face_contrast",
+        "label": "Face contrast",
+        "what": "how far apart the three shades of each cube's faces are, from a soft flat tiling to deep lit cubes",
+        "default": 1.0,
+        "range": [
+          0.5,
+          1.4
+        ],
+        "set": [
+          {
+            "path": "/post/0/faces/1",
+            "scale": -0.3,
+            "offset": 1.0
+          },
+          {
+            "path": "/post/0/faces/2",
+            "scale": -0.58,
+            "offset": 1.0
+          }
+        ]
+      },
+      {
+        "name": "inlay",
+        "label": "Inlaid cubes",
+        "what": "how strongly the smaller cubes inlaid in each calm face show",
+        "default": 0.5,
+        "range": [
+          0.0,
+          0.8
+        ],
+        "set": [
+          "/post/0/inlay/amount"
+        ]
+      },
+      {
+        "name": "reach",
+        "label": "Split reach",
+        "what": "how far from the fractal the cubes keep splitting smaller, from big calm cubes to an even fine stack",
+        "default": 0.5,
+        "range": [
+          0.25,
+          1.0
+        ],
+        "set": [
+          "/post/0/reach"
+        ]
       }
     ]
   },

@@ -35,15 +35,19 @@ given in, with its date and the item it came from.
   hand-wrapped style files (`style_catalog.write`'s docstring names them) keep their
   compact hand form, never a canonical dump. Explorer cost stays in a style's notes; the
   catalog gets no `cost` field.
-- New modes enter the lab tier; Matt promotes modes out of lab himself (2026-11-19).
-  Superseded by the levels ruling below once its landing item ships.
+- ~~New modes enter the lab tier~~ (2026-11-19), superseded when 129 landed the levels:
+  a newly published mode enters at the bottom of Okay until Matt's next level round
+  places it (129's default, held for Matt: `questions/fractal-wallpapers__129_land_custom_levels__1`).
 - **Custom levels replace the Custom / Custom (lab) tiers** (Matt, 2026-11-28; 124): every
   published mode is **Custom**, in one of three levels, **Great**, **Good** or **Okay**. On
   the site they show as the sub-groups "Custom: Great", "Custom: Good" and "Custom: Okay",
   in that order. Each mode's position within its level is set by Matt (the level picker,
-  `style levels build|serve|read`: `style_levels.py`'s docstring).
+  `style levels build|serve|read|land`: `style_levels.py`'s docstring). Landed by 129.
 - **Every mode shows whatever knobs an artist would plausibly want** (Matt, 2026-11-28;
-  124), so former lab modes get public knobs too. Landing this comes later, as its own item.
+  124), so former lab modes get public knobs too: landed by 129, three to five each.
+- **A `_log` variant merges into its base mode** (Matt, 2026-11-28; 129), keeping every
+  keep and Example, even where the merged mode can't redraw some of them
+  (`style_catalog.UNREACHED_SHOWN`).
 - **A round-one style gets a catalog row at once** (Matt, 2026-11-19; 059's audit):
   `style_catalog.check` accepts an unscored row with no status, so its references stop
   reading as untried in `style refs --unused`.

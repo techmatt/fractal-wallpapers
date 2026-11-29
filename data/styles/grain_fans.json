@@ -20,6 +20,92 @@
     "The stack: the smooth count by rank at 4 cycles of a teal and orange map; a multiply sheet at 8 bands (each band scooped darker towards its far edge); `stripe` 48 twice, a dark multiply and a pale screen (the grain, running across each band as touch's does); a dark and a pale `de` hair (the bead chain); a faint `gaussian_int` sparkle. This is the feathery stroke crisis_smooth and dalooka_smooth never drew. Round one's readings: g3_fine (`stripe` 96), g3_six (6 cycles), g3_plain (no grain: the headline off).",
     "Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 65 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (julia-mandelbrot_53dd5a48, maxiter 3,000), under the 5-minute bar."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "fans",
+        "label": "Fan bands",
+        "what": "how many alternating teal and orange bands each fan carries",
+        "default": 8.0,
+        "range": [
+          5.0,
+          14.0
+        ],
+        "set": [
+          "/layers/1/sheet/bands",
+          {
+            "path": "/layers/0/palette/cycles",
+            "scale": 0.5,
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "name": "grain_fineness",
+        "label": "Grain fineness",
+        "what": "how fine and close the parallel grain across each band is",
+        "default": 48.0,
+        "range": [
+          24.0,
+          96.0
+        ],
+        "set": [
+          "/layers/2/channel/field/density",
+          "/layers/3/channel/field/density"
+        ]
+      },
+      {
+        "name": "grain",
+        "label": "Grain strength",
+        "what": "how strongly the grain's dark and pale lines show",
+        "default": 0.6,
+        "range": [
+          0.0,
+          1.0
+        ],
+        "set": [
+          "/layers/2/opacity",
+          {
+            "path": "/layers/3/opacity",
+            "scale": 0.75,
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "name": "scoop",
+        "label": "Band shading",
+        "what": "how much darker each band is scooped towards its edge",
+        "default": 0.5,
+        "range": [
+          0.2,
+          0.8
+        ],
+        "set": [
+          "/layers/1/opacity"
+        ]
+      },
+      {
+        "name": "brightness",
+        "label": "Brightness",
+        "what": "the picture's overall lightness",
+        "default": 0.558,
+        "range": [
+          0.4,
+          0.68
+        ],
+        "set": [
+          "/tone/median",
+          {
+            "path": "/tone/p10",
+            "scale": 1.0,
+            "offset": -0.296,
+            "min": 0.0
+          }
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "grain_fans",
     "interior": {

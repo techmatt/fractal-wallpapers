@@ -22,6 +22,68 @@
     "Explorer cost (item 088, an upper bound, read beside nothing heavy but not on a held box): 36 s as WebAssembly on one thread at 1280x800 ss2 at its deepest formulation seat (julia-multibrot3_15c7b042, maxiter 17,587), 32 s at the deepest location candidate (multibrot3_5ada26e6, maxiter 32,054), under the 5-minute bar.",
     "Round one's picks (Matt, 2026-11-26): 4/5, its own mode (no bronze_packing merge); kept f_dense at both seats, f_hues, four locations and every entry but ash_clouds, which kept nothing and left the set and the library (item 090)."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "disc_size",
+        "label": "Disc size",
+        "what": "how big the flat discs packed along each ring are",
+        "default": 0.15,
+        "range": [
+          0.08,
+          0.3
+        ],
+        "set": [
+          "/layers/1/channel/bubble/radius"
+        ]
+      },
+      {
+        "name": "largest_disc",
+        "label": "Largest disc",
+        "what": "the size cap on the biggest discs, so the fine ones always outnumber them",
+        "default": 0.05,
+        "range": [
+          0.02,
+          0.08
+        ],
+        "set": [
+          "/layers/1/channel/bubble/largest"
+        ]
+      },
+      {
+        "name": "disc_colors",
+        "label": "Disc colors",
+        "what": "how many times the colors cycle from disc to disc",
+        "default": 5.0,
+        "range": [
+          2.0,
+          10.0
+        ],
+        "set": [
+          "/layers/1/palette/cycles"
+        ]
+      },
+      {
+        "name": "brightness",
+        "label": "Brightness",
+        "what": "the picture's overall lightness, from deep and dark to pale and bright",
+        "default": 0.487,
+        "range": [
+          0.22,
+          0.72
+        ],
+        "set": [
+          "/tone/median",
+          {
+            "path": "/tone/p10",
+            "scale": 1.0,
+            "offset": -0.416,
+            "min": 0.0
+          }
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "flat_spirals",
     "interior": {

@@ -63,11 +63,11 @@ it, then `measure()` at the picture's own size and tile again. `frame` costs one
 ## The bundle a page draws from
 
 `fractal-wallpapers style bundle` writes it (default `artifacts/style-wasm/bundle.json`):
-`{schema, modes: [{name, style, tier, palette, palettes, aliases, variant, what, knobs, stack,
+`{schema, modes: [{name, style, level, rank, palette, palettes, aliases, variant, what, knobs, stack,
 shown: [{keep, caption, location, colormap, stack}]}], colormaps: {name: file}}`, one mode
-per published row of `data/styles/catalog.json` (`style_wasm.bundle`'s docstring). `tier` is
-`curated` (the *Custom* list) or `lab` (*Custom (lab)*); a lab mode's `knobs` may be empty,
-and a shown example has no `keep` (a draft's place, drawn with the mode's own stack).
+per published row of `data/styles/catalog.json` (`style_wasm.bundle`'s docstring), best
+first. `level` is `great`, `good` or `okay` (the sub-groups *Custom: Great*, *Custom: Good*,
+*Custom: Okay*), `rank` the place in it; a shown example has no `keep` (a draft's place, drawn with the mode's own stack).
 `palettes` is `[{colormap, was, values, rests, score}]`, the mode's own map first (values `{}`,
 there whether or not a keep was drawn in it) and then each kept entry; the page writes `values` over `stack` at their
 pointers (`style_palettes.apply`) before opening a session, and switches entries with
@@ -92,7 +92,7 @@ change owes, after its last code edit:
 
 | The change | Owed |
 |---|---|
-| Docs, tests, catalog metadata (`score`, `tier`, captions), a palette entry's values | nothing beyond the fast lane: no job reads them (below) |
+| Docs, tests, catalog metadata (`score`, `level`, `rank`, captions), a palette entry's values | nothing beyond the fast lane: no job reads them (below) |
 | A name list both engines read on a knob's write (`styles.INTEGER_MEMBERS` and `src/lib.rs`'s twin) | `tests/test_style_wasm.py` plus `style wasm-parity --member <name>` per name added or removed: the modes whose knobs write it (none: nothing owed) |
 | One style's stack, knobs or a new `show` | `style wasm-parity <name>` |
 | Data edits across styles: keeps, `show` items, stacks added or changed | `style wasm-parity --new-only` |

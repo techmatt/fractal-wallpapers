@@ -21,6 +21,112 @@
     "Item 050: the strands' stripe density reads 3, not the 10 above: until then one escape loop carried one stripe density, the first a layer asked for, so 10 was never drawn. The stack now says what every kept picture shows (Matt's ruling; pixel-identical).",
     "Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 28 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (vj_d3_r0.9_t0.213_whole, maxiter 800), under the 5-minute bar."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "veils",
+        "label": "Veil strength",
+        "what": "how bright the soft broad veils of light under the strands are",
+        "default": 0.16,
+        "range": [
+          0.05,
+          0.32
+        ],
+        "set": [
+          "/layers/2/opacity",
+          "/layers/3/opacity",
+          "/layers/4/opacity",
+          "/layers/5/opacity",
+          "/layers/6/opacity",
+          "/layers/7/opacity",
+          "/layers/8/opacity"
+        ]
+      },
+      {
+        "name": "strands",
+        "label": "Strand strength",
+        "what": "how bright the fine crossing wisps and crescents are",
+        "default": 0.28,
+        "range": [
+          0.1,
+          0.5
+        ],
+        "set": [
+          "/layers/9/opacity",
+          "/layers/10/opacity",
+          "/layers/11/opacity",
+          "/layers/12/opacity",
+          "/layers/13/opacity",
+          "/layers/14/opacity",
+          "/layers/15/opacity"
+        ]
+      },
+      {
+        "name": "strand_fineness",
+        "label": "Strand fineness",
+        "what": "how thin the wisps are drawn, from soft thick ribbons to hair-fine lines",
+        "default": 10.0,
+        "range": [
+          5.0,
+          20.0
+        ],
+        "set": [
+          "/layers/9/power",
+          "/layers/10/power",
+          "/layers/11/power",
+          "/layers/12/power",
+          "/layers/13/power",
+          "/layers/14/power",
+          "/layers/15/power"
+        ]
+      },
+      {
+        "name": "strand_density",
+        "label": "Strand density",
+        "what": "how many wisps each loop draws across the frame",
+        "default": 3.0,
+        "range": [
+          2.0,
+          6.0
+        ],
+        "set": [
+          "/layers/2/channel/field/density",
+          "/layers/3/channel/field/density",
+          "/layers/4/channel/field/density",
+          "/layers/5/channel/field/density",
+          "/layers/6/channel/field/density",
+          "/layers/7/channel/field/density",
+          "/layers/8/channel/field/density",
+          "/layers/9/channel/field/density",
+          "/layers/10/channel/field/density",
+          "/layers/11/channel/field/density",
+          "/layers/12/channel/field/density",
+          "/layers/13/channel/field/density",
+          "/layers/14/channel/field/density",
+          "/layers/15/channel/field/density"
+        ]
+      },
+      {
+        "name": "brightness",
+        "label": "Brightness",
+        "what": "the picture's overall lightness, from a dark smolder to a bright glow",
+        "default": 0.189,
+        "range": [
+          0.1,
+          0.32
+        ],
+        "set": [
+          "/tone/median",
+          {
+            "path": "/tone/p10",
+            "scale": 1.0,
+            "offset": -0.08,
+            "min": 0.0
+          }
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "flame_wisp_waves",
     "interior": {

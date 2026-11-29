@@ -29,6 +29,10 @@ is ever joined to a path), and Save writes `<picker>.choices.json` into the plan
 picks folder (`control_picks()`, where every picker's choices land, so the item after
 reads it there), or into `--picks`. `read` reads it back from the same place.
 
+`land` writes the read-back round onto the catalog: each published row's `level` and
+`rank` (`style_catalog.py`'s docstring), a mode merged away since the round closing up its
+level ([`land`]).
+
 Run `serve` from the main checkout, whose sibling `fractals-control/` is the planner's: a
 worktree's parent holds no picks folder, and `serve` refuses rather than save elsewhere.
 `--picks` is for tests. conductor's run target for it lives in its `conductor.toml`, not
@@ -130,7 +134,7 @@ def cards(catalog: dict[str, Any]) -> list[dict[str, Any]]:
             {
                 "id": style,
                 "label": f"{style} ({public})" if public else style,
-                "note": f"now {'Custom' if row.get('tier') == 'curated' else 'Custom (lab)'}"
+                "note": f"now {TITLES[row['level']] if row.get('level') else 'Custom'}"
                 f" · {len(pictures)} accepted",
                 "pictures": pictures,
             }
@@ -281,6 +285,44 @@ def ordered(levels: dict[str, tuple[str | None, int | None]]) -> list[tuple[str,
     """`(level, rank, mode)` best first, the unlabelled left out."""
     placed = [(level, rank, mode) for mode, (level, rank) in levels.items() if level]
     return sorted(placed, key=lambda row: (LEVELS.index(row[0]), row[1]))
+
+
+def land(
+    catalog: dict[str, Any], levels: dict[str, tuple[str | None, int | None]]
+) -> dict[str, Any]:
+    """Write a read-back round's level and rank onto every published row of `catalog`
+    (in place); how many rows took one (`landed`) and the placed modes no longer published
+    (`gone`).
+
+    A mode the round placed that is no longer published (deleted, or merged into another
+    mode after the round) is `gone`, and the modes below it in its level close up, so
+    ranks still run 1..n: the merged mode keeps its base's slot. A published mode the
+    round did not place refuses, since the catalog holds every published mode to a level.
+    """
+    published = [row for row in catalog["modes"] if row.get("status") == "publish"]
+    names = {row["style"] for row in published}
+    unplaced = sorted(name for name in names if not (levels.get(name) or (None,))[0])
+    if unplaced:
+        raise LevelsError(f"the round places no level for {', '.join(unplaced)}")
+    gone = [mode for _, _, mode in ordered(levels) if mode not in names]
+    placed: dict[str, tuple[str, int]] = {}
+    for level in LEVELS:
+        kept = [mode for at, _, mode in ordered(levels) if at == level and mode in names]
+        placed.update({mode: (level, rank) for rank, mode in enumerate(kept, start=1)})
+    for row in published:
+        level, rank = placed[row["style"]]
+        if "tier" not in row:
+            row["level"], row["rank"] = level, rank  # in place: a re-land moves no key
+            continue
+        # Where the row's old `tier` stood (the tiers are gone: 124).
+        fields = list(row.items())
+        row.clear()
+        for key, value in fields:
+            if key == "tier":
+                row.update(level=level, rank=rank)
+            elif key not in ("level", "rank"):
+                row[key] = value
+    return {"landed": len(published), "gone": gone}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):

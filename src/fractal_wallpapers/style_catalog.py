@@ -5,7 +5,7 @@ as a custom mode for the explorer's dropdown:
 
     {"schema": 1,
      "modes": [{"style": "<style name>", "score": 1-5, "status": "publish|drop|discarded",
-                "tier": "curated|lab",
+                "level": "great|good|okay", "rank": 1-n,
                 "item": "<queue item>", "reference": "<the style file's reference image>",
                 "references": ["<that image>", "<every other reference the mode was
                                fitted or tried against, kept or not>", ...],
@@ -32,12 +32,13 @@ answers, including those whose entries kept nothing, so `style refs --unused` ca
 which pictures Matt marked for a mode no row has tried yet.
 
 `showcase` is the final showcase's reading (Matt, 2026-11-26/27): every published mode
-drawn at the same ten locations, `passes` the cells Matt picked, which rank the modes
-(tiers stay his call). A mode with no pass was deleted unless `held` for a later
-try-again (a mode with passes may be held too); each picked cell is a keep, shown after
-the mode's earlier keeps. A mode's showcase group (`showcase_g1`..`g8`) is the `picker`
-of those keeps in `<style>.keeps.json`; a cell's drawn stack is its row in that picker's
-renders sidecar (`artifacts/pickers/showcase_g<N>/renders.jsonl`). The modes of one group:
+drawn at the same ten locations, `passes` the distinct cells Matt picked (a merged
+mode's are the union of both rows'; levels and ranks are his, `style levels`). A mode
+with no pass was deleted unless `held` for a later try-again (a mode with passes may be
+held too); each picked cell is a keep, shown after the mode's earlier keeps. A mode's
+showcase group (`showcase_g1`..`g8`) is the `picker` of those keeps in
+`<style>.keeps.json`; a cell's drawn stack is its row in that picker's renders sidecar
+(`artifacts/pickers/showcase_g<N>/renders.jsonl`). The modes of one group:
 `git grep -l showcase_g<N> -- data/styles/*.keeps.json`.
 
 `show` is what the website lists as a mode's **Examples** (the bundle's `shown`); each
@@ -56,11 +57,14 @@ its first picker exists (Matt's ruling), so its `references` stop reading as unt
 `style refs --unused`, and the score and status land with Matt's keeps. A row with a
 status has a score.
 
-A published mode is in one of two **tiers** (Matt's ruling): `curated` (the website's
-*Custom* list) carries four or five knobs and shows only kept pictures; `lab` (*Custom
-(lab)*) may carry fewer knobs, none at all, and may show an **example** in place of a
-keep: a round-one draft's location and map (its picture under `artifacts/pickers/`),
-a place the mode opens at and draws, for a mode whose rounds kept nothing.
+Every published mode is **Custom**, at one of three **levels** (Matt's ruling, 124):
+`great`, `good` or `okay`, the site's sub-groups "Custom: Great", "Custom: Good" and
+"Custom: Okay" in that order (`style_levels.LEVELS`, `TITLES`), and `rank` is its place
+inside its level, Matt's, running 1..n per level. The level picker sets both (`style
+levels build|serve|read`, then `style levels land` writes them here). Every published mode
+carries three to five public knobs (`KNOBS`), and may show an **example** in place of a
+keep: a round-one draft's location and map (its picture under `artifacts/pickers/`), a
+place the mode opens at and draws.
 
 `style gallery` rebuilds `fractal-drive-sync/custom-modes/`: `index.html` and the
 downscaled pictures in `img/` (each style's reference and the keeps the row shows,
@@ -78,6 +82,7 @@ from pathlib import Path
 from typing import Any
 
 from fractal_wallpapers.paths import drive_sync
+from fractal_wallpapers.style_levels import LEVELS
 
 #: The one schema the catalog carries today.
 SCHEMA = 1
@@ -85,9 +90,9 @@ SCHEMA = 1
 #: A row's status: shown with a toggle (`publish`, `drop`), or listed as discarded.
 STATUSES = ("publish", "drop", "discarded")
 
-#: A published mode's tier, and the knob counts each holds it to (Matt's ruling).
-TIERS = ("curated", "lab")
-KNOBS = {"curated": (4, 5), "lab": (0, 5)}
+#: How many public knobs a published mode carries (Matt's ruling: every mode shows
+#: whatever knobs an artist would plausibly want; `data/styles/README.md`'s *Public knobs*).
+KNOBS = (3, 5)
 
 #: The page's picture sizes: a keep and a reference, at most this wide.
 KEEP_WIDTH = 960
@@ -165,6 +170,7 @@ def check(catalog: dict[str, Any]) -> list[str]:
     aliases: set[str] = set()
     files = set(styles.names())
     maps = style_palettes.library_maps()
+    ranks: dict[str, list[int]] = {level: [] for level in LEVELS}
     for row in catalog["modes"]:
         name = row.get("style", "?")
         if name in seen:
@@ -203,7 +209,7 @@ def check(catalog: dict[str, Any]) -> list[str]:
                 problems.append(f"{name}: palette {entry['colormap']} was {entry['was']}, no alias")
         for shown in row.get("show", []):
             if "keep" not in shown and "location" in shown:
-                problems += [f"{name}: {problem}" for problem in check_example(row, shown, maps)]
+                problems += [f"{name}: {problem}" for problem in check_example(shown, maps)]
                 continue
             if "keep" not in shown or "caption" not in shown:
                 problems.append(f"{name}: a shown keep is {{keep, caption}}, not {shown}")
@@ -216,20 +222,24 @@ def check(catalog: dict[str, Any]) -> list[str]:
         problems += [f"{name}: {problem}" for problem in check_showcase(row)]
         public = row.get("public")
         if row.get("status") != "publish":
-            if public or "tier" in row:
-                problems.append(f"{name}: a {row.get('status')} mode has a public block or tier")
+            if public or {"level", "rank", "tier"} & set(row):
+                problems.append(f"{name}: a {row.get('status')} mode has a public block or level")
             continue
-        tier = row.get("tier")
-        if tier not in TIERS:
-            problems.append(f"{name}: a published mode's tier is one of {TIERS}, not {tier}")
+        if "tier" in row:
+            problems.append(f"{name}: tiers are gone (124): a published mode has a level and rank")
+        level, rank = row.get("level"), row.get("rank")
+        if level not in LEVELS:
+            problems.append(f"{name}: a published mode's level is one of {LEVELS}, not {level}")
             continue
+        if type(rank) is not int:
+            problems.append(f"{name}: rank {rank!r} is not a whole number")
+            continue
+        ranks[level].append(rank)
         if not row.get("variant") or not public:
             problems.append(f"{name}: a published mode names its variant and public block")
             continue
         if not row.get("show"):
             problems.append(f"{name}: a published mode shows at least one example")
-        if tier == "curated" and any("keep" not in shown for shown in row.get("show", [])):
-            problems.append(f"{name}: a curated mode shows kept pictures only")
         if public.get("name") in public_names:
             problems.append(f"{name}: public name {public.get('name')} is taken")
         public_names.add(public.get("name"))
@@ -238,11 +248,14 @@ def check(catalog: dict[str, Any]) -> list[str]:
         knobs = [knob["name"] for knob in (document.get("public") or {}).get("knobs") or []]
         if public.get("knobs") != knobs:
             problems.append(f"{name}: knobs {public.get('knobs')}, the style file's {knobs}")
-        low, high = KNOBS[tier]
+        low, high = KNOBS
         if not low <= len(knobs) <= high:
-            problems.append(f"{name}: {len(knobs)} public knobs, not {low} to {high} ({tier})")
+            problems.append(f"{name}: {len(knobs)} public knobs, not {low} to {high}")
         if knobs:
             problems += [f"{name}: {problem}" for problem in styles.check_public(document)]
+    for level, held in ranks.items():
+        if sorted(held) != list(range(1, len(held) + 1)):
+            problems.append(f"{level}: ranks {sorted(held)} do not run 1..{len(held)}")
     return problems
 
 
@@ -291,17 +304,16 @@ UNREACHED_SHOWN = frozenset(
     {
         "style_banded_lines_r1/formulations/f_glints__01_julia-mandelbrot_ac9b1000_banded_lines_rose",  # noqa: E501
         "style_chrome_stars_hairlines_r1/hairline_rays/formulations/w3__r_six__00_julia-mandelbrot_291fb1ab",  # noqa: E501
-        "style_classic_escape_texture_r1/draped_folds/formulations/fin_dA__d3_one__00_julia-multibrot5_ff8bfbca",  # noqa: E501
-        "style_classic_escape_texture_r1/draped_folds/formulations/fin_dA__d3_plumes__00_julia-multibrot5_ff8bfbca",  # noqa: E501
-        "style_classic_escape_texture_r1/frost_stipple/formulations/fin_sA__s3_dust__00_m2_seahorse_tail_spiral",  # noqa: E501
-        "style_classic_escape_texture_r1/grain_fans/formulations/fin_gA__g3_six__00_julia-mandelbrot_53dd5a48",  # noqa: E501
         "style_cut_paper_poster_r1/paper_layers/formulations/paper_a__p_tia__00_phoenix_fc131a7f",
         "style_flame_veil_chalk_r1/formulations/f_blades_only__01_vj_d3_r1.08_t0.124_whole_flame_veil_chalk",  # noqa: E501
         "style_flame_wisp_amber_resave/redrawn/00_amber__f_close_views__01_vj_d2_r1.08_t0.131_whole_flame_wisp",  # noqa: E501
         "style_flame_wisps_r1/flame_wisp_spark/formulations/spark__f_close_views__01_vj_d2_r1.08_t0.131_whole_flame_wisp_spark",  # noqa: E501
-        "style_light_beams_r1/starburst_veils/formulations/sbf_long",
         "style_november_r2/feather_plumes/kept/fp2_stack_2d84_tempest",
         "style_organic_relief_r1/scaled_folds/formulations/f_nocells__01_phoenix-classic_9a93355d_horror_scales",  # noqa: E501
+        "style_showcase_try_again_r1/chrome_whorl/c06/chrome_whorl__log__c06",
+        "style_showcase_try_again_r1/dew_bloom/c10/dew_bloom__logstill__c10",
+        "style_showcase_try_again_r1/dew_bloom/c11/dew_bloom__log__c11",
+        "style_showcase_try_again_r1/dew_bloom/c14/dew_bloom__logstill__c14",
         "style_star_eye_r1/formulations/f_fine__01_rg_d3_0.65_0.0_w4.5_star_eye",
         "style_stirred_ink_r1/stirred_ink/locations/loc__01_phoenix_71e305f0_stirred_ink",
         "style_teal_filaments_r1/formulations/f_flame__00_cu_0.285_0.01_0_0_w2.8_teal_filaments",
@@ -427,11 +439,9 @@ def check_showcase(row: dict[str, Any]) -> list[str]:
     return problems
 
 
-def check_example(row: dict[str, Any], shown: dict[str, Any], maps: Any) -> list[str]:
-    """A shown example (a lab mode's draft location in place of a keep)."""
+def check_example(shown: dict[str, Any], maps: Any) -> list[str]:
+    """A shown example (a draft's location in place of a keep)."""
     problems = []
-    if row.get("tier") != "lab":
-        problems.append("only a lab mode shows an example in place of a keep")
     if not shown.get("caption"):
         problems.append(f"an example has a caption: {shown}")
     location = shown.get("location")
@@ -794,6 +804,13 @@ def showcase_note(row: dict[str, Any]) -> str:
     return f"<br>Showcase: {html.escape(note)}" if note else ""
 
 
+def level_title(row: dict[str, Any]) -> str:
+    """A published row's sub-group and place in it, as the site lists it: `Custom: Good #3`."""
+    from fractal_wallpapers.style_levels import TITLES
+
+    return f"{TITLES[row['level']]} #{row['rank']}" if row.get("level") else "Custom"
+
+
 def card(row: dict[str, Any], document: dict[str, Any], images: dict[str, str]) -> str:
     """One mode's section: header and toggles, its line, the reference and keeps."""
     name = row["style"]
@@ -820,7 +837,7 @@ def card(row: dict[str, Any], document: dict[str, Any], images: dict[str, str]) 
             f"{esc(knob['label'])} ({knob['range'][0]:g}–{knob['range'][1]:g})" for knob in knobs
         )
         public = (
-            f'\n <p class="public">Public ({esc(row.get("tier", "?"))}): '
+            f'\n <p class="public">Public ({esc(level_title(row))}): '
             f"<b>{esc(row['public']['name'])}</b> · palette "
             f"{esc(row['public']['palette'])} · variant {esc(row['variant'])} · knobs: {dials}</p>"
         )

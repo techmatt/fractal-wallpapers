@@ -20,6 +20,53 @@
     "Explorer cost (080, `style cost`): over the 5-minute bar at its deepest kept seat (phoenix-classic_8fa28807, maxiter 14428): a frame read beside other Node workers did not finish in about 20 minutes, and at 320x200 ss2 it took 113 s, about 30 min at 1280x800 ss2 as WebAssembly on one thread. The look-changing cuts are Matt's picker explorer_cost_cuts_080.",
     "Item 082 (Matt's picks in explorer_cost_cuts_080: \"can't see much difference, faster seems better\"): the two stripe-view glows (the faint feathered strands, layers 3 and 4) are dropped, and the shown phoenix-classic_8fa28807 keep opens at an iteration cap of 2000, not the seat's 14428. Each view looped to the cap through the seat's interior, most of the cost (080: about 330 s without them, against about 1,815 s), not the scales. The saved keep picture is the 14428 draw with the strands. Explorer cost after (082, `style cost`, read on an idle box): 51.5 s as WebAssembly on one thread at 1280x800 ss2 at phoenix-classic_8fa28807, maxiter 2000, under the 5-minute bar (about 1,815 s before)."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "light_angle",
+        "label": "Light direction",
+        "what": "where the light on the scales comes from, in degrees round the frame (135 is the upper left)",
+        "default": 160.0,
+        "range": [70.0, 250.0],
+        "set": ["/layers/*/light/azimuth"]
+      },
+      {
+        "name": "shadow_fill",
+        "label": "Shadow fill",
+        "what": "how much light reaches the shadowed side of the scales, from deep dark creases to an even glow",
+        "default": 0.55,
+        "range": [0.3, 0.8],
+        "set": ["/layers/1/light/ambient", "/layers/2/light/ambient"]
+      },
+      {
+        "name": "cells",
+        "label": "Domed cells",
+        "what": "how strongly the small domed cells packed into the scales show",
+        "default": 0.9,
+        "range": [0.3, 1.0],
+        "set": ["/layers/2/opacity"]
+      },
+      {
+        "name": "rim",
+        "label": "Rim light",
+        "what": "the bright edge catching the rim of each scale band",
+        "default": 0.0,
+        "range": [0.0, 0.6],
+        "set": ["/layers/1/light/rim"]
+      },
+      {
+        "name": "gloss",
+        "label": "Gloss",
+        "what": "how strong the shine on the scales and cells is, from a dry matte to a wet sheen",
+        "default": 0.4,
+        "range": [0.1, 0.8],
+        "set": [
+          "/layers/1/light/specular",
+          {"path": "/layers/2/light/specular", "scale": 0.5, "offset": 0.0}
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "cauliflower_scales",
     "interior": {

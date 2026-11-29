@@ -23,6 +23,122 @@
     "Item 045 tried law-of-ice and holy-dark as glow entries (round one): neither kept a tile, and both maps left the library.",
     "Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 22 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (julia-mandelbrot_db420796, maxiter 15,802), under the 5-minute bar."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "mist_bands",
+        "label": "Mist bands",
+        "what": "how strongly the broad bands of mist sweep round the structure",
+        "default": 0.4,
+        "range": [
+          0.1,
+          0.7
+        ],
+        "set": [
+          "/layers/2/opacity"
+        ]
+      },
+      {
+        "name": "band_spacing",
+        "label": "Band spacing",
+        "what": "how far apart the bands of mist sit, from close ripples to wide sweeps",
+        "default": 1.0,
+        "range": [
+          0.5,
+          1.5
+        ],
+        "set": [
+          "/layers/2/sheet/period"
+        ]
+      },
+      {
+        "name": "haze",
+        "label": "Haze",
+        "what": "how bright the wide aqua haze round each curl cluster is",
+        "default": 1.0,
+        "range": [
+          0.3,
+          1.6
+        ],
+        "set": [
+          {
+            "path": "/layers/3/opacity",
+            "scale": 0.5,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/4/opacity",
+            "scale": 0.4,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/5/opacity",
+            "scale": 0.3,
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "name": "filaments",
+        "label": "Filament glow",
+        "what": "how bright the fine filaments at the heart of each cluster are",
+        "default": 1.0,
+        "range": [
+          0.4,
+          1.7
+        ],
+        "set": [
+          {
+            "path": "/layers/6/opacity",
+            "scale": 0.4,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/7/opacity",
+            "scale": 0.4,
+            "offset": 0.0
+          }
+        ]
+      },
+      {
+        "name": "glow_reach",
+        "label": "Glow reach",
+        "what": "how far every glow spreads from the filaments, from tight to softly blooming",
+        "default": 1.0,
+        "range": [
+          0.6,
+          1.6
+        ],
+        "set": [
+          {
+            "path": "/layers/3/falloff",
+            "scale": 0.08,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/4/falloff",
+            "scale": 0.02,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/5/falloff",
+            "scale": 0.006,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/6/falloff",
+            "scale": 0.0012,
+            "offset": 0.0
+          },
+          {
+            "path": "/layers/7/falloff",
+            "scale": 0.0004,
+            "offset": 0.0
+          }
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "teal_filaments",
     "interior": {

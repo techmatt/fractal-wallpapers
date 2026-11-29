@@ -16,6 +16,82 @@
   ],
   "adds": [],
   "notes": "From linear-dimensions-25.jpg (item 053). The slices are the strip trap's coarse entries (radius 0.2, tilt 35, largest 2.0, smallest 0.25): far from the set the escape map is near affine across the frame, so its first entries pull back as straight parallel bands, and nearer the set as finer, bent ones. Each slice masks in a viewed field (turn 180, shift [0.1, -0.06]), the set's own structure mirrored and offset, with its own de hairline, so every piece keeps the fractal's detail; an inverted strip glow darkens the cut edges. smallest is what keeps the slices few: without it nearly every orbit lands in some entry and the view covers the frame. The light's specular is 0.3: at 0.6 the copper highlights put p90 0.1 to 0.2 over the reference's on nine of ten drafts. Wants thin seats (--max-ink 0.06 to 0.10); on lace-dense seats the slices vanish into the lace. No engine change. Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 50 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (phoenix_807fd2ea, maxiter 15,365), under the 5-minute bar.",
+  "public": {
+    "knobs": [
+      {
+        "name": "slice_angle",
+        "label": "Slice angle",
+        "what": "the tilt of the straight slices across the frame, in degrees",
+        "default": 35.0,
+        "range": [
+          0.0,
+          90.0
+        ],
+        "set": [
+          "/layers/1/mask/channel/bubble/tilt",
+          "/layers/2/channel/bubble/tilt",
+          "/layers/4/channel/bubble/tilt",
+          "/layers/6/mask/channel/bubble/tilt"
+        ]
+      },
+      {
+        "name": "slice_width",
+        "label": "Slice width",
+        "what": "how broad each slice carrying a shifted copy of the set is",
+        "default": 0.2,
+        "range": [
+          0.12,
+          0.3
+        ],
+        "set": [
+          "/layers/1/mask/channel/bubble/radius",
+          "/layers/2/channel/bubble/radius",
+          "/layers/4/channel/bubble/radius",
+          "/layers/6/mask/channel/bubble/radius"
+        ]
+      },
+      {
+        "name": "slice_shadow",
+        "label": "Slice shadow",
+        "what": "how dark the cut edges of the slices are",
+        "default": 0.8,
+        "range": [
+          0.3,
+          1.0
+        ],
+        "set": [
+          "/layers/4/opacity"
+        ]
+      },
+      {
+        "name": "sheen",
+        "label": "Satin sheen",
+        "what": "how bright the highlights on the lit satin folds are",
+        "default": 0.3,
+        "range": [
+          0.0,
+          0.6
+        ],
+        "set": [
+          "/layers/3/light/specular"
+        ]
+      },
+      {
+        "name": "lace_glow",
+        "label": "Lace glow",
+        "what": "how bright the copper lace of the set's own threads is",
+        "default": 0.6,
+        "range": [
+          0.2,
+          0.9
+        ],
+        "set": [
+          "/layers/5/opacity",
+          "/layers/6/opacity"
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "sliced_strips",
     "tone": {

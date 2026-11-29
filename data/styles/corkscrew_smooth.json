@@ -21,6 +21,81 @@
     "Lessons: item 031 brought six references Matt liked for their palette and its colour cycling, all close to plain smooth escape time, so each is seahorse_halo's light stack (the smooth count through a cyclic matched map by rank, a dark `de` hair, the tone pass) with its own map and cycle count, no new primitive. The cycle count is read off the reference's band order from the far field to the spiral's heart. The maps were fitted on pool drafts: a map whose dark stops are narrow misses p10 high at every seat (the tone pass pins the median but cannot make a dark the map does not spend), fixed by widening the dark stops, never by darkening the interior. The spiral references (forest, council, crisis, corkscrew) are scouted with `style scout --spiral` (Matt's ruling on item 031: only when the reference itself is a spiral); mandelbrot3 and dalooka with the default draw.",
     "Explorer cost (080, `style cost`, read beside other Node workers: an upper bound): 24 s as WebAssembly on one thread at 1280x800 ss2 at its deepest kept seat (mandelbrot_a576a186, maxiter 8,000), under the 5-minute bar."
   ],
+  "public": {
+    "knobs": [
+      {
+        "name": "bands",
+        "label": "Band count",
+        "what": "how many times the colors repeat along the spiral's ribbons",
+        "default": 2.0,
+        "range": [
+          1.0,
+          4.0
+        ],
+        "set": [
+          "/layers/0/palette/cycles"
+        ]
+      },
+      {
+        "name": "sheen",
+        "label": "Metallic sheen",
+        "what": "how bright the polished highlight on each ribbon is",
+        "default": 0.8,
+        "range": [
+          0.0,
+          1.2
+        ],
+        "set": [
+          "/layers/2/light/specular"
+        ]
+      },
+      {
+        "name": "light_angle",
+        "label": "Light direction",
+        "what": "where the light on the ribbons comes from, in degrees round the frame (135 is the upper left)",
+        "default": 135.0,
+        "range": [
+          45.0,
+          225.0
+        ],
+        "set": [
+          "/layers/2/light/azimuth"
+        ]
+      },
+      {
+        "name": "hairline",
+        "label": "Dark hairline",
+        "what": "how dark the fine hairline tracing the set's lace is",
+        "default": 0.5,
+        "range": [
+          0.0,
+          0.9
+        ],
+        "set": [
+          "/layers/1/opacity"
+        ]
+      },
+      {
+        "name": "brightness",
+        "label": "Brightness",
+        "what": "the picture's overall lightness, from deep and dark to pale and bright",
+        "default": 0.46,
+        "range": [
+          0.3,
+          0.6
+        ],
+        "set": [
+          "/tone/median",
+          {
+            "path": "/tone/p10",
+            "scale": 1.0,
+            "offset": -0.326,
+            "min": 0.0
+          }
+        ]
+      }
+    ]
+  },
   "style": {
     "name": "corkscrew_smooth",
     "interior": {

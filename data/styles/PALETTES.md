@@ -35,8 +35,11 @@ only once Matt keeps it over the old reading (106 moved teal's early and pinned 
 entries; 108 kept both, `soft_veils_teal_echoes`). 111's try-again read "over" as: kept in
 the default's map where the old tile sat beside it and was kept at no cell (scaled_folds'
 `lift_more`). A reading differing in structure (a channel's `transform`) is no entry: Matt
-made 111's log readings modes of their own (`chrome_whorl_log`, `dew_bloom_log`), whose
-keeps `style keep <mode> <choices> --mode-as <new>` files once the new style file exists.
+made 111's log readings modes of their own, whose keeps `style keep <mode> <choices>
+--mode-as <new>` files once the new style file exists; 129 merged them back (Matt,
+2026-11-28: a `_log` variant merges into its base, keeping every keep and Example): the
+base takes the keeps and entries' keeps, and the Examples its stack cannot draw join
+`UNREACHED_SHOWN`, the old name an alias.
 Re-filed under a second copy, a keep leaves the first copy's entry empty, so it goes, and
 the copy with it (kept if still shown or grouped beyond itself). Several readings of one
 picker are one `style keep --batch <rows.jsonl>` (`{name, choices, as, mode_as, keys}` a
