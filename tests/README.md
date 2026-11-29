@@ -240,7 +240,7 @@ fetched weights or a store; a test that needs the shipped heads skips on a missi
 rather than failing.
 
 `gh run view <id> --log-failed` gives the failed steps' logs; `grep -E "_{5,} test"` over
-them names each failing test, one line per job. Without `gh`,
+them names each failing test, one line per test per job. Without `gh`,
 `api.github.com/repos/techmatt/fractal-wallpapers/actions/runs/<id>/jobs` gives
 **step-level** conclusions only (job *logs* 403).
 
