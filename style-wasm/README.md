@@ -94,7 +94,7 @@ change owes, after its last code edit:
 |---|---|
 | Docs, tests, catalog metadata (`score`, `level`, `rank`, captions), a palette entry's values | nothing beyond the fast lane: no job reads them (below) |
 | A name list both engines read on a knob's write (`styles.INTEGER_MEMBERS` and `src/lib.rs`'s twin) | `tests/test_style_wasm.py` plus `style wasm-parity --member <name>` per name added or removed: the modes whose knobs write it (none: nothing owed) |
-| One style's stack, knobs or a new `show` | `style wasm-parity <name>` |
+| One style's stack, knobs or a new `show` | `style wasm-parity <name>` (a knob's `label` or `what` too: the request carries the knobs whole, so `--new-only` redraws its jobs; 129's knobs on 41 modes left 289 of 394 jobs to draw) |
 | Data edits across styles: keeps, `show` items, stacks added or changed | `style wasm-parity --new-only` |
 | An engine member no other stack sets | `identity` (0 differ; it sees only what its battery draws, so a move it misses is measured on the parity natives) plus `style wasm-parity <name>` for the style setting it |
 | Any other engine or module code | the whole run, never `--new-only` |
