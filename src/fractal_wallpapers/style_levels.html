@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Custom levels</title>
+<style>
+:root { --bg:#f6f6f4; --card:#fff; --ink:#1c1c1c; --mute:#6b6b6b; --line:#d8d8d4;
+  --acc:#1f6feb; --great:#b8860b; --good:#2e7d32; --okay:#5b6b7b; }
+@media (prefers-color-scheme: dark) { :root { --bg:#141518; --card:#1d1f23; --ink:#e8e6e1;
+  --mute:#9aa0a8; --line:#30343b; --acc:#6ea8ff; --great:#e0b44c; --good:#6cc070; --okay:#9fb0c2; } }
+* { box-sizing: border-box; }
+body { margin:0; font:14px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+.bar { position:sticky; top:0; z-index:5; display:flex; gap:14px; align-items:center; flex-wrap:wrap;
+  padding:10px 16px; background:var(--card); border-bottom:1px solid var(--line); }
+.bar h1 { font-size:16px; margin:0 8px 0 0; }
+.bar button, .chip { font:inherit; cursor:pointer; border:1px solid var(--line); background:var(--bg);
+  color:var(--ink); border-radius:6px; padding:4px 12px; }
+.bar button.on { border-color:var(--acc); color:var(--acc); font-weight:600; }
+#save { background:var(--acc); color:#fff; border:0; font-weight:600; padding:6px 18px; }
+.count { font-weight:600; } .mute { color:var(--mute); }
+main { padding:8px 16px 80px; }
+.help { color:var(--mute); margin:8px 0; }
+.card { background:var(--card); border:2px solid var(--line); border-radius:8px; padding:10px; margin:10px 0; }
+.card.focus { border-color:var(--acc); }
+.head { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.head .name { font-weight:600; font-size:15px; } .head .rank { font-weight:700; min-width:2.2em; }
+.chips { margin-left:auto; display:flex; gap:6px; }
+.chip.on { color:#fff; font-weight:600; border-color:transparent; }
+.chip.on[data-level=great] { background:var(--great); } .chip.on[data-level=good] { background:var(--good); }
+.chip.on[data-level=okay] { background:var(--okay); }
+.strip { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+.strip img { height:var(--thumb, 150px); border-radius:3px; cursor:zoom-in; display:block; }
+.band { border:1px dashed var(--line); border-radius:10px; padding:4px 10px 10px; margin:14px 0; min-height:70px; }
+.band h2 { font-size:15px; margin:8px 0 4px; } .band.over { border-color:var(--acc); }
+.band .card { cursor:grab; } .card.dragging { opacity:.4; }
+.order .strip { flex-wrap:nowrap; overflow:hidden; }
+.order .strip img { height:calc(var(--thumb, 150px) * .6); }
+.order .card { padding:6px 10px; margin:6px 0; }
+.ov { position:fixed; inset:0; background:rgba(0,0,0,.92); display:none; z-index:10;
+  align-items:center; justify-content:center; flex-direction:column; }
+.ov.open { display:flex; } .ov img { max-width:96vw; max-height:88vh; object-fit:contain; }
+.ov .cap { color:#ddd; margin-top:8px; }
+.ov button { position:absolute; border:0; background:rgba(255,255,255,.12); color:#fff; cursor:pointer;
+  border-radius:6px; font-size:26px; }
+.ov .prev, .ov .next { top:50%; transform:translateY(-50%); width:44px; height:64px; }
+.ov .prev { left:12px; } .ov .next { right:12px; } .ov .close { top:10px; right:14px; background:none; }
+</style></head><body>
+<div class="bar">
+  <h1 id="title">Custom levels</h1>
+  <button id="step1" class="on">1 · Label</button><button id="step2">2 · Order</button>
+  <span><span class="count" id="left">0</span> <span class="mute">unlabelled</span></span>
+  <span class="mute" id="tally"></span>
+  <label class="mute">size <input type="range" id="size" min="80" max="400" step="10"></label>
+  <span style="margin-left:auto" class="mute" id="status"></span>
+  <button id="save">Save</button>
+</div>
+<main id="main"></main>
+<div class="ov" id="ov"><button class="close" id="ovx">×</button><button class="prev" id="ovp">‹</button>
+  <img id="ovimg" alt=""><div class="cap" id="ovcap"></div><button class="next" id="ovn">›</button></div>
+<script>
+"use strict";
+const LEVELS = ["great", "good", "okay"];
+const NAMES = {great: "Great", good: "Good", okay: "Okay"};
+const TITLES = {great: "Custom: Great", good: "Custom: Good", okay: "Custom: Okay"};
+let doc, cards = [], level = {}, order = {great: [], good: [], okay: []}, notes = {};
+let step = 1, focus = 0, dirty = false, ov = null, dragged = null;
+
+function el(tag, attrs, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") node.className = v; else if (k.startsWith("on")) node[k] = v; else node.setAttribute(k, v);
+  }
+  for (const kid of kids) node.append(kid);
+  return node;
+}
+function setLevel(id, lv) {
+  const was = level[id];
+  if (was === lv) return;
+  if (was) order[was] = order[was].filter(x => x !== id);
+  if (lv) { level[id] = lv; order[lv].push(id); } else delete level[id];
+  dirty = true; render();
+}
+function counts() {
+  const left = cards.filter(c => !level[c.id]).length;
+  document.getElementById("left").textContent = left;
+  document.getElementById("tally").textContent =
+    LEVELS.map(lv => NAMES[lv] + " " + order[lv].length).join(" · ");
+}
+function chips(card) {
+  return el("span", {class: "chips"}, ...LEVELS.map((lv, i) => el("button", {
+    class: "chip" + (level[card.id] === lv ? " on" : ""), "data-level": lv, title: "key " + (i + 1),
+    onclick: ev => { ev.stopPropagation(); setLevel(card.id, level[card.id] === lv ? null : lv); }
+  }, (i + 1) + " " + NAMES[lv])));
+}
+function strip(card, ci) {
+  return el("div", {class: "strip"}, ...card.pictures.map((p, pi) => el("img", {
+    src: "/thumb/" + ci + "/" + pi, alt: p.key, title: p.key + " (" + p.picker + ")", draggable: "false",
+    onclick: ev => { ev.stopPropagation(); openOv(ci, pi); }
+  })));
+}
+function cardNode(card, ci, rank) {
+  const head = el("div", {class: "head"});
+  if (rank) head.append(el("span", {class: "rank"}, "#" + rank));
+  head.append(el("span", {class: "name"}, card.label), el("span", {class: "mute"}, card.note), chips(card));
+  const node = el("div", {class: "card" + (ci === focus ? " focus" : ""), "data-id": card.id,
+    onclick: () => { focus = ci; render(); }}, head, strip(card, ci));
+  if (!card.pictures.length) node.append(el("div", {class: "mute"}, "no accepted pictures"));
+  return node;
+}
+function render() {
+  counts();
+  const main = document.getElementById("main");
+  main.replaceChildren();
+  main.className = step === 2 ? "order" : "";
+  document.getElementById("step1").classList.toggle("on", step === 1);
+  document.getElementById("step2").classList.toggle("on", step === 2);
+  const index = Object.fromEntries(cards.map((c, i) => [c.id, i]));
+  if (step === 1) {
+    main.append(el("p", {class: "help"}, "Mark each mode Great, Good or Okay: keys 1, 2, 3 (or a chip) label the " +
+      "outlined card and move to the next unlabelled one; ↑/↓ move the outline; click a picture for full size."));
+    cards.forEach((c, i) => main.append(cardNode(c, i)));
+  } else {
+    main.append(el("p", {class: "help"}, "Drag cards to order each level, best first; dropping into another " +
+      "band changes its level. Chips and full view still work."));
+    for (const lv of [...LEVELS, null]) {
+      const ids = lv ? order[lv] : cards.filter(c => !level[c.id]).map(c => c.id);
+      if (!lv && !ids.length) continue;
+      const band = el("div", {class: "band", "data-level": lv || ""},
+        el("h2", {}, (lv ? TITLES[lv] : "Unlabelled") + " (" + ids.length + ")"));
+      ids.forEach((id, r) => {
+        const node = cardNode(cards[index[id]], index[id], lv ? r + 1 : 0);
+        if (lv) {
+          node.draggable = true;
+          node.ondragstart = ev => { dragged = id; node.classList.add("dragging"); ev.dataTransfer.effectAllowed = "move"; };
+          node.ondragend = () => { dragged = null; node.classList.remove("dragging"); };
+        }
+        band.append(node);
+      });
+      if (lv) {
+        band.ondragover = ev => { if (dragged) { ev.preventDefault(); band.classList.add("over"); } };
+        band.ondragleave = () => band.classList.remove("over");
+        band.ondrop = ev => { ev.preventDefault(); band.classList.remove("over"); drop(lv, ev.clientY, band); };
+      }
+      main.append(band);
+    }
+  }
+  const f = main.querySelector(".card.focus");
+  if (f && step === 1 && !ov) f.scrollIntoView({block: "nearest"});
+}
+function drop(lv, y, band) {
+  if (!dragged) return;
+  const id = dragged;
+  const others = [...band.querySelectorAll(".card")].filter(n => n.dataset.id !== id);
+  let at = others.length;
+  for (let i = 0; i < others.length; i++) {
+    const box = others[i].getBoundingClientRect();
+    if (y < box.top + box.height / 2) { at = i; break; }
+  }
+  const was = level[id];
+  order[was] = order[was].filter(x => x !== id);
+  const ids = others.map(n => n.dataset.id).filter(x => order[lv].includes(x));
+  ids.splice(at, 0, id);
+  order[lv] = ids; level[id] = lv; dirty = true; dragged = null; render();
+}
+function nextUnlabelled(from) {
+  for (let k = 1; k <= cards.length; k++) {
+    const i = (from + k) % cards.length;
+    if (!level[cards[i].id]) return i;
+  }
+  return Math.min(from + 1, cards.length - 1);
+}
+function openOv(ci, pi) { ov = {ci, pi}; showOv(); document.getElementById("ov").classList.add("open"); }
+function showOv() {
+  const card = cards[ov.ci], p = card.pictures[ov.pi];
+  document.getElementById("ovimg").src = "/full/" + ov.ci + "/" + ov.pi;
+  document.getElementById("ovcap").textContent = card.label + " · " + p.key + " (" + (ov.pi + 1) + " of " +
+    card.pictures.length + ")" + (level[card.id] ? " · " + NAMES[level[card.id]] : "");
+}
+function closeOv() { ov = null; document.getElementById("ov").classList.remove("open"); render(); }
+function stepOv(d) { const n = cards[ov.ci].pictures.length; ov.pi = (ov.pi + d + n) % n; showOv(); }
+async function save() {
+  const rows = cards.map(c => {
+    const lv = level[c.id] || null;
+    return {id: c.id, level: lv, rank: lv ? order[lv].indexOf(c.id) + 1 : null, note: notes[c.id] || ""};
+  });
+  const status = document.getElementById("status");
+  try {
+    const res = await fetch("/save", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({rows})});
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error || res.status);
+    dirty = false;
+    status.textContent = "Saved " + new Date(out.saved_at).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+  } catch (err) { status.textContent = "Save failed: " + err.message + " (choices kept on the page)"; }
+}
+document.addEventListener("keydown", ev => {
+  if ((ev.ctrlKey || ev.metaKey) && ev.key === "s") { ev.preventDefault(); save(); return; }
+  if (ov) {
+    if (ev.key === "Escape") closeOv();
+    else if (ev.key === "ArrowLeft") stepOv(-1);
+    else if (ev.key === "ArrowRight") stepOv(1);
+    else if ("123".includes(ev.key) && ev.key.length === 1) { setLevel(cards[ov.ci].id, LEVELS[+ev.key - 1]); showOv(); }
+    return;
+  }
+  if (ev.target.tagName === "INPUT") return;
+  if ("123".includes(ev.key) && ev.key.length === 1) {
+    setLevel(cards[focus].id, LEVELS[+ev.key - 1]);
+    if (step === 1) { focus = nextUnlabelled(focus); render(); }
+  } else if (ev.key === "ArrowDown" || ev.key === "j") { ev.preventDefault(); focus = Math.min(focus + 1, cards.length - 1); render(); }
+  else if (ev.key === "ArrowUp" || ev.key === "k") { ev.preventDefault(); focus = Math.max(focus - 1, 0); render(); }
+});
+document.getElementById("step1").onclick = () => { step = 1; render(); };
+document.getElementById("step2").onclick = () => { step = 2; render(); };
+document.getElementById("save").onclick = save;
+document.getElementById("ovx").onclick = closeOv;
+document.getElementById("ovp").onclick = () => stepOv(-1);
+document.getElementById("ovn").onclick = () => stepOv(1);
+document.getElementById("ov").onclick = ev => { if (ev.target.id === "ov") closeOv(); };
+const size = document.getElementById("size");
+size.value = localStorage.getItem("levels.thumb") || 150;
+const applySize = () => { document.body.style.setProperty("--thumb", size.value + "px"); localStorage.setItem("levels.thumb", size.value); };
+size.oninput = applySize; applySize();
+window.addEventListener("beforeunload", ev => { if (dirty) { ev.preventDefault(); ev.returnValue = ""; } });
+fetch("/cards.json").then(r => r.json()).then(d => {
+  doc = d; cards = d.cards;
+  document.getElementById("title").textContent = d.title;
+  const known = new Set(cards.map(c => c.id));
+  if (d.saved) {
+    const rows = d.saved.rows.filter(r => known.has(r.id));
+    for (const r of rows) { if (r.note) notes[r.id] = r.note; }
+    for (const lv of LEVELS) {
+      rows.filter(r => r.level === lv).sort((a, b) => a.rank - b.rank)
+        .forEach(r => { level[r.id] = lv; order[lv].push(r.id); });
+    }
+    document.getElementById("status").textContent = "last saved " +
+      new Date(d.saved.saved_at).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+  }
+  render();
+});
+</script></body></html>

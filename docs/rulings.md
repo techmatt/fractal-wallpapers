@@ -36,6 +36,14 @@ given in, with its date and the item it came from.
   compact hand form, never a canonical dump. Explorer cost stays in a style's notes; the
   catalog gets no `cost` field.
 - New modes enter the lab tier; Matt promotes modes out of lab himself (2026-11-19).
+  Superseded by the levels ruling below once its landing item ships.
+- **Custom levels replace the Custom / Custom (lab) tiers** (Matt, 2026-11-28; 124): every
+  published mode is **Custom**, in one of three levels, **Great**, **Good** or **Okay**. On
+  the site they show as the sub-groups "Custom: Great", "Custom: Good" and "Custom: Okay",
+  in that order. Each mode's position within its level is set by Matt (the level picker,
+  `style levels build|serve|read`: `style_levels.py`'s docstring).
+- **Every mode shows whatever knobs an artist would plausibly want** (Matt, 2026-11-28;
+  124), so former lab modes get public knobs too. Landing this comes later, as its own item.
 - **A round-one style gets a catalog row at once** (Matt, 2026-11-19; 059's audit):
   `style_catalog.check` accepts an unscored row with no status, so its references stop
   reading as untried in `style refs --unused`.

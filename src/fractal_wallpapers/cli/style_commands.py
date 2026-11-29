@@ -256,6 +256,51 @@ def build_gallery(args: argparse.Namespace) -> int:
     return 0
 
 
+def level_picker(args: argparse.Namespace) -> int:
+    """The level picker: build its cards, serve its page, or read a saved round back."""
+    import webbrowser
+    from pathlib import Path
+
+    from fractal_wallpapers import style_catalog, style_levels
+
+    folder = resolve_output(args.out) if args.out else style_levels.picker_folder()
+    try:
+        if args.action == "build":
+            done = style_levels.build(folder)
+            print(
+                f"{done['cards']} cards, {done['pictures']} accepted pictures "
+                f"({done['thumbs_drawn']} thumbnails drawn) into {done['folder']}"
+            )
+            for mode in done["empty"]:
+                print(f"NO ACCEPTED PICTURES: {mode}")
+            return 0
+        if args.action == "serve":
+            picks = Path(args.picks) if args.picks else None
+            server = style_levels.Server(folder, args.port, picks)
+            print(f"serving {server.url} ; Save writes {server.target} ; Ctrl+C stops", flush=True)
+            if not args.no_open:
+                webbrowser.open(server.url)
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+            finally:
+                server.server_close()
+            return 0
+        name = style_levels.load_cards(folder)["name"]
+        picks = Path(args.picks) if args.picks else None
+        levels = style_levels.read(style_levels.choices_path(name, picks), folder)
+    except (style_levels.LevelsError, style_catalog.CatalogError) as refusal:
+        print(refusal)
+        return 1
+    for level, rank, mode in style_levels.ordered(levels):
+        print(f"{style_levels.TITLES[level]:<14} {rank:>3}  {mode}")
+    for mode, (level, _) in levels.items():
+        if level is None:
+            print(f"{'unlabelled':<14} {'-':>3}  {mode}")
+    return 0
+
+
 def list_references(args: argparse.Namespace) -> int:
     """Each reference file the catalog names and its modes; `--unused` a triage's
     `yes` rows no row names yet."""
@@ -930,6 +975,7 @@ VERBS = {
     "knobs": list_knobs,
     "palettes": show_palettes,
     "gallery": build_gallery,
+    "levels": level_picker,
     "refs": list_references,
     "sheet": contact_sheet,
     "bundle": style_wasm_command,
@@ -1144,6 +1190,31 @@ def add_commands(subcommands) -> None:
     gallery.add_argument(
         "--out",
         help="the page's folder (default: fractal-drive-sync/custom-modes/ beside this checkout)",
+    )
+
+    levels = verbs.add_parser(
+        "levels",
+        help="the level picker (style_levels.py): every published mode on a card of its "
+        "accepted showcase pictures, labelled Great, Good or Okay, then ordered in each level",
+    )
+    levels.add_argument(
+        "action",
+        choices=("build", "serve", "read"),
+        help="build: the cards and thumbnails; serve: the page on 127.0.0.1, Save writing the "
+        "choices file; read: a saved round as level and rank per mode",
+    )
+    levels.add_argument(
+        "--out",
+        help="the picker folder (default: artifacts/pickers/custom_levels_r1/)",
+    )
+    levels.add_argument("--port", type=int, default=0, help="serve: the port (default: a free one)")
+    levels.add_argument(
+        "--picks",
+        help="serve: the folder Save writes <picker>.choices.json into; read: the folder it "
+        "is read from (default, both: fractals-control/picks/ beside this checkout)",
+    )
+    levels.add_argument(
+        "--no-open", action="store_true", help="serve: print the URL, opening no browser"
     )
 
     refs = verbs.add_parser(

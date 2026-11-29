@@ -214,8 +214,9 @@ def test_every_asset_the_package_serves_is_declared_as_package_data() -> None:
     root = repo_root()
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     package_data = project["tool"]["setuptools"]["package-data"]
+    # The root package's own files sit at the top of `package_root`, a subpackage's under it.
     declared = {
-        f"{package.removeprefix('fractal_wallpapers.').replace('.', '/')}/{name}"
+        "/".join(package.split(".")[1:] + [name])
         for package, names in package_data.items()
         for name in names
     }
