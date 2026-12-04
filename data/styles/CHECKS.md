@@ -68,3 +68,15 @@ it poorly (x13 to x25 to the redraw), because interior share, not size, sets the
 flame_wisp_frost and _spark, feather_plumes and lace_holes at a phoenix or deep-interior
 place take 25 to 65 minutes a final on two threads. tri_mosaic, cube_facets and
 paper_layers take one to three.
+
+Good modes (132's `good_wallpapers_r1`), redraw seconds mean and worst: stirred_ink 98
+and 431, frost_stipple 65 and 254, molten_flow 40 and 138, ribbed_tubes 28 and 145,
+cauliflower_scales 26 and 87; flame_veil_blue and _violet, draped_folds, dew_bloom and
+lit_petals 11 to 19, never past 50; veil_shards 87 and over 400, flame_wisp_amber 75,
+veil_star 69, starburst_veils 66 and 206, floating_on_dreams 59 and 290 (a phoenix place;
+its final took 55 minutes on a shared box), glossy_lobes 51 and 124, hollow_webs 44,
+light_shafts 32 and 50, grain_fans 32, smooth_bands 15. A redraw over 400 s is a final over an hour: drop it. Each round is a `style_wallpapers.ROUNDS` entry
+sharing the mode folders (a row's `round` names it, none meaning the first); a bare
+`serve` opens the newest, `--round` an older one. `style wallpapers keep --round <name>`
+moves a round's picked finals and their rows to `fractal-drive-sync/final-wallpapers/`,
+where that round's page still shows them.

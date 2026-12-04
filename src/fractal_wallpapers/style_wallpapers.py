@@ -25,6 +25,15 @@ URL is ever joined to a path); Save writes `<round>.choices.json` into the plann
 folder (`style_levels.control_picks()`) or `--picks`. Run `serve` from the main checkout;
 conductor's run target for it lives in its `conductor.toml` (`serve --no-open --port <a
 port in the project's block>`), never here.
+
+Rounds. `ROUNDS` lists every round, oldest first; each verb acts on the newest unless
+`--round` names another, so the one run target always opens the latest round and an
+older one stays a flag away. A log row names its round (`"round"`; 131's rows carry none
+and are `ROUNDS[0]`), so two rounds can share a mode's folder. `keep` moves a saved
+round's kept finals into `fractal-drive-sync/final-wallpapers/` (one flat folder, one
+render log, each row keeping its round) and rebuilds that round's cards, which read the
+kept folder too: an old round still shows every final it showed, kept ones from their
+new home.
 """
 
 from __future__ import annotations
@@ -33,18 +42,33 @@ import datetime
 import http.server
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from fractal_wallpapers.paths import drive_sync, under
 from fractal_wallpapers.style_levels import LEVELS, choices_path, control_picks
 
-#: This round's name: its folder under `artifacts/pickers/` and its choices file's stem.
-NAME = "great_wallpapers_r1"
 
-TITLE = "Great-mode wallpapers: keep the ones worth a desktop"
+class Round(NamedTuple):
+    """A round's name (its folder under `artifacts/pickers/`, its choices file's stem)."""
+
+    name: str
+    title: str
+
+
+#: Every round, oldest first: the last is the one a bare verb acts on.
+ROUNDS = (
+    Round("great_wallpapers_r1", "Great-mode wallpapers: keep the ones worth a desktop"),
+    Round("good_wallpapers_r1", "Good-mode wallpapers: keep the ones worth a desktop"),
+)
+
+#: The newest round's name.
+NAME = ROUNDS[-1].name
 
 #: The finals' folder in `fractal-drive-sync/`, one subfolder per mode.
 FINALS_NAME = "wallpapers-custom"
+
+#: Where kept finals go in `fractal-drive-sync/`: one flat folder and one render log.
+KEPT_NAME = "final-wallpapers"
 
 #: The render log in each mode's folder (`style_picker.LOG_NAME`).
 LOG_NAME = "renders.jsonl"
@@ -70,6 +94,26 @@ class WallpapersError(ValueError):
 def finals_root() -> Path:
     """Where a round's finals are: `fractal-drive-sync/wallpapers-custom/`."""
     return drive_sync() / FINALS_NAME
+
+
+def kept_root() -> Path:
+    """Where kept finals go: `fractal-drive-sync/final-wallpapers/`."""
+    return drive_sync() / KEPT_NAME
+
+
+def round_named(name: str | None = None) -> Round:
+    """The round called `name`, or the newest; a `WallpapersError` naming the rounds if none."""
+    if name is None:
+        return ROUNDS[-1]
+    for known in ROUNDS:
+        if known.name == name:
+            return known
+    raise WallpapersError(f"no round {name!r}: the rounds are {[r.name for r in ROUNDS]}")
+
+
+def round_of(row: dict[str, Any]) -> str:
+    """The round a log row was drawn for: 131's rows name none and are the first."""
+    return row.get("round") or ROUNDS[0].name
 
 
 def picker_folder(name: str = NAME) -> Path:
@@ -103,35 +147,50 @@ def mode_order(catalog: dict[str, Any]) -> list[dict[str, Any]]:
     )
 
 
-def cards(catalog: dict[str, Any], root: Path) -> list[dict[str, Any]]:
-    """One card per published mode with a render log under `root`, its finals in log order.
-
-    The folder decides which modes appear (a round draws only the modes it is about); the
-    catalog decides their order and labels.
-    """
+def logged_rows(folder: Path) -> dict[str, dict[str, Any]]:
+    """A folder's render log by picture name, or a `WallpapersError` naming the log."""
     from fractal_wallpapers.style_picker import read_log
 
+    try:
+        return read_log(folder)
+    except (ValueError, KeyError) as unreadable:
+        raise WallpapersError(f"{folder / LOG_NAME} does not read: {unreadable}") from None
+
+
+def cards(
+    catalog: dict[str, Any], root: Path, name: str = NAME, kept: Path | None = None
+) -> list[dict[str, Any]]:
+    """One card per published mode with finals of round `name`, its finals in key order.
+
+    A mode's finals are its folder under `root` plus its rows in the kept folder (`kept`,
+    `fractal-drive-sync/final-wallpapers/` by default), each logged for the round. The logs
+    decide which modes appear (a round draws only the modes it is about); the catalog
+    decides their order and labels.
+    """
+    kept = kept_root() if kept is None else kept
+    kept_rows = logged_rows(kept)
     out = []
     for row in mode_order(catalog):
         style = row["style"]
-        try:
-            latest = read_log(root / style)
-        except (ValueError, KeyError) as unreadable:
-            problem = f"{root / style / LOG_NAME} does not read: {unreadable}"
-            raise WallpapersError(problem) from None
-        if not latest:
+        found = [(root / style, entry) for entry in logged_rows(root / style).values()]
+        found += [(kept, entry) for entry in kept_rows.values() if entry.get("style") == style]
+        found = [(folder, entry) for folder, entry in found if round_of(entry) == name]
+        if not found:
             continue
-        stems = [Path(name).stem for name in latest]
+        stems = [Path(entry["picture"]).stem for _, entry in found]
         if len(set(stems)) != len(stems):
             raise WallpapersError(f"{style}: two finals share a name but for the suffix")
-        pictures = [
-            {
-                "key": Path(name).stem,
-                "full": (root / style / name).as_posix(),
-                "caption": caption(entry),
-            }
-            for name, entry in latest.items()
-        ]
+        pictures = sorted(
+            (
+                {
+                    "key": Path(entry["picture"]).stem,
+                    "full": (folder / entry["picture"]).as_posix(),
+                    "caption": caption(entry),
+                }
+                for folder, entry in found
+            ),
+            key=lambda picture: picture["key"],
+        )
         public = (row.get("public") or {}).get("name")
         count = f"{len(pictures)} final" + ("" if len(pictures) == 1 else "s")
         out.append(
@@ -146,15 +205,20 @@ def cards(catalog: dict[str, Any], root: Path) -> list[dict[str, Any]]:
 
 
 def build(
-    folder: Path, root: Path | None = None, catalog: dict[str, Any] | None = None
+    folder: Path,
+    root: Path | None = None,
+    catalog: dict[str, Any] | None = None,
+    name: str = NAME,
+    kept: Path | None = None,
 ) -> dict[str, Any]:
-    """Write the cards and their thumbnails into `folder`; what was written."""
+    """Write round `name`'s cards and their thumbnails into `folder`; what was written."""
     from fractal_wallpapers import style_catalog
 
+    chosen = round_named(name)
     catalog = catalog or style_catalog.load()
-    built = cards(catalog, root or finals_root())
+    built = cards(catalog, root or finals_root(), chosen.name, kept)
     if not built:
-        raise WallpapersError(f"no mode folder with a {LOG_NAME} under {root or finals_root()}")
+        raise WallpapersError(f"no final of {chosen.name} logged under {root or finals_root()}")
     every = [picture["full"] for card in built for picture in card["pictures"]]
     missing = [full for full in every if not Path(full).is_file()]
     if missing:
@@ -171,7 +235,7 @@ def build(
             picture["thumb"] = f"thumbs/{target.name}"
     with sources.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps(drawn, indent=1, sort_keys=True) + "\n")
-    document = {"schema": SCHEMA, "name": NAME, "title": TITLE, "cards": built}
+    document = {"schema": SCHEMA, "name": chosen.name, "title": chosen.title, "cards": built}
     with (folder / CARDS_FILE).open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps(document, indent=1, ensure_ascii=False) + "\n")
     return {
@@ -268,6 +332,63 @@ def read(path: Path, folder: Path | None = None) -> dict[str, list[str]]:
     if problems:
         raise WallpapersError(f"{path.name} does not read back: " + "; ".join(problems))
     return {row["id"]: row["keys"] for row in saved["rows"]}
+
+
+def write_log(folder: Path, rows: dict[str, dict[str, Any]]) -> None:
+    """Rewrite a folder's render log as `rows`, built beside and swapped in."""
+    from fractal_wallpapers.paths import writing_path
+
+    path = folder / LOG_NAME
+    scratch = writing_path(path)
+    with scratch.open("w", encoding="utf-8", newline="\n") as handle:
+        for picture in sorted(rows):
+            handle.write(json.dumps(rows[picture], ensure_ascii=False) + "\n")
+    scratch.replace(path)
+
+
+def keep(
+    kept_keys: dict[str, list[str]], name: str, root: Path | None = None, kept: Path | None = None
+) -> dict[str, int]:
+    """Move round `name`'s kept finals and their log rows into the kept folder.
+
+    `kept_keys` is `read`'s answer. Each final moves with its row (the row gaining its
+    round, so the kept log says where every picture came from); the row is written to the
+    kept log before the picture moves and leaves the mode's log after, so a run killed
+    midway leaves the row in both logs, which `cards` refuses until `keep` runs again: a
+    re-run finishes the move, never duplicating a row. A final already moved is counted,
+    not moved again; one in neither place refuses.
+    """
+    from fractal_wallpapers.style_picker import append_log
+
+    root = root or finals_root()
+    kept = kept_root() if kept is None else kept
+    kept.mkdir(parents=True, exist_ok=True)
+    moved = already = 0
+    for style, keys in kept_keys.items():
+        held = logged_rows(root / style)
+        by_key = {Path(picture).stem: picture for picture in held}
+        for key in keys:
+            picture = by_key.get(key)
+            if picture is None or round_of(held[picture]) != name:
+                if any(Path(p).stem == key for p in logged_rows(kept)):
+                    already += 1
+                    continue
+                raise WallpapersError(f"{style}: kept final {key} is in no log of round {name}")
+            source, target = root / style / picture, kept / picture
+            if not source.exists() and not target.exists():
+                raise WallpapersError(f"{style}: kept final {picture} has no picture")
+            row = held.pop(picture)
+            if picture not in logged_rows(kept):
+                if target.exists():
+                    raise WallpapersError(f"{target} already exists: not overwriting it")
+                append_log([{**row, "round": name}], kept)
+            if source.exists():
+                if target.exists():
+                    raise WallpapersError(f"{target} already exists: not overwriting it")
+                source.replace(target)
+            write_log(root / style, held)
+            moved += 1
+    return {"moved": moved, "already": already}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):

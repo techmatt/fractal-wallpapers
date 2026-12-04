@@ -318,12 +318,13 @@ def wallpaper_picker(args: argparse.Namespace) -> int:
 
     from fractal_wallpapers import style_catalog, style_wallpapers
 
-    folder = resolve_output(args.out) if args.out else style_wallpapers.picker_folder()
     picks = Path(args.picks) if args.picks else None
     try:
+        name = style_wallpapers.round_named(args.round).name
+        folder = resolve_output(args.out) if args.out else style_wallpapers.picker_folder(name)
+        root = resolve_input(args.finals) if args.finals else None
         if args.action == "build":
-            root = resolve_input(args.finals) if args.finals else None
-            done = style_wallpapers.build(folder, root)
+            done = style_wallpapers.build(folder, root, name=name)
             print(
                 f"{done['cards']} modes, {done['pictures']} finals "
                 f"({done['thumbs_drawn']} thumbnails drawn) into {done['folder']}"
@@ -343,6 +344,15 @@ def wallpaper_picker(args: argparse.Namespace) -> int:
             return 0
         name = style_wallpapers.load_cards(folder)["name"]
         kept = style_wallpapers.read(style_wallpapers.choices_path(name, picks), folder)
+        if args.action == "keep":
+            done = style_wallpapers.keep(kept, name, root)
+            print(
+                f"{done['moved']} finals moved into {style_wallpapers.kept_root()} "
+                f"({done['already']} already there)"
+            )
+            rebuilt = style_wallpapers.build(folder, root, name=name)
+            print(f"{name} rebuilt: {rebuilt['pictures']} finals, kept ones from their new home")
+            return 0
     except (style_wallpapers.WallpapersError, style_catalog.CatalogError) as refusal:
         print(refusal)
         return 1
@@ -1276,17 +1286,23 @@ def add_commands(subcommands) -> None:
     )
     wallpapers.add_argument(
         "action",
-        choices=("build", "serve", "read"),
+        choices=("build", "serve", "read", "keep"),
         help="build: the cards and thumbnails; serve: the page on 127.0.0.1, Save writing the "
-        "choices file; read: a saved round as the kept finals per mode",
+        "choices file; read: a saved round as the kept finals per mode; keep: move a saved "
+        "round's kept finals into fractal-drive-sync/final-wallpapers/ and rebuild its cards",
+    )
+    wallpapers.add_argument(
+        "--round",
+        help="the round (default: the newest, style_wallpapers.ROUNDS' last; an older one "
+        "by its name, <name>_r<N>)",
     )
     wallpapers.add_argument(
         "--out",
-        help="the picker folder (default: artifacts/pickers/great_wallpapers_r1/)",
+        help="the picker folder (default: artifacts/pickers/<round>/)",
     )
     wallpapers.add_argument(
         "--finals",
-        help="build: the finals' folder, one subfolder per mode (default: "
+        help="build, keep: the finals' folder, one subfolder per mode (default: "
         "fractal-drive-sync/wallpapers-custom/ beside this checkout)",
     )
     wallpapers.add_argument(

@@ -12,18 +12,24 @@ import pytest
 
 from fractal_wallpapers import style_wallpapers
 
+FIRST, NEWEST = style_wallpapers.ROUNDS[0].name, style_wallpapers.ROUNDS[-1].name
 
-def logged(folder: Path, style: str, pictures: list[str]) -> None:
-    (folder / style).mkdir(parents=True)
-    with (folder / style / style_wallpapers.LOG_NAME).open("w", encoding="utf-8") as handle:
+
+def logged(folder: Path, style: str, pictures: list[str], round_name: str | None = None) -> None:
+    """A mode folder of finals and their log; rows name no round unless given (as 131's)."""
+    (folder / style).mkdir(parents=True, exist_ok=True)
+    with (folder / style / style_wallpapers.LOG_NAME).open("a", encoding="utf-8") as handle:
         for name in pictures:
             (folder / style / name).write_bytes(b"png")
             row = {
                 "picture": name,
+                "style": style,
                 "colormap": "magma",
                 "location": {"family": {"kind": "julia", "degree": 3}},
                 "knobs": {"glow": 0.5},
             }
+            if round_name:
+                row["round"] = round_name
             handle.write(json.dumps(row) + "\n")
 
 
@@ -39,7 +45,7 @@ def test_cards_follow_level_then_rank_and_skip_modes_with_no_finals(tmp_path: Pa
     logged(tmp_path, "a", ["a_1.png", "a_2.png"])
     logged(tmp_path, "b", ["b_1.png"])
     logged(tmp_path, "d", ["d_1.png"])
-    cards = style_wallpapers.cards(catalog, tmp_path)
+    cards = style_wallpapers.cards(catalog, tmp_path, FIRST, tmp_path / "kept")
     assert [card["id"] for card in cards] == ["a", "b"]
     assert [picture["key"] for picture in cards[0]["pictures"]] == ["a_1", "a_2"]
     assert cards[0]["pictures"][0]["caption"] == "magma · julia3 · glow 0.5"
@@ -53,13 +59,15 @@ def test_build_draws_a_thumbnail_per_final_and_refuses_a_missing_one(tmp_path: P
     logged(root, "a", ["a_1.png", "a_2.png"])
     for name in ("a_1.png", "a_2.png"):
         Image.new("RGB", (64, 36), (200, 100, 50)).save(root / "a" / name)
-    built = style_wallpapers.build(folder, root, catalog)
+    kept = tmp_path / "kept"
+    built = style_wallpapers.build(folder, root, catalog, FIRST, kept)
     assert (built["cards"], built["pictures"]) == (1, 2)
     written = json.loads((folder / style_wallpapers.CARDS_FILE).read_text(encoding="utf-8"))
     assert all((folder / p["thumb"]).is_file() for p in written["cards"][0]["pictures"])
+    assert written["name"] == FIRST
     (root / "a" / "a_2.png").unlink()
     with pytest.raises(style_wallpapers.WallpapersError, match="missing"):
-        style_wallpapers.build(folder, root, catalog)
+        style_wallpapers.build(folder, root, catalog, FIRST, kept)
 
 
 def test_a_log_with_a_blank_line_reads_and_a_broken_one_is_named(tmp_path: Path) -> None:
@@ -67,10 +75,60 @@ def test_a_log_with_a_blank_line_reads_and_a_broken_one_is_named(tmp_path: Path)
     logged(tmp_path, "a", ["a_1.png"])
     log = tmp_path / "a" / style_wallpapers.LOG_NAME
     log.write_text(log.read_text(encoding="utf-8") + "\n", encoding="utf-8")
-    assert len(style_wallpapers.cards(catalog, tmp_path)[0]["pictures"]) == 1
+    kept = tmp_path / "kept"
+    assert len(style_wallpapers.cards(catalog, tmp_path, FIRST, kept)[0]["pictures"]) == 1
     log.write_text("{not json\n", encoding="utf-8")
     with pytest.raises(style_wallpapers.WallpapersError, match="does not read"):
-        style_wallpapers.cards(catalog, tmp_path)
+        style_wallpapers.cards(catalog, tmp_path, FIRST, kept)
+
+
+def test_rounds_share_a_folder_and_a_bare_round_is_the_newest(tmp_path: Path) -> None:
+    catalog = {"modes": [{"style": "a", "status": "publish", "level": "great", "rank": 1}]}
+    logged(tmp_path, "a", ["a_1.png"])
+    logged(tmp_path, "a", ["a_2.png"], NEWEST)
+    kept = tmp_path / "kept"
+    for name, keys in ((FIRST, ["a_1"]), (NEWEST, ["a_2"])):
+        pictures = style_wallpapers.cards(catalog, tmp_path, name, kept)[0]["pictures"]
+        assert [picture["key"] for picture in pictures] == keys
+    assert style_wallpapers.round_named() == style_wallpapers.ROUNDS[-1]
+    assert style_wallpapers.NAME == NEWEST != FIRST
+    with pytest.raises(style_wallpapers.WallpapersError, match="no round"):
+        style_wallpapers.round_named("nope")
+
+
+def test_keep_moves_finals_with_their_rows_and_the_round_still_shows_them(tmp_path: Path) -> None:
+    catalog = {"modes": [{"style": "a", "status": "publish", "level": "great", "rank": 1}]}
+    root, kept = tmp_path / "finals", tmp_path / "kept"
+    logged(root, "a", ["a_1.png", "a_2.png", "a_3.png"])
+    done = style_wallpapers.keep({"a": ["a_1", "a_3"]}, FIRST, root, kept)
+    assert done == {"moved": 2, "already": 0}
+    assert sorted(p.name for p in kept.iterdir()) == ["a_1.png", "a_3.png", "renders.jsonl"]
+    assert list(style_wallpapers.logged_rows(root / "a")) == ["a_2.png"]
+    rows = style_wallpapers.logged_rows(kept)
+    assert {row["round"] for row in rows.values()} == {FIRST}
+    pictures = style_wallpapers.cards(catalog, root, FIRST, kept)[0]["pictures"]
+    assert [p["key"] for p in pictures] == ["a_1", "a_2", "a_3"]
+    assert pictures[0]["full"] == (kept / "a_1.png").as_posix()
+    assert style_wallpapers.keep({"a": ["a_1"]}, FIRST, root, kept) == {"moved": 0, "already": 1}
+    with pytest.raises(style_wallpapers.WallpapersError, match="in no log"):
+        style_wallpapers.keep({"a": ["a_9"]}, FIRST, root, kept)
+
+
+def test_keep_finishes_a_move_a_killed_run_left_in_both_logs(tmp_path: Path) -> None:
+    root, kept = tmp_path / "finals", tmp_path / "kept"
+    logged(root, "a", ["a_1.png", "a_2.png"])
+    style_wallpapers.keep({"a": ["a_1"]}, FIRST, root, kept)
+    # Killed after the picture moved, before the mode's log was rewritten.
+    style_wallpapers.write_log(
+        root / "a",
+        {
+            **style_wallpapers.logged_rows(kept),
+            **{p: r for p, r in style_wallpapers.logged_rows(root / "a").items()},
+        },
+    )
+    assert style_wallpapers.keep({"a": ["a_1"]}, FIRST, root, kept) == {"moved": 1, "already": 0}
+    assert list(style_wallpapers.logged_rows(root / "a")) == ["a_2.png"]
+    assert list(style_wallpapers.logged_rows(kept)) == ["a_1.png"]
 
 
 def document(pictures: dict[str, list[str]]) -> dict:
