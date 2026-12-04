@@ -58,3 +58,13 @@ manifest's `·` reads as `Â·` and looks double-encoded when it is not (112).
 engines of two threads; 1280x800 ss2 reads about four times that, over two hours.
 flame_wisp_frost alone is ~240 s a picture at 640x400 (16x its sweep size), the next
 dearest (flame_wisp_crimson, _waves, _amber) under a minute.
+
+**Wallpapers in a mode** (131's `great_wallpapers_r1`): finals at 2560x1440 go to
+`fractal-drive-sync/wallpapers-custom/<mode>/` with a render log beside them, and
+`style wallpapers build|serve|read` is their keep-or-not page (`style_wallpapers.py`'s
+docstring). What a final costs scales from a 1280x720 ss2 redraw by the sample count:
+x9 at ss3, x16 at ss4, measured at 1.1x that on a shared box. A 640x360 ss1 draft predicts
+it poorly (x13 to x25 to the redraw), because interior share, not size, sets the time.
+flame_wisp_frost and _spark, feather_plumes and lace_holes at a phoenix or deep-interior
+place take 25 to 65 minutes a final on two threads. tri_mosaic, cube_facets and
+paper_layers take one to three.

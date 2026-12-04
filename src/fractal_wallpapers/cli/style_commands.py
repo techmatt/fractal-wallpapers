@@ -311,6 +311,46 @@ def level_picker(args: argparse.Namespace) -> int:
     return 0
 
 
+def wallpaper_picker(args: argparse.Namespace) -> int:
+    """The wallpaper picker: build its cards, serve its page, or read a saved round back."""
+    import webbrowser
+    from pathlib import Path
+
+    from fractal_wallpapers import style_catalog, style_wallpapers
+
+    folder = resolve_output(args.out) if args.out else style_wallpapers.picker_folder()
+    picks = Path(args.picks) if args.picks else None
+    try:
+        if args.action == "build":
+            root = resolve_input(args.finals) if args.finals else None
+            done = style_wallpapers.build(folder, root)
+            print(
+                f"{done['cards']} modes, {done['pictures']} finals "
+                f"({done['thumbs_drawn']} thumbnails drawn) into {done['folder']}"
+            )
+            return 0
+        if args.action == "serve":
+            server = style_wallpapers.Server(folder, args.port, picks)
+            print(f"serving {server.url} ; Save writes {server.target} ; Ctrl+C stops", flush=True)
+            if not args.no_open:
+                webbrowser.open(server.url)
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+            finally:
+                server.server_close()
+            return 0
+        name = style_wallpapers.load_cards(folder)["name"]
+        kept = style_wallpapers.read(style_wallpapers.choices_path(name, picks), folder)
+    except (style_wallpapers.WallpapersError, style_catalog.CatalogError) as refusal:
+        print(refusal)
+        return 1
+    for mode, keys in kept.items():
+        print(f"{mode:<22} {len(keys)} kept  {' '.join(keys)}")
+    return 0
+
+
 def list_references(args: argparse.Namespace) -> int:
     """Each reference file the catalog names and its modes; `--unused` a triage's
     `yes` rows no row names yet."""
@@ -986,6 +1026,7 @@ VERBS = {
     "palettes": show_palettes,
     "gallery": build_gallery,
     "levels": level_picker,
+    "wallpapers": wallpaper_picker,
     "refs": list_references,
     "sheet": contact_sheet,
     "bundle": style_wasm_command,
@@ -1225,6 +1266,38 @@ def add_commands(subcommands) -> None:
         "is read from (default, both: fractals-control/picks/ beside this checkout)",
     )
     levels.add_argument(
+        "--no-open", action="store_true", help="serve: print the URL, opening no browser"
+    )
+
+    wallpapers = verbs.add_parser(
+        "wallpapers",
+        help="the wallpaper picker (style_wallpapers.py): each mode's full-screen finals "
+        "from fractal-drive-sync/wallpapers-custom/, kept or not",
+    )
+    wallpapers.add_argument(
+        "action",
+        choices=("build", "serve", "read"),
+        help="build: the cards and thumbnails; serve: the page on 127.0.0.1, Save writing the "
+        "choices file; read: a saved round as the kept finals per mode",
+    )
+    wallpapers.add_argument(
+        "--out",
+        help="the picker folder (default: artifacts/pickers/great_wallpapers_r1/)",
+    )
+    wallpapers.add_argument(
+        "--finals",
+        help="build: the finals' folder, one subfolder per mode (default: "
+        "fractal-drive-sync/wallpapers-custom/ beside this checkout)",
+    )
+    wallpapers.add_argument(
+        "--port", type=int, default=0, help="serve: the port (default: a free one)"
+    )
+    wallpapers.add_argument(
+        "--picks",
+        help="serve: the folder Save writes <picker>.choices.json into; read: the folder it "
+        "is read from (default, both: fractals-control/picks/ beside this checkout)",
+    )
+    wallpapers.add_argument(
         "--no-open", action="store_true", help="serve: print the URL, opening no browser"
     )
 

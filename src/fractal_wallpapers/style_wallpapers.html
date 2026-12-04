@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wallpapers</title>
+<style>
+  body { background: #161616; color: #ddd; font: 15px system-ui, sans-serif; margin: 0; }
+  header { position: sticky; top: 0; z-index: 2; background: #222; padding: 10px 18px;
+           display: flex; gap: 16px; align-items: center; border-bottom: 1px solid #333; }
+  header h1 { font-size: 17px; margin: 0; flex: 1; }
+  button { background: #3a6; color: #fff; border: 0; padding: 7px 16px; border-radius: 4px;
+           font-size: 15px; cursor: pointer; }
+  #status { color: #aaa; }
+  section { padding: 14px 18px 4px; border-bottom: 1px solid #2a2a2a; }
+  section h2 { font-size: 16px; margin: 0 0 2px; }
+  section .sub { color: #888; margin-bottom: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(480px, 1fr)); gap: 12px; }
+  figure { margin: 0; background: #202020; border: 3px solid transparent; border-radius: 4px; }
+  figure.kept { border-color: #3c6; }
+  figure img { width: 100%; display: block; cursor: zoom-in; aspect-ratio: 16 / 9; }
+  figcaption { display: flex; gap: 8px; align-items: center; padding: 6px 8px; font-size: 13px; }
+  figcaption label { white-space: nowrap; cursor: pointer; }
+  figcaption span { color: #999; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  textarea { width: 100%; box-sizing: border-box; background: #1c1c1c; color: #ddd;
+             border: 1px solid #333; margin: 8px 0; font: inherit; }
+  #full { position: fixed; inset: 0; background: #000; display: none; z-index: 5; }
+  #full img { width: 100vw; height: 100vh; object-fit: contain; }
+  #full .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 14px;
+               background: rgba(0,0,0,.6); font-size: 14px; }
+  #full.kept .bar { background: rgba(20,110,50,.8); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Wallpapers</h1>
+  <span id="status"></span>
+  <button id="save">Save</button>
+</header>
+<main id="cards"></main>
+<div id="full"><img alt=""><div class="bar"></div></div>
+<script>
+"use strict";
+let doc = null;
+const kept = new Map();   // card id -> Set of keys
+const notes = new Map();  // card id -> note
+let open = null;          // [card index, picture index] shown full screen
+let dirty = false;
+
+function mark(changed) {
+  dirty = changed;
+  document.getElementById("status").textContent = changed ? "unsaved changes" : "";
+}
+
+function render() {
+  const main = document.getElementById("cards");
+  main.textContent = "";
+  doc.cards.forEach((card, c) => {
+    const section = document.createElement("section");
+    const h = document.createElement("h2");
+    h.textContent = card.label;
+    const sub = document.createElement("div");
+    sub.className = "sub";
+    sub.textContent = card.note;
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    card.pictures.forEach((picture, p) => {
+      const figure = document.createElement("figure");
+      figure.id = `f${c}_${p}`;
+      const img = document.createElement("img");
+      img.src = `/thumb/${c}/${p}`;
+      img.loading = "lazy";
+      img.addEventListener("click", () => show(c, p));
+      const cap = document.createElement("figcaption");
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.addEventListener("change", () => toggle(c, p, box.checked));
+      label.append(box, " keep ", picture.key);
+      const text = document.createElement("span");
+      text.textContent = picture.caption;
+      cap.append(label, text);
+      figure.append(img, cap);
+      grid.append(figure);
+    });
+    const note = document.createElement("textarea");
+    note.rows = 1;
+    note.placeholder = "note on this mode (optional)";
+    note.value = notes.get(card.id) || "";
+    note.addEventListener("input", () => { notes.set(card.id, note.value); mark(true); });
+    section.append(h, sub, grid, note);
+    main.append(section);
+  });
+  paint();
+}
+
+function paint() {
+  doc.cards.forEach((card, c) => card.pictures.forEach((picture, p) => {
+    const on = kept.get(card.id).has(picture.key);
+    const figure = document.getElementById(`f${c}_${p}`);
+    figure.classList.toggle("kept", on);
+    figure.querySelector("input").checked = on;
+  }));
+  if (open) show(...open);
+}
+
+function toggle(c, p, on) {
+  const card = doc.cards[c];
+  const set = kept.get(card.id);
+  const key = card.pictures[p].key;
+  if (on === undefined) on = !set.has(key);
+  if (on) set.add(key); else set.delete(key);
+  mark(true);
+  paint();
+}
+
+function show(c, p) {
+  open = [c, p];
+  const full = document.getElementById("full");
+  const card = doc.cards[c];
+  const picture = card.pictures[p];
+  const img = full.querySelector("img");
+  const src = `/full/${c}/${p}`;
+  if (img.getAttribute("src") !== src) img.src = src;
+  const on = kept.get(card.id).has(picture.key);
+  full.classList.toggle("kept", on);
+  full.querySelector(".bar").textContent =
+    `${card.label} · ${picture.key} · ${picture.caption} · ${on ? "KEPT" : "not kept"}` +
+    "   (K keeps or unkeeps, arrows move, Esc closes)";
+  full.style.display = "block";
+  // A focused checkbox under the overlay would take Space as a toggle the eye cannot see.
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+}
+
+function hide() {
+  open = null;
+  document.getElementById("full").style.display = "none";
+}
+
+function step(delta) {
+  const flat = [];
+  doc.cards.forEach((card, c) => card.pictures.forEach((_, p) => flat.push([c, p])));
+  const at = flat.findIndex(([c, p]) => c === open[0] && p === open[1]);
+  const next = flat[(at + delta + flat.length) % flat.length];
+  show(...next);
+}
+
+document.getElementById("full").addEventListener("click", hide);
+document.addEventListener("keydown", (event) => {
+  if (!open || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.repeat && (event.key === "k" || event.key === "K")) return event.preventDefault();
+  if (event.key === "Escape") hide();
+  else if (event.key === "ArrowRight") step(1);
+  else if (event.key === "ArrowLeft") step(-1);
+  else if (event.key === "k" || event.key === "K") toggle(open[0], open[1]);
+  else return;
+  event.preventDefault();
+});
+
+document.getElementById("save").addEventListener("click", async () => {
+  const status = document.getElementById("status");
+  if (!doc) { status.textContent = "NOT SAVED: the cards have not loaded"; return; }
+  const rows = doc.cards.map((card) => ({
+    id: card.id,
+    keys: card.pictures.map((p) => p.key).filter((key) => kept.get(card.id).has(key)),
+    note: notes.get(card.id) || "",
+  }));
+  try {
+    const response = await fetch("/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rows }),
+    });
+    const answer = await response.json();
+    if (response.ok) {
+      mark(false);
+      status.textContent = `saved ${answer.saved_at} to ${answer.path}`;
+    } else {
+      status.textContent = `NOT SAVED: ${answer.error}`;
+    }
+  } catch (failure) {
+    status.textContent = `NOT SAVED: ${failure} (is the server still running?)`;
+  }
+});
+
+window.addEventListener("beforeunload", (event) => {
+  if (dirty) { event.preventDefault(); event.returnValue = ""; }
+});
+
+fetch("/cards.json").then((r) => r.json()).then((loaded) => {
+  doc = loaded;
+  document.getElementById("title").textContent = doc.title;
+  document.title = doc.title;
+  for (const card of doc.cards) { kept.set(card.id, new Set()); notes.set(card.id, ""); }
+  const saved = doc.saved && Array.isArray(doc.saved.rows) ? doc.saved.rows : [];
+  for (const row of saved) {
+    if (!kept.has(row.id)) continue;
+    const own = new Set(doc.cards.find((card) => card.id === row.id).pictures.map((p) => p.key));
+    for (const key of row.keys || []) if (own.has(key)) kept.get(row.id).add(key);
+    notes.set(row.id, row.note || "");
+  }
+  render();
+});
+</script>
+</body>
+</html>

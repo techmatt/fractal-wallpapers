@@ -134,7 +134,7 @@ namespaces = true
 # non-Python file in the package to being declared here, so the next asset anyone
 # adds in any package is caught rather than remembered.
 [tool.setuptools.package-data]
-"fractal_wallpapers" = ["style_levels.html"]
+"fractal_wallpapers" = ["style_levels.html", "style_wallpapers.html"]
 "fractal_wallpapers.labeling" = ["page.html", "export_control.js"]
 
 [tool.ruff]
