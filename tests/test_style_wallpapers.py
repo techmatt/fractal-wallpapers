@@ -16,11 +16,14 @@ FIRST, NEWEST = style_wallpapers.ROUNDS[0].name, style_wallpapers.ROUNDS[-1].nam
 
 
 def logged(folder: Path, style: str, pictures: list[str], round_name: str | None = None) -> None:
-    """A mode folder of finals and their log; rows name no round unless given (as 131's)."""
+    """A mode folder of finals (tiny real PNGs) and their log; rows name no round unless
+    given (as 131's)."""
+    from PIL import Image
+
     (folder / style).mkdir(parents=True, exist_ok=True)
     with (folder / style / style_wallpapers.LOG_NAME).open("a", encoding="utf-8") as handle:
         for name in pictures:
-            (folder / style / name).write_bytes(b"png")
+            Image.new("RGB", (16, 9), (200, 100, 50)).save(folder / style / name)
             row = {
                 "picture": name,
                 "style": style,
@@ -101,15 +104,18 @@ def test_keep_moves_finals_with_their_rows_and_the_round_still_shows_them(tmp_pa
     root, kept = tmp_path / "finals", tmp_path / "kept"
     logged(root, "a", ["a_1.png", "a_2.png", "a_3.png"])
     done = style_wallpapers.keep({"a": ["a_1", "a_3"]}, FIRST, root, kept)
-    assert done == {"moved": 2, "already": 0}
-    assert sorted(p.name for p in kept.iterdir()) == ["a_1.png", "a_3.png", "renders.jsonl"]
+    assert done == {"moved": 2, "already": 0, "jpg": 2}
+    top = sorted(p.name for p in kept.iterdir())
+    assert top == ["a_1.jpg", "a_3.jpg", "png", "renders.jsonl"]
+    assert sorted(p.name for p in (kept / "png").iterdir()) == ["a_1.png", "a_3.png"]
     assert list(style_wallpapers.logged_rows(root / "a")) == ["a_2.png"]
     rows = style_wallpapers.logged_rows(kept)
     assert {row["round"] for row in rows.values()} == {FIRST}
     pictures = style_wallpapers.cards(catalog, root, FIRST, kept)[0]["pictures"]
     assert [p["key"] for p in pictures] == ["a_1", "a_2", "a_3"]
-    assert pictures[0]["full"] == (kept / "a_1.png").as_posix()
-    assert style_wallpapers.keep({"a": ["a_1"]}, FIRST, root, kept) == {"moved": 0, "already": 1}
+    assert pictures[0]["full"] == (kept / "png" / "a_1.png").as_posix()
+    again = style_wallpapers.keep({"a": ["a_1"]}, FIRST, root, kept)
+    assert again == {"moved": 0, "already": 1, "jpg": 0}
     with pytest.raises(style_wallpapers.WallpapersError, match="in no log"):
         style_wallpapers.keep({"a": ["a_9"]}, FIRST, root, kept)
 
@@ -126,9 +132,26 @@ def test_keep_finishes_a_move_a_killed_run_left_in_both_logs(tmp_path: Path) -> 
             **{p: r for p, r in style_wallpapers.logged_rows(root / "a").items()},
         },
     )
-    assert style_wallpapers.keep({"a": ["a_1"]}, FIRST, root, kept) == {"moved": 1, "already": 0}
+    done = style_wallpapers.keep({"a": ["a_1"]}, FIRST, root, kept)
+    assert done == {"moved": 1, "already": 0, "jpg": 0}
     assert list(style_wallpapers.logged_rows(root / "a")) == ["a_2.png"]
     assert list(style_wallpapers.logged_rows(kept)) == ["a_1.png"]
+
+
+def test_keep_moves_masters_left_at_the_top_into_png_and_writes_full_jpgs(tmp_path: Path) -> None:
+    from PIL import Image
+
+    root, kept = tmp_path / "finals", tmp_path / "kept"
+    logged(root, "a", ["a_1.png"])
+    kept.mkdir()  # the layout before JPGs: a logged master at the top
+    Image.new("RGB", (32, 18), (10, 200, 30)).save(kept / "b_1.png")
+    style_wallpapers.write_log(kept, {"b_1.png": {"picture": "b_1.png", "style": "b"}})
+    done = style_wallpapers.keep({"a": ["a_1"]}, FIRST, root, kept)
+    assert done == {"moved": 1, "already": 0, "jpg": 2}
+    assert not (kept / "b_1.png").exists() and (kept / "png" / "b_1.png").is_file()
+    with Image.open(kept / "b_1.jpg") as jpg:
+        assert (jpg.format, jpg.size) == ("JPEG", (32, 18))
+        assert jpg.layer[0][1:3] == jpg.layer[1][1:3] == (1, 1)  # 4:4:4, no subsampling
 
 
 def document(pictures: dict[str, list[str]]) -> dict:

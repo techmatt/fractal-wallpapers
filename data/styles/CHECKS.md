@@ -81,4 +81,5 @@ pour_cells' 113 s one 16. A redraw over 400 s is a final over an hour: drop it. 
 sharing the mode folders (a row's `round` names it, none meaning the first); a bare
 `serve` opens the newest, `--round` an older one. `style wallpapers keep --round <name>`
 moves a round's picked finals and their rows to `fractal-drive-sync/final-wallpapers/`,
-where that round's page still shows them.
+where that round's page still shows them: a full-size JPG of each at the top (quality 95,
+4:4:4, about 2 MB), the PNG masters in `png/`. Writing 47 JPGs took about 45 seconds.

@@ -348,7 +348,7 @@ def wallpaper_picker(args: argparse.Namespace) -> int:
             done = style_wallpapers.keep(kept, name, root)
             print(
                 f"{done['moved']} finals moved into {style_wallpapers.kept_root()} "
-                f"({done['already']} already there)"
+                f"({done['already']} already there), {done['jpg']} JPGs written"
             )
             rebuilt = style_wallpapers.build(folder, root, name=name)
             print(f"{name} rebuilt: {rebuilt['pictures']} finals, kept ones from their new home")

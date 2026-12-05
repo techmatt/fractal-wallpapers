@@ -30,10 +30,15 @@ Rounds. `ROUNDS` lists every round, oldest first; each verb acts on the newest u
 `--round` names another, so the one run target always opens the latest round and an
 older one stays a flag away. A log row names its round (`"round"`; 131's rows carry none
 and are `ROUNDS[0]`), so two rounds can share a mode's folder. `keep` moves a saved
-round's kept finals into `fractal-drive-sync/final-wallpapers/` (one flat folder, one
-render log, each row keeping its round) and rebuilds that round's cards, which read the
-kept folder too: an old round still shows every final it showed, kept ones from their
-new home.
+round's kept finals into `fractal-drive-sync/final-wallpapers/` and rebuilds that round's
+cards, which read the kept folder too: an old round still shows every final it showed,
+kept ones from their new home.
+
+The kept folder is what goes on a desktop: a JPG of every kept final at its top (full
+size, quality 95, no chroma subsampling), the PNG masters in `png/`, and one render log
+at the top whose rows name the masters (each keeping its round). `keep` ends by writing
+any JPG not yet there, and moves a master it finds at the top (the layout before JPGs)
+into `png/`, so a re-run finishes either half.
 """
 
 from __future__ import annotations
@@ -67,8 +72,15 @@ NAME = ROUNDS[-1].name
 #: The finals' folder in `fractal-drive-sync/`, one subfolder per mode.
 FINALS_NAME = "wallpapers-custom"
 
-#: Where kept finals go in `fractal-drive-sync/`: one flat folder and one render log.
+#: Where kept finals go in `fractal-drive-sync/`: their JPGs and one render log.
 KEPT_NAME = "final-wallpapers"
+
+#: The kept folder's subfolder holding the PNG masters its log's rows name.
+MASTERS_NAME = "png"
+
+#: A kept JPG: quality 95 with 4:4:4 chroma (PIL's `subsampling=0`), since a fractal's
+#: fine colored detail is what 4:2:0 smears.
+KEPT_JPEG_QUALITY = 95
 
 #: The render log in each mode's folder (`style_picker.LOG_NAME`).
 LOG_NAME = "renders.jsonl"
@@ -173,7 +185,11 @@ def cards(
     for row in mode_order(catalog):
         style = row["style"]
         found = [(root / style, entry) for entry in logged_rows(root / style).values()]
-        found += [(kept, entry) for entry in kept_rows.values() if entry.get("style") == style]
+        found += [
+            (kept / MASTERS_NAME, entry)
+            for entry in kept_rows.values()
+            if entry.get("style") == style
+        ]
         found = [(folder, entry) for folder, entry in found if round_of(entry) == name]
         if not found:
             continue
@@ -356,13 +372,15 @@ def keep(
     kept log before the picture moves and leaves the mode's log after, so a run killed
     midway leaves the row in both logs, which `cards` refuses until `keep` runs again: a
     re-run finishes the move, never duplicating a row. A final already moved is counted,
-    not moved again; one in neither place refuses.
+    not moved again; one in neither place refuses. The masters go to the kept folder's
+    `png/`, and `jpgs` then writes the JPGs: `jpg` in the answer counts those written.
     """
     from fractal_wallpapers.style_picker import append_log
 
     root = root or finals_root()
     kept = kept_root() if kept is None else kept
-    kept.mkdir(parents=True, exist_ok=True)
+    (kept / MASTERS_NAME).mkdir(parents=True, exist_ok=True)
+    masters(kept)
     moved = already = 0
     for style, keys in kept_keys.items():
         held = logged_rows(root / style)
@@ -374,7 +392,7 @@ def keep(
                     already += 1
                     continue
                 raise WallpapersError(f"{style}: kept final {key} is in no log of round {name}")
-            source, target = root / style / picture, kept / picture
+            source, target = root / style / picture, kept / MASTERS_NAME / picture
             if not source.exists() and not target.exists():
                 raise WallpapersError(f"{style}: kept final {picture} has no picture")
             row = held.pop(picture)
@@ -388,7 +406,49 @@ def keep(
                 source.replace(target)
             write_log(root / style, held)
             moved += 1
-    return {"moved": moved, "already": already}
+    return {"moved": moved, "already": already, "jpg": jpgs(kept)}
+
+
+def masters(kept: Path) -> int:
+    """Move each logged master still at the kept folder's top into `png/`; how many."""
+    moved = 0
+    for picture in logged_rows(kept):
+        top, home = kept / picture, kept / MASTERS_NAME / picture
+        if top.is_file() and top.suffix.lower() == ".png":
+            if home.exists():
+                raise WallpapersError(f"{picture} is both at {kept} and in {home.parent}")
+            home.parent.mkdir(parents=True, exist_ok=True)
+            top.replace(home)
+            moved += 1
+    return moved
+
+
+def jpgs(kept: Path) -> int:
+    """Write the JPG of each logged master that has none at the kept folder's top; how many.
+
+    Full size, `KEPT_JPEG_QUALITY`, 4:4:4; built beside and swapped in, so a killed run
+    leaves no half JPG under the final name.
+    """
+    from PIL import Image
+
+    from fractal_wallpapers.paths import writing_path
+
+    written = 0
+    for picture in logged_rows(kept):
+        master = kept / MASTERS_NAME / picture
+        target = kept / f"{Path(picture).stem}.jpg"
+        if target.is_file():
+            continue
+        if not master.is_file():
+            raise WallpapersError(f"{picture} is logged in {kept} but has no master in png/")
+        scratch = writing_path(target)
+        with Image.open(master) as image:
+            image.convert("RGB").save(
+                scratch, "JPEG", quality=KEPT_JPEG_QUALITY, subsampling=0, optimize=True
+            )
+        scratch.replace(target)
+        written += 1
+    return written
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
