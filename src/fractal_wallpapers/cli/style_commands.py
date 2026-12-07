@@ -802,6 +802,49 @@ def check_tones(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def match_colours(args: argparse.Namespace) -> int:
+    """Score pictures' colours against a target picture, or write a map toward it."""
+    import json as json_
+
+    from fractal_wallpapers import colour_match, styles
+
+    target = resolve_input(args.target)
+    if not target.is_file():
+        print(f"no target picture at {target}")
+        return 1
+    pictures = [resolve_input(name) for name in args.pictures]
+    if args.correct and not args.write_map:
+        print("--correct writes a map: give --write-map FOLDER")
+        return 1
+    if args.write_map:
+        folder = resolve_output(args.write_map)
+        if args.correct:
+            source = json_.loads(resolve_input(args.correct).read_text(encoding="utf-8"))
+            if not pictures:
+                print("--correct needs the pictures drawn in that map")
+                return 1
+            document = colour_match.corrected_map(
+                source, pictures, target, args.name or f"{source['name']}_fit", args.gain
+            )
+        else:
+            document = colour_match.map_from_picture(target, args.name or "target_map")
+        print(f"map {document['name']}: {tracked_name(colour_match.write_map(document, folder))}")
+        return 0
+    held = styles.tones(target)
+    print(f"target {target.name}: tone median {held['median']:.3f}, p10 {held['p10']:.3f}")
+    keys = ("score", "cover", "foreign", "foreign_share", "dL")
+    print(" ".join(f"{key:>13}" for key in keys) + "  picture")
+    totals = dict.fromkeys(keys, 0.0)
+    for path in pictures:
+        row = colour_match.match(path, target)
+        for key in keys:
+            totals[key] += row[key]
+        print(" ".join(f"{row[key]:>13}" for key in keys) + f"  {path.name}")
+    if len(pictures) > 1:
+        print(" ".join(f"{totals[k] / len(pictures):>13.2f}" for k in keys) + "  (mean)")
+    return 0
+
+
 def reference_of(document: dict, named: str | None):
     """The picture `style tones --reference` names: a path; a palette entry of the mode
     (its `reference`); or a file name in the style's reference folder (style-refs/)."""
@@ -1028,6 +1071,7 @@ VERBS = {
     "list": list_styles,
     "show": show_style,
     "tones": check_tones,
+    "match": match_colours,
     "keep": keep_style,
     "delete": delete_style,
     "scout": scout_style,
@@ -1077,6 +1121,24 @@ def add_commands(subcommands) -> None:
         help="the reference picture (default: the style file's, beside this checkout): a "
         "path, a file name in style-refs/, or one of the mode's palette entries, which "
         "reads the reference its catalog entry names (an entry against its own picture)",
+    )
+    match = verbs.add_parser(
+        "match",
+        help="score pictures' on-screen colours against a target picture "
+        "(colour_match.py), or write a map drawn from it or corrected toward it",
+    )
+    match.add_argument("target", help="the target picture")
+    match.add_argument("pictures", nargs="*", help="rendered pictures to score")
+    match.add_argument(
+        "--write-map",
+        metavar="FOLDER",
+        help="write a map into FOLDER instead of scoring: the target's colour at each "
+        "lightness, or with --correct that map moved toward the target by the pictures",
+    )
+    match.add_argument("--correct", metavar="MAP", help="the map file the pictures were drawn in")
+    match.add_argument("--name", help="the written map's name")
+    match.add_argument(
+        "--gain", type=float, default=0.6, help="how far one correction moves (default: 0.6)"
     )
 
     scout = verbs.add_parser(

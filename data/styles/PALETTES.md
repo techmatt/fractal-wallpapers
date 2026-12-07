@@ -76,3 +76,16 @@ the mode is repointed. The deleted mode's shown keeps leave the parity run with 
 bundle` (the website's `custom-modes.json`) carries each published mode's kept entries.
 **Re-drawing a shown keep** under a changed default is a one-row picker
 (`style_keeps.py`'s docstring has the steps).
+
+**A mode in a target picture's colours** (134's trial, bronze_packing in Coral Flame) is a
+palette entry like any other once picked: a map plus values. The map swap alone moves
+little, since a stack's lights and blends make its own tans and browns; the recipe is
+four levers, each measured by `style match <target> <renders…>` (`colour_match.py`'s
+score, lower is closer; a picture against itself about 1): `style match <target>
+--write-map <dir>` draws the map from the target's colour at each lightness; the values
+set `/tone/median` and `/tone/p10` to the target's (`style match` prints them) and
+`/tone/tint` (`STACK.md`), and one `--correct <map> --write-map <dir> <drafts…>` pass
+moves the map by what drafts drawn in it show. An entry's values write only members the
+stack has, so a mode taking a tinted entry first gains `"tint": 0.0` in its `tone` (a
+tint of 0 draws as none). Draft at 640x360 ss1 over many locations (a second a
+draft), score, then choose by eye: the tint and the picks are a person's.

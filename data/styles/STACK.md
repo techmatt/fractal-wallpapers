@@ -21,6 +21,13 @@ at another, where more far field would otherwise draw it paler. `tone` also take
 `log_density` (`k`): a flame fractal's log-density curve `Y ↦ ln(1 + k·Y) / ln(1 + k)`
 on each sample's luminance, hue kept, laid before the median and p10 are measured, so
 faint structure beside a bright core is lifted (the flame styles use `k` 8 to 10).
+`tone` also takes `tint` (`0` to `1`, off when absent): after the curve, each sample's
+OKLab `a`, `b` move that share of the way to the map's own colour at the sample's
+lightness (the map read as a ramp by lightness), its lightness kept, so the lighting
+stands and only the colour at each lightness walks toward the palette's. It is how a
+stack whose lights and blends make tans and browns is held to a target picture's
+colours (item 134: a map drawn from the picture's colour at each lightness, the
+picture's `median` and `p10`, `tint` 0.35); a colour pushed out of gamut loses chroma.
 
 A **paint** is `{"rgb": "#rrggbb"}` or `{"palette": t}`, a position on whatever map the
 render was given; the second keeps a style in key with every palette.
