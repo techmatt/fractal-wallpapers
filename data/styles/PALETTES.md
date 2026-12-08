@@ -95,7 +95,12 @@ through to scored drafts best-first on contact sheets, for any mode and target (
 pairs). It plans unused locations (`--avoid` any JSONL of them), and adds two levers:
 every fixed `{"rgb": …}` paint moves to the target's colour at its own lightness, and a
 target of two hues (blue and orange) drawn by a mode whose map has two (teal and orange)
-gets that map recoloured hue for hue, with `tint_hues` (`STACK.md`). `--redraw IDS` draws picks larger from the folder's recipe.
+gets that map recoloured hue for hue, with `tint_hues` (`STACK.md`). A target of two hues
+also brings its own ramps and the chroma pass (`/tone/ramps`, `/tone/chroma` 1.0, tint
+0.7; `--chroma` and `--tint` override), and every draft is scored per hue group (share,
+lightness, chroma at each lightness: `colour_match.group_scores`): one whose hue reads
+under 0.8 of the target's chroma is `DULL` and sheets last (136: 135's Cobalt row read
+0.45 to 0.68, every other 135 row 0.89 or more). `--redraw IDS` draws picks larger from the folder's recipe.
 What stays a person's: the picks (colour scores barely rank composition) and a knob the
 mode's look leans on that a brighter ground washes out (soft_veils' `veils` and `wisps`,
 raised for Orchid Furnace with `--knob`). 200 to 300 drafts take 5 to 20 minutes a mode.

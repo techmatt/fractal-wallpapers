@@ -93,3 +93,29 @@ def test_auto_recolours_only_a_two_hue_map_in_a_two_hue_target(tmp_path):
         tmp_path / "one", "dew_bloom", picture, map_kind="auto", accents=True, tint=0.7
     )
     assert one["map"] == "picture" and "/tone/tint_hues" not in one["sets"]
+
+
+def test_a_two_hue_target_brings_its_own_ramps_and_the_chroma_pass(tmp_path):
+    picture = tmp_path / "blue_orange.png"
+    image = np.zeros((90, 160, 3), np.uint8)
+    bands = [(2, 35, 87), (37, 104, 187), (106, 25, 6), (188, 80, 3), (222, 149, 85)]
+    for i, colour in enumerate(bands):
+        image[18 * i : 18 * (i + 1)] = colour
+    Image.fromarray(image).save(picture)
+    # Nothing hand-set: two hues take TINT_HUES, CHROMA and the target's two ramps.
+    two = palette_fit.make_recipe(
+        tmp_path / "two", "grain_fans", picture, map_kind="auto", accents=True, tint=None
+    )
+    assert two["sets"]["/tone/tint"] == palette_fit.TINT_HUES
+    assert two["sets"]["/tone/chroma"] == palette_fit.CHROMA
+    assert len(two["sets"]["/tone/ramps"]) == 2
+    # A one-hue target's recipe is 135's: no ramps, no chroma pass, the plain tint.
+    single = tmp_path / "ember.png"
+    image[:] = (188, 80, 3)
+    image[:45] = (106, 25, 6)
+    Image.fromarray(image).save(single)
+    one = palette_fit.make_recipe(
+        tmp_path / "one", "dew_bloom", single, map_kind="auto", accents=True, tint=None
+    )
+    assert one["sets"]["/tone/tint"] == palette_fit.TINT
+    assert "/tone/chroma" not in one["sets"] and "/tone/ramps" not in one["sets"]

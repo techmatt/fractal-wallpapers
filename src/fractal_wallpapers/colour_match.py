@@ -277,6 +277,130 @@ def group_presence(picture: Path, target: Path) -> list[float]:
     return [round(float((nearest == i).mean()) / g["share"], 2) for i, g in enumerate(groups)]
 
 
+#: `group_scores` reads chroma in CIELAB lightness bins this wide...
+CHROMA_BIN = 10.0
+#: ...comparing only bins where the target's group has at least this many pixels.
+CHROMA_BIN_MIN = 30
+#: A drawn hue group is vivid when its chroma at each lightness is at least this share of
+#: the target's (`vivid`; calibrated in item 136 on Matt's verdict on 135's Cobalt row).
+VIVID = 0.8
+#: ...and present when its share of the chromatic pixels is at least this share of the
+#: target's (`group_presence`'s reading).
+PRESENT = 0.4
+
+
+def _group_index(lab, groups):
+    """Each colour's nearest hue group by hue, -1 for a grey one."""
+    import numpy as np
+
+    hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))
+    nearest = np.argmin(np.stack([_angle(hue, g["hue"]) for g in groups]), 0)
+    nearest[np.hypot(lab[:, 1], lab[:, 2]) < GREY_CHROMA] = -1
+    return nearest
+
+
+def group_scores(picture: Path, target: Path) -> list[dict[str, float]]:
+    """Per hue group of `target` (`hue_groups`), the larger first, how `picture` draws it:
+    `share` (the group's share of `picture`'s chromatic pixels over its share of the
+    target's, as `group_presence`: a dark ground lowers neither),
+    `dL` (its median CIELAB lightness less the target group's) and `chroma` (its median
+    chroma at each lightness over the target group's at the same lightness, the bins
+    `CHROMA_BIN` wide weighted by `picture`'s pixels in them: 1 is as vivid as the
+    target, a layer-dulled orange about 0.6). A group `picture` lacks reads 0."""
+    import numpy as np
+
+    wanted = picture_lab(target)
+    groups = hue_groups(wanted)
+    drawn = picture_lab(picture)
+    theirs, ours = _group_index(wanted, groups), _group_index(drawn, groups)
+    out = []
+    t_all, d_all = max(int((theirs >= 0).sum()), 1), max(int((ours >= 0).sum()), 1)
+    for i in range(len(groups)):
+        t, d = wanted[theirs == i], drawn[ours == i]
+        row = {"share": round(len(d) / d_all / max(len(t) / t_all, 1e-9), 2)}
+        if len(d) < CHROMA_BIN_MIN or len(t) < CHROMA_BIN_MIN:
+            out.append({**row, "dL": 0.0, "chroma": 0.0})
+            continue
+        row["dL"] = round(float(np.median(d[:, 0]) - np.median(t[:, 0])), 1)
+        t_c, d_c = np.hypot(t[:, 1], t[:, 2]), np.hypot(d[:, 1], d[:, 2])
+        ratios, weights = [], []
+        for low in np.arange(0.0, 100.0, CHROMA_BIN):
+            in_t = (t[:, 0] >= low) & (t[:, 0] < low + CHROMA_BIN)
+            in_d = (d[:, 0] >= low) & (d[:, 0] < low + CHROMA_BIN)
+            if in_t.sum() >= CHROMA_BIN_MIN and in_d.any():
+                ratios.append(np.median(d_c[in_d]) / np.median(t_c[in_t]))
+                weights.append(in_d.sum())
+        chroma = float(np.average(ratios, weights=weights)) if weights else 0.0
+        out.append({**row, "chroma": round(chroma, 2)})
+    return out
+
+
+def vivid(scores: list[dict[str, float]]) -> bool:
+    """Whether every hue group `group_scores` read is drawn as vivid as the target
+    (`VIVID`) and present (`PRESENT`): 135's dull Cobalt oranges fail, the target passes."""
+    return all(g["chroma"] >= VIVID and g["share"] >= PRESENT for g in scores)
+
+
+def oklab_of(rgb8):
+    """OKLab of sRGB8 colours, an `(…, 3)` array (the engine's tint reads OKLab)."""
+    import numpy as np
+
+    c = np.asarray(rgb8, dtype=np.float64) / 255.0
+    linear = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    lms = (
+        linear
+        @ np.array(
+            [
+                [0.4122214708, 0.5363325363, 0.0514459929],
+                [0.2119034982, 0.6806995451, 0.1073969566],
+                [0.0883024619, 0.2817188376, 0.6299787005],
+            ]
+        ).T
+    )
+    return (
+        np.cbrt(lms)
+        @ np.array(
+            [
+                [0.2104542553, 0.7936177850, -0.0040720468],
+                [1.9779984951, -2.4285922050, 0.4505937099],
+                [0.0259040371, 0.7827717662, -0.8086757660],
+            ]
+        ).T
+    )
+
+
+def tone_ramps(target: Path, bins: int = 16) -> list[list[list[float]]]:
+    """`target`'s colour by lightness per hue group, for the engine's `/tone/ramps`: each
+    group's pixels (a grey one joining the group nearest its hue, as `TargetColours`') in
+    `bins` equal-count bins of OKLab lightness, each bin its median lightness, its median
+    chroma and its mean hue as OKLab `[L, a, b]`, darkest first. The median chroma is the
+    target's own pixels' (a map's ramp would carry its stops' blends, duller)."""
+    import numpy as np
+    from PIL import Image
+
+    with Image.open(target) as image:
+        small = np.asarray(image.convert("RGB").resize(SIZE, Image.BOX)).reshape(-1, 3)
+    lab, ok = lab_of(small), oklab_of(small)
+    groups = hue_groups(lab)
+    hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))
+    nearest = np.argmin(np.stack([_angle(hue, g["hue"]) for g in groups]), 0)
+    out = []
+    for i in range(len(groups)):
+        own = ok[nearest == i]
+        own = own[np.argsort(own[:, 0])]
+        ramp = []
+        for part in np.array_split(own, min(bins, max(1, len(own)))):
+            if not len(part):
+                continue
+            turn = np.arctan2(part[:, 2], part[:, 1])
+            mean = np.arctan2(np.sin(turn).mean(), np.cos(turn).mean())
+            c = float(np.median(np.hypot(part[:, 1], part[:, 2])))
+            l_mid = float(np.median(part[:, 0]))
+            ramp.append([round(l_mid, 4), round(c * np.cos(mean), 4), round(c * np.sin(mean), 4)])
+        out.append(ramp)
+    return out
+
+
 class TargetColours:
     """A target picture's colour at any lightness within any of its hue groups: per group,
     the median `a*`, `b*` of its pixels in equal-count lightness bins, read between bins

@@ -86,6 +86,35 @@ def test_a_two_hue_target_has_two_groups_and_a_one_hue_render_loses_one(tmp_path
     assert min(colour_match.group_presence(orange, target)) < 0.05
 
 
+def test_a_dulled_hue_fails_the_group_score_and_the_target_passes(tmp_path):
+    target = ramp_picture(tmp_path / "target.png", BLUE_ORANGE)
+    same = colour_match.group_scores(target, target)
+    assert [g["chroma"] for g in same] == [1.0, 1.0] and colour_match.vivid(same)
+    # The same picture with every orange's chroma halved, lightness and hue kept.
+    lab = colour_match.lab_of(np.array(BLUE_ORANGE, float))
+    dull = [
+        colour_match.srgb8_of(np.array([c[0], c[1] / 2, c[2] / 2]) if c[2] > 0 else c) for c in lab
+    ]
+    dulled = ramp_picture(tmp_path / "dull.png", [tuple(int(v) for v in c) for c in dull])
+    scores = colour_match.group_scores(dulled, target)
+    orange = 0 if colour_match.hue_groups(colour_match.picture_lab(target))[0]["hue"] > 0 else 1
+    assert scores[orange]["chroma"] < 0.6 and not colour_match.vivid(scores)
+    assert scores[1 - orange]["chroma"] > 0.95
+
+
+def test_tone_ramps_hold_each_hues_own_chroma_by_lightness(tmp_path):
+    target = ramp_picture(tmp_path / "target.png", BLUE_ORANGE)
+    ramps = colour_match.tone_ramps(target)
+    assert len(ramps) == 2
+    for ramp in ramps:
+        lightness = [p[0] for p in ramp]
+        assert lightness == sorted(lightness) and lightness[0] > 0 and lightness[-1] < 1
+    # The orange's ramp carries the pure orange's own OKLab chroma, not a blend's.
+    orange = colour_match.oklab_of(np.array([188, 80, 3], float))
+    chroma = max(np.hypot(p[1], p[2]) for ramp in ramps for p in ramp)
+    assert abs(chroma - np.hypot(orange[1], orange[2])) < 0.01
+
+
 def test_a_recoloured_map_keeps_each_stops_lightness_and_matches_hues(tmp_path):
     target = ramp_picture(tmp_path / "target.png", BLUE_ORANGE)
     # Teal and orange, as grain_fans' own map alternates them.

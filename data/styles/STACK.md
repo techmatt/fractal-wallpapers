@@ -31,6 +31,12 @@ picture's `median` and `p10`, `tint` 0.35); a colour pushed out of gamut loses c
 `tint_hues: true` (off when absent) reads a map of two hues as two ramps, each sample
 walking toward the one nearer its own colour, so a blue-and-orange map's blues stay blue
 where one ramp would average them to grey (item 135, grain_fans in Cobalt Furnace).
+`ramps` (off when absent) gives the tint a target's own colour by lightness, one list of
+OKLab `[L, a, b]` per hue group, larger first, each sample choosing its group by hue (a
+grey one the first): a map's own ramp carries its stops' blends, duller than the target.
+`chroma` (`0` to `1`, off when absent) then moves each sample's chroma that share toward
+its group's at its lightness, lightness and hue kept, undoing what the layers dulled
+(item 136: 135's oranges, brown at 0.45 to 0.68 of the target's chroma, read 0.83 to 0.98).
 
 A **paint** is `{"rgb": "#rrggbb"}` or `{"palette": t}`, a position on whatever map the
 render was given; the second keeps a style in key with every palette.

@@ -883,6 +883,7 @@ def fit_target(args: argparse.Namespace) -> int:
             map_kind=args.map,
             accents=not args.no_accents,
             tint=args.tint,
+            chroma=args.chroma,
             calibrate=args.calibrate,
             gain=args.gain,
             extra_sets=extra_sets,
@@ -1221,7 +1222,15 @@ def add_commands(subcommands) -> None:
     fit.add_argument(
         "--no-accents", action="store_true", help="leave the stack's fixed rgb paints as they are"
     )
-    fit.add_argument("--tint", type=float, default=0.45, help="/tone/tint (default 0.45)")
+    fit.add_argument(
+        "--tint", type=float, help="/tone/tint (default 0.45; 0.7 for a target of two hues)"
+    )
+    fit.add_argument(
+        "--chroma",
+        type=float,
+        help="/tone/chroma with the target's own /tone/ramps (default 1.0 for a target of two "
+        "hues, else none; 0: none)",
+    )
     fit.add_argument(
         "--calibrate", type=int, default=24, help="drafts the map correction reads (0: none)"
     )

@@ -120,7 +120,7 @@ pub struct Style {
 /// `p10` the floor `b` is 0 and black stays black, so only the middle moves; with
 /// one, `b` lifts the darks (a black becomes a grey of lightness `b`) or, below 0,
 /// crushes the deepest of them to black.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Tone {
     /// The target median lightness, CIE `L*` over 100, in `(0, 1)`.
@@ -163,6 +163,22 @@ pub struct Tone {
     /// would average them to grey. Absent or `false`: the one ramp.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tint_hues: Option<bool>,
+    /// A target picture's colour by lightness, one ramp per hue group, each a list of
+    /// OKLab `[L, a, b]` points by rising `L` (a target-palette fit writes them from the
+    /// picture itself, `colour_match.tone_ramps`). Present, [`Tone::tint`] and
+    /// [`Tone::chroma`] read these ramps instead of the map's ([`TintRamp::given`]): a
+    /// map's own ramp carries the blends between its stops, duller than the colours it
+    /// was drawn from, and nothing between them. Absent: the map's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ramps: Option<Vec<Vec<[f64; 3]>>>,
+    /// After the tint, each sample's OKLab chroma moves `chroma` of the way to its hue
+    /// group's chroma at the sample's lightness (the group nearest its hue among the
+    /// ramps'), its lightness and hue kept, so a colour the layers dulled (a multiply
+    /// sheet's brown, a pale screen's tan) is as vivid as the target is at that
+    /// lightness while its lighting and grain stand; a colour the gamut cannot hold
+    /// keeps what fits. `0` changes nothing. Absent: no chroma pass.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chroma: Option<f64>,
 }
 
 /// The log-density curve [`Tone::log_density`] lays on a luminance in `[0, 1]`:
@@ -1448,7 +1464,7 @@ impl Style {
             stir.validate()
                 .map_err(|refusal| format!("style '{}': {refusal}", self.name))?;
         }
-        if let Some(tone) = self.tone {
+        if let Some(tone) = &self.tone {
             if !(tone.median > 0.0 && tone.median < 1.0) {
                 return Err(format!(
                     "style '{}': tone median is a lightness in (0, 1), got {}",
@@ -1476,6 +1492,23 @@ impl Style {
             if tone.tint.is_some_and(|t| !(0.0..=1.0).contains(&t)) {
                 return Err(format!(
                     "style '{}': tone tint is a share in [0, 1]",
+                    self.name
+                ));
+            }
+            if tone.chroma.is_some_and(|t| !(0.0..=1.0).contains(&t)) {
+                return Err(format!(
+                    "style '{}': tone chroma is a share in [0, 1]",
+                    self.name
+                ));
+            }
+            if tone.ramps.as_ref().is_some_and(|ramps| {
+                ramps.is_empty()
+                    || ramps.iter().any(|points| {
+                        points.is_empty() || points.iter().flatten().any(|v| !v.is_finite())
+                    })
+            }) {
+                return Err(format!(
+                    "style '{}': tone ramps are one or more lists of finite [L, a, b] points",
                     self.name
                 ));
             }
@@ -3187,7 +3220,7 @@ fn measured_from(
     let mut measures = measure_layers(style, channels);
     let linear = composite(view, style, colormap, channels, &measures);
     let linear = posted(view, style, colormap, channels, linear)?;
-    let linear = match style.tone {
+    let linear = match &style.tone {
         Some(tone) => {
             let lifted = lift(linear, tone);
             measures.tone = tone_of(
@@ -3514,7 +3547,7 @@ pub(crate) fn paint_window(
     }
     let channels = gather(view, family, maxiter, style, window);
     let linear = composite(view, style, colormap, &channels, measures);
-    let linear = match style.tone {
+    let linear = match &style.tone {
         Some(tone) => tinted(
             tone_applied(lift(linear, tone), measures.tone),
             tone,
@@ -3628,7 +3661,7 @@ pub(crate) fn tone_exponent(median: f64, target: f64) -> f64 {
 /// from `g` through the median and `g` is searched on a log grid within the limit
 /// for the 10th percentile's best fit — a grid rather than a root-finder because
 /// the fit need not cross zero, and the nearest miss is still the right curve.
-pub(crate) fn tone_curve(median: f64, p10: f64, tone: Tone) -> (f64, f64) {
+pub(crate) fn tone_curve(median: f64, p10: f64, tone: &Tone) -> (f64, f64) {
     let Some(target_low) = tone.p10 else {
         return (0.0, tone_exponent(median, tone.median));
     };
@@ -3745,7 +3778,7 @@ fn picture_percentiles(
 /// and lay it on another: [`lift`] and [`tone_applied`] are per sample, and only
 /// [`tone_of`] reads the frame.
 #[cfg(test)]
-fn toned(linear: Vec<[f64; 3]>, tone: Tone, width: usize, ss: usize) -> Vec<[f64; 3]> {
+fn toned(linear: Vec<[f64; 3]>, tone: &Tone, width: usize, ss: usize) -> Vec<[f64; 3]> {
     let linear = lift(linear, tone);
     let curve = tone_of(&linear, tone, width, ss);
     tone_applied(linear, curve)
@@ -3753,7 +3786,7 @@ fn toned(linear: Vec<[f64; 3]>, tone: Tone, width: usize, ss: usize) -> Vec<[f64
 
 /// The tone's log-density curve on every sample ([`Tone::log_density`]); the samples
 /// as they are without one.
-fn lift(linear: Vec<[f64; 3]>, tone: Tone) -> Vec<[f64; 3]> {
+fn lift(linear: Vec<[f64; 3]>, tone: &Tone) -> Vec<[f64; 3]> {
     match tone.log_density {
         None => linear,
         Some(k) => linear
@@ -3772,11 +3805,11 @@ fn lift(linear: Vec<[f64; 3]>, tone: Tone) -> Vec<[f64; 3]> {
 
 /// The curve `(b, g)` carrying a lifted frame's picture to the tone's targets, or
 /// `None` where the frame has no picture or already meets them.
-fn tone_of(linear: &[[f64; 3]], tone: Tone, width: usize, ss: usize) -> Option<(f64, f64)> {
+fn tone_of(linear: &[[f64; 3]], tone: &Tone, width: usize, ss: usize) -> Option<(f64, f64)> {
     let (median, p10) = picture_percentiles(linear, width, ss, None)?;
     let (mut b, mut g) = tone_curve(median, p10, tone);
     if ss > 1 {
-        let mut aim = tone;
+        let mut aim = tone.clone();
         for _ in 0..TONE_REFINEMENTS {
             let Some((got, got_low)) = picture_percentiles(linear, width, ss, Some((b, g))) else {
                 break;
@@ -3790,7 +3823,7 @@ fn tone_of(linear: &[[f64; 3]], tone: Tone, width: usize, ss: usize) -> Option<(
             aim.p10 = aim
                 .p10
                 .map(|low| (low + low_miss).clamp(0.0, aim.median - 0.01));
-            (b, g) = tone_curve(median, p10, aim);
+            (b, g) = tone_curve(median, p10, &aim);
         }
     }
     if b == 0.0 && (g - 1.0).abs() < 1e-9 {
@@ -3821,6 +3854,9 @@ fn tone_applied(linear: Vec<[f64; 3]>, curve: Option<(f64, f64)>) -> Vec<[f64; 3
 pub(crate) struct TintRamp {
     /// One ramp per hue group ([`Tone::tint_hues`]), each `a`, `b` by lightness bin.
     groups: Vec<Vec<[f64; 2]>>,
+    /// Given ramps ([`Tone::ramps`], the larger group first) choose a sample's group by
+    /// hue, a grey one joining the first ([`TintRamp::group_of`]); a map's, by colour.
+    by_hue: bool,
 }
 
 impl TintRamp {
@@ -3832,6 +3868,9 @@ impl TintRamp {
     pub(crate) const GROUP_SHARE: f64 = 0.15;
     /// ...and its centre this many degrees from the first's.
     pub(crate) const GROUP_APART: f64 = 60.0;
+    /// Below this OKLab chroma a sample's hue is noise: given ramps send it to their
+    /// first group.
+    const GREY_SAMPLE: f64 = 0.02;
 
     fn samples(colormap: &Colormap) -> Vec<[f64; 3]> {
         (0..Self::SAMPLES)
@@ -3846,6 +3885,7 @@ impl TintRamp {
     pub(crate) fn of(colormap: &Colormap) -> TintRamp {
         TintRamp {
             groups: vec![Self::ramp(&Self::samples(colormap))],
+            by_hue: false,
         }
     }
 
@@ -3898,6 +3938,17 @@ impl TintRamp {
             chromatic.into_iter().partition(|lab| in_first(hue(lab)));
         TintRamp {
             groups: vec![Self::ramp(&a), Self::ramp(&b)],
+            by_hue: false,
+        }
+    }
+
+    /// The ramps a tone gives ([`Tone::ramps`]): each group's `[L, a, b]` points read
+    /// as samples, so a point fills its bin, the bins between two are interpolated and
+    /// the ends held flat.
+    pub(crate) fn given(ramps: &[Vec<[f64; 3]>]) -> TintRamp {
+        TintRamp {
+            groups: ramps.iter().map(|points| Self::ramp(points)).collect(),
+            by_hue: true,
         }
     }
 
@@ -3945,6 +3996,9 @@ impl TintRamp {
     /// The `a`, `b` a sample of OKLab `lab` walks toward: the group whose colour at its
     /// lightness is nearest its own.
     pub(crate) fn toward(&self, lab: [f64; 3]) -> [f64; 2] {
+        if self.by_hue {
+            return Self::read(&self.groups[self.group_of(lab)], lab[0]);
+        }
         let mut best = Self::read(&self.groups[0], lab[0]);
         for group in &self.groups[1..] {
             let other = Self::read(group, lab[0]);
@@ -3954,6 +4008,32 @@ impl TintRamp {
             }
         }
         best
+    }
+
+    /// The chroma [`Tone::chroma`] moves a sample of OKLab `lab` toward: that of the
+    /// group whose hue at its lightness is nearest its own.
+    pub(crate) fn chroma_toward(&self, lab: [f64; 3]) -> f64 {
+        let [a, b] = Self::read(&self.groups[self.group_of(lab)], lab[0]);
+        a.hypot(b)
+    }
+
+    /// The group whose hue at the sample's lightness is nearest the sample's own; a
+    /// sample below [`TintRamp::GREY_SAMPLE`] chroma has no hue to go by and joins the
+    /// first group when the ramps were given (the larger), else none is preferred.
+    fn group_of(&self, lab: [f64; 3]) -> usize {
+        if self.by_hue && lab[1].hypot(lab[2]) < Self::GREY_SAMPLE {
+            return 0;
+        }
+        let hue = lab[2].atan2(lab[1]);
+        let turn = |group: &Vec<[f64; 2]>| {
+            let [a, b] = Self::read(group, lab[0]);
+            ((b.atan2(a) - hue + 3.0 * std::f64::consts::PI).rem_euclid(2.0 * std::f64::consts::PI)
+                - std::f64::consts::PI)
+                .abs()
+        };
+        (0..self.groups.len())
+            .min_by(|&i, &j| turn(&self.groups[i]).total_cmp(&turn(&self.groups[j])))
+            .unwrap_or(0)
     }
 
     fn read(ab: &[[f64; 2]], lightness: f64) -> [f64; 2] {
@@ -3973,12 +4053,36 @@ const TINT_GAMUT_STEPS: usize = 12;
 /// the ramp's at its lightness, then scaled back toward grey only as far as the gamut
 /// needs. Lightness is the sample's own throughout.
 pub(crate) fn tint_sample(rgb: [f64; 3], ramp: &TintRamp, amount: f64) -> [f64; 3] {
-    use crate::colormap::{linear_srgb_to_oklab, oklab_to_linear_srgb};
+    use crate::colormap::linear_srgb_to_oklab;
     let lab = linear_srgb_to_oklab(rgb.map(|c| c.clamp(0.0, 1.0)));
     let [ta, tb] = ramp.toward(lab);
     let a = lab[1] + (ta - lab[1]) * amount;
     let b = lab[2] + (tb - lab[2]) * amount;
-    let at = |scale: f64| oklab_to_linear_srgb([lab[0], a * scale, b * scale]);
+    in_gamut(lab[0], a, b)
+}
+
+/// One sample through [`Tone::chroma`]: its OKLab chroma moved `amount` of the way to
+/// its hue group's at its lightness ([`TintRamp::chroma_toward`]), its lightness and
+/// hue kept, then scaled back toward grey only as far as the gamut needs. A sample
+/// below [`TintRamp::GREY_SAMPLE`] chroma, its hue noise, is returned as it came.
+pub(crate) fn chroma_sample(rgb: [f64; 3], ramp: &TintRamp, amount: f64) -> [f64; 3] {
+    use crate::colormap::linear_srgb_to_oklab;
+    let rgb = rgb.map(|c| c.clamp(0.0, 1.0));
+    let lab = linear_srgb_to_oklab(rgb);
+    let chroma = lab[1].hypot(lab[2]);
+    if chroma < TintRamp::GREY_SAMPLE {
+        return rgb;
+    }
+    let wanted = ramp.chroma_toward(lab);
+    let scale = (chroma + (wanted - chroma) * amount).max(0.0) / chroma;
+    in_gamut(lab[0], lab[1] * scale, lab[2] * scale)
+}
+
+/// The linear sRGB of OKLab `(l, a, b)`, its chroma scaled back toward grey (lightness
+/// and hue kept) only as far as the gamut needs, within 2⁻[`TINT_GAMUT_STEPS`].
+fn in_gamut(l: f64, a: f64, b: f64) -> [f64; 3] {
+    use crate::colormap::oklab_to_linear_srgb;
+    let at = |scale: f64| oklab_to_linear_srgb([l, a * scale, b * scale]);
     let inside = |rgb: [f64; 3]| rgb.iter().all(|c| (-1e-9..=1.0 + 1e-9).contains(c));
     let full = at(1.0);
     if inside(full) {
@@ -3996,20 +4100,27 @@ pub(crate) fn tint_sample(rgb: [f64; 3], ramp: &TintRamp, amount: f64) -> [f64; 
     at(low).map(|c| c.clamp(0.0, 1.0))
 }
 
-/// The tone's tint ([`Tone::tint`]) on every sample; the samples as they are without
-/// one, or at a tint of 0.
-fn tinted(linear: Vec<[f64; 3]>, tone: Tone, colormap: &Colormap) -> Vec<[f64; 3]> {
-    let Some(amount) = tone.tint.filter(|&amount| amount > 0.0) else {
+/// The tone's tint ([`Tone::tint`]) and then its chroma pass ([`Tone::chroma`]) on
+/// every sample, both reading the tone's own ramps where it gives them
+/// ([`Tone::ramps`]), else the map's; the samples as they are with neither, or both
+/// at 0.
+fn tinted(linear: Vec<[f64; 3]>, tone: &Tone, colormap: &Colormap) -> Vec<[f64; 3]> {
+    let amount = tone.tint.filter(|&amount| amount > 0.0);
+    let chroma = tone.chroma.filter(|&share| share > 0.0);
+    if amount.is_none() && chroma.is_none() {
         return linear;
-    };
-    let ramp = if tone.tint_hues == Some(true) {
-        TintRamp::of_hues(colormap)
-    } else {
-        TintRamp::of(colormap)
+    }
+    let ramp = match &tone.ramps {
+        Some(ramps) => TintRamp::given(ramps),
+        None if tone.tint_hues == Some(true) => TintRamp::of_hues(colormap),
+        None => TintRamp::of(colormap),
     };
     linear
         .into_par_iter()
-        .map(|rgb| tint_sample(rgb, &ramp, amount))
+        .map(|rgb| {
+            let rgb = amount.map_or(rgb, |amount| tint_sample(rgb, &ramp, amount));
+            chroma.map_or(rgb, |share| chroma_sample(rgb, &ramp, share))
+        })
         .collect()
 }
 
@@ -5273,6 +5384,78 @@ mod tests {
     }
 
     #[test]
+    fn chroma_restores_each_hue_groups_chroma_at_its_lightness_from_given_ramps() {
+        use crate::colormap::{linear_srgb_to_oklab, oklab_to_linear_srgb};
+        // Two given ramps: an orange of chroma 0.15 and a blue of 0.10, flat in lightness.
+        let ramps = vec![
+            vec![[0.2, 0.15 * 0.8, 0.15 * 0.6], [0.8, 0.15 * 0.8, 0.15 * 0.6]],
+            vec![[0.2, -0.03, -0.1 * 0.95], [0.8, -0.03, -0.1 * 0.95]],
+        ];
+        let ramp = TintRamp::given(&ramps);
+        let hue_chroma = |lab: [f64; 3]| (lab[2].atan2(lab[1]), lab[1].hypot(lab[2]));
+        // A dull orange (chroma 0.05) is raised to the orange group's chroma at 1, its
+        // lightness and hue kept; halfway at 0.5; a dull blue to the blue group's.
+        let dull = oklab_to_linear_srgb([0.55, 0.04, 0.03]);
+        let (hue, _) = hue_chroma(linear_srgb_to_oklab(dull));
+        let full = linear_srgb_to_oklab(chroma_sample(dull, &ramp, 1.0));
+        assert!((full[0] - 0.55).abs() < 1e-6);
+        let (h, c) = hue_chroma(full);
+        assert!((h - hue).abs() < 1e-6 && (c - 0.15).abs() < 1e-3, "{h} {c}");
+        let (_, half) = hue_chroma(linear_srgb_to_oklab(chroma_sample(dull, &ramp, 0.5)));
+        assert!((half - 0.10).abs() < 1e-3, "{half}");
+        let navy = oklab_to_linear_srgb([0.35, -0.01, -0.03]);
+        let (_, c) = hue_chroma(linear_srgb_to_oklab(chroma_sample(navy, &ramp, 1.0)));
+        assert!((c - ramp.chroma_toward([0.35, -0.01, -0.03])).abs() < 1e-3);
+        assert!((c - 0.0995).abs() < 1e-3, "{c}");
+        // A grey, or a near-grey whose hue is noise, is left alone; at 0 nothing moves.
+        assert_eq!(chroma_sample([0.2; 3], &ramp, 1.0), [0.2; 3]);
+        let faint = oklab_to_linear_srgb([0.5, 0.004, -0.003]);
+        assert_eq!(
+            chroma_sample(faint, &ramp, 1.0),
+            faint.map(|c| c.clamp(0.0, 1.0))
+        );
+        // The tint walks a sample toward its own hue's ramp (a navy toward the blue even
+        // where the orange is nearer in a, b), a grey toward the first group's.
+        let blue = ramp.toward([0.5, -0.01, -0.02]);
+        assert!(blue[1] < -0.09, "{blue:?}");
+        assert!(ramp.toward([0.5, 0.0, 0.0])[0] > 0.1);
+        let none = chroma_sample(dull, &ramp, 0.0);
+        assert!(none.iter().zip(dull).all(|(a, b)| (a - b).abs() < 1e-6));
+        // A tone without `chroma` and `ramps` reads as before; with them it validates.
+        let tone: Tone = serde_json::from_str(r#"{"median": 0.5, "tint": 0.5}"#).unwrap();
+        assert_eq!((tone.chroma, tone.ramps), (None, None));
+        let given: Tone = serde_json::from_str(
+            r#"{"median": 0.5, "chroma": 0.8, "ramps": [[[0.3, 0.1, 0.05], [0.7, 0.1, 0.08]]]}"#,
+        )
+        .unwrap();
+        assert_eq!(given.ramps.as_ref().map(Vec::len), Some(1));
+        let style = |tone: &str| -> Style {
+            serde_json::from_str(&format!(
+                r#"{{"name": "x", "layers": [{{"kind": "palette",
+                    "channel": {{"field": {{"kind": "smooth"}}}}}}], "tone": {tone}}}"#
+            ))
+            .unwrap()
+        };
+        assert!(
+            style(r#"{"median": 0.5, "chroma": 0.8, "ramps": [[[0.3, 0.1, 0.05]]]}"#)
+                .validate()
+                .is_ok()
+        );
+        for refused in [
+            r#"{"median": 0.5, "chroma": 1.5}"#,
+            r#"{"median": 0.5, "ramps": []}"#,
+            r#"{"median": 0.5, "ramps": [[]]}"#,
+        ] {
+            assert!(style(refused).validate().is_err(), "{refused}");
+        }
+        let mut infinite = style(r#"{"median": 0.5, "ramps": [[[0.3, 0.1, 0.05]]]}"#);
+        if let Some(tone) = infinite.tone.as_mut() {
+            tone.ramps = Some(vec![vec![[0.3, f64::INFINITY, 0.0]]]);
+        }
+        assert!(infinite.validate().is_err());
+    }
+
+    #[test]
     fn tint_walks_colour_toward_the_map_at_each_lightness_and_keeps_lightness() {
         use crate::colormap::{Kind as MapKind, linear_srgb_to_oklab};
         // A ramp from dark red through orange to cream, lightness climbing throughout.
@@ -5316,19 +5499,25 @@ mod tests {
             log_density: None,
             tint: None,
             tint_hues: None,
+            ramps: None,
+            chroma: None,
         };
-        assert_eq!(tinted(frame.clone(), tone, &map), frame);
+        assert_eq!(tinted(frame.clone(), &tone, &map), frame);
         let zero = Tone {
             tint: Some(0.0),
-            ..tone
+            ..tone.clone()
         };
-        assert_eq!(tinted(frame.clone(), zero, &map), frame);
+        assert_eq!(tinted(frame.clone(), &zero, &map), frame);
         // Every tinted sample stays inside the gamut.
         let full = Tone {
             tint: Some(1.0),
-            ..tone
+            ..tone.clone()
         };
-        for rgb in tinted(vec![[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [1.0; 3]], full, &map) {
+        for rgb in tinted(
+            vec![[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [1.0; 3]],
+            &full,
+            &map,
+        ) {
             assert!(rgb.iter().all(|c| (0.0..=1.0).contains(c)), "{rgb:?}");
         }
     }
@@ -5344,12 +5533,14 @@ mod tests {
         let width = greys.len();
         let out = toned(
             greys,
-            Tone {
+            &Tone {
                 median: 0.6,
                 p10: None,
                 log_density: None,
                 tint: None,
                 tint_hues: None,
+                ramps: None,
+                chroma: None,
             },
             width,
             1,
@@ -5366,12 +5557,14 @@ mod tests {
         // Hue is kept: a colour's channels scale together.
         let warm = toned(
             vec![[0.8, 0.4, 0.2]; 3],
-            Tone {
+            &Tone {
                 median: 0.3,
                 p10: None,
                 log_density: None,
                 tint: None,
                 tint_hues: None,
+                ramps: None,
+                chroma: None,
             },
             3,
             1,
@@ -5402,8 +5595,10 @@ mod tests {
             log_density: None,
             tint: None,
             tint_hues: None,
+            ramps: None,
+            chroma: None,
         };
-        let out = toned(frame, tone, width, ss);
+        let out = toned(frame, &tone, width, ss);
         let mut picture: Vec<f64> = (0..out_width * out_height)
             .map(|pixel| {
                 let (row, col) = (pixel / out_width, pixel % out_width);
@@ -5438,8 +5633,10 @@ mod tests {
             log_density: None,
             tint: None,
             tint_hues: None,
+            ramps: None,
+            chroma: None,
         };
-        let (b, g) = tone_curve(0.5, 0.1, tone);
+        let (b, g) = tone_curve(0.5, 0.1, &tone);
         let curve = |l: f64| b + (1.0 - b) * l.powf(g);
         assert!((curve(0.5) - 0.36).abs() < 1e-9);
         assert!((curve(0.1) - 0.2).abs() < 0.01, "{}", curve(0.1));
@@ -5464,12 +5661,14 @@ mod tests {
         ];
         let out = toned(
             frame,
-            Tone {
+            &Tone {
                 median: 0.3,
                 p10: None,
                 log_density: Some(50.0),
                 tint: None,
                 tint_hues: None,
+                ramps: None,
+                chroma: None,
             },
             5,
             1,

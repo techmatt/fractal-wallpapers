@@ -11,7 +11,12 @@ one command per mode and target, every step `colour_match.py`'s:
    so neighbouring seeds give unrelated plans.
 2. **The recipe**: a map; the target's tone (`/tone/median`, `/tone/p10`);
    `/tone/tint`; with `accents` every fixed `rgb` paint moved to the target's colour at
-   its own lightness (`colour_match.recoloured_paints`). The map is `MAPS`' choice: by
+   its own lightness (`colour_match.recoloured_paints`). A target of two hues also gets
+   its own colour by lightness per hue (`/tone/ramps`, `colour_match.tone_ramps`) and
+   `/tone/chroma` at `CHROMA`: the tint then reads the target's ramps, not the map's (whose
+   blends between stops are duller), and each sample's chroma is restored toward its
+   hue's at its lightness after the layers combine, where 135's tint alone left the
+   orange brown (item 136). The map is `MAPS`' choice: by
    default (`auto`) a target of two hues (`colour_match.hue_groups`: blue and orange)
    drawn by a mode whose own map has two (teal and orange) gets that map recoloured hue
    for hue (`colour_match.recoloured_map`) with `/tone/tint_hues` on, since one ramp by
@@ -21,8 +26,10 @@ one command per mode and target, every step `colour_match.py`'s:
    the target's hues), so its `presence` reads low.
 3. **Calibrate**: draft the first `calibrate` locations, correct the map once from them
    (`colour_match.corrected_map`), and draft every location in the corrected map.
-4. **Score** each draft (`colour_match.match`, plus `group_presence` for a target of two
-   hues) into `drafts.jsonl`, and lay the drafts best-first on contact sheets.
+4. **Score** each draft (`colour_match.match`, plus `group_presence` and, per hue group,
+   `group_scores`: share, lightness and chroma at each lightness) into `drafts.jsonl`; a
+   draft passes when every group is `colour_match.vivid`, and the sheets lay passing
+   drafts best-first, then the rest.
 
 Everything lands in one folder: `plan.jsonl`, `maps/`, `recipe.json`, `drafts.jsonl`,
 `draft/` and `sheets/`. `redraw` draws chosen ids at a larger stage from `recipe.json`,
@@ -50,8 +57,14 @@ KEEP_SHARE = 0.3
 MIN_WIDTH = 1e-6
 #: How many drafts the map correction reads.
 CALIBRATE = 24
-#: The tint the recipe sets (134's trial: 0.35 to 0.45).
+#: The tint the recipe sets (134's trial: 0.35 to 0.45)...
 TINT = 0.45
+#: ...and for a target of two hues, where a sample must also leave the wrong hue's
+#: side (135's Cobalt: 0.7).
+TINT_HUES = 0.7
+#: `/tone/chroma` for a target of two hues (item 136: 1.0 restores the target's chroma at
+#: each lightness; the lighting stays in the lightness, which the pass keeps).
+CHROMA = 1.0
 #: How the recipe's map is drawn: `auto` (by the target's hue groups), `picture` or
 #: `recolour` (the module docstring's step 2).
 MAPS = ("auto", "picture", "recolour")
@@ -206,11 +219,14 @@ def make_recipe(
     *,
     map_kind: str,
     accents: bool,
-    tint: float,
+    tint: float | None,
+    chroma: float | None = None,
     extra_sets: dict[str, Any] | None = None,
     knobs: dict[str, float] | None = None,
 ) -> dict[str, Any]:
-    """The uncorrected recipe (step 2): its map written into `folder/maps/`."""
+    """The uncorrected recipe (step 2): its map written into `folder/maps/`. A `tint` or
+    `chroma` of None takes the target's default (`TINT` or `TINT_HUES`; `CHROMA` for two
+    hues, else none); a `chroma` above 0 brings the target's ramps whatever its hues."""
     from fractal_wallpapers import colour_match, styles
 
     if map_kind not in MAPS:
@@ -227,6 +243,13 @@ def make_recipe(
         written = colour_match.map_from_picture(target, f"{folder.name}_m0")
     colour_match.write_map(written, maps)
     sets: dict[str, Any] = tone_sets(target)
+    if tint is None:
+        tint = TINT_HUES if hues > 1 else TINT
+    if chroma is None:
+        chroma = CHROMA if hues > 1 else 0.0
+    if chroma > 0:
+        sets["/tone/ramps"] = colour_match.tone_ramps(target)
+        sets["/tone/chroma"] = chroma
     if tint > 0:
         sets["/tone/tint"] = tint
         if recolour and hues > 1 and own_hues > 1:
@@ -289,6 +312,8 @@ def draw_one(job: tuple) -> dict[str, Any]:
     target = Path(recipe["target"])
     scored = colour_match.match(output, target)
     scored["presence"] = colour_match.group_presence(output, target)
+    scored["groups"] = colour_match.group_scores(output, target)
+    scored["vivid"] = colour_match.vivid(scored["groups"])
     return {
         **base,
         "status": "ok",
@@ -320,7 +345,7 @@ def draw(
             log(
                 f"[{time.strftime('%I:%M:%S%p').lower()}] {n}/{len(jobs)} {result['id']} "
                 f"{result['status']} score={m.get('score')} fs={m.get('foreign_share')} "
-                f"presence={m.get('presence')}"
+                f"presence={m.get('presence')} vivid={m.get('vivid')}"
             )
     return results
 
@@ -344,15 +369,22 @@ def mean_scores(results: list[dict[str, Any]]) -> dict[str, float]:
         return {}
     out = {k: round(sum(m[k] for m in ok) / len(ok), 3) for k in ("score", "foreign_share")}
     out["presence_min"] = round(sum(min(m["presence"]) for m in ok) / len(ok), 2)
+    out["chroma_min"] = round(sum(min(g["chroma"] for g in m["groups"]) for m in ok) / len(ok), 2)
+    out["vivid"] = round(sum(m["vivid"] for m in ok) / len(ok), 2)
     out["drafts"] = len(ok)
     return out
 
 
 def sheets(folder: Path, results: list[dict[str, Any]], per_sheet: int = 24) -> list[Path]:
-    """The drafts best-first (by score), `per_sheet` to a sheet, each captioned."""
+    """The drafts passing `colour_match.vivid` best-first (by score), then the rest,
+    `per_sheet` to a sheet, each captioned (`c` the least vivid group's chroma ratio,
+    `DULL` a draft that fails)."""
     from fractal_wallpapers import style_sheet
 
-    ok = sorted((r for r in results if r["status"] == "ok"), key=lambda r: r["match"]["score"])
+    ok = sorted(
+        (r for r in results if r["status"] == "ok"),
+        key=lambda r: (not r["match"].get("vivid", True), r["match"]["score"]),
+    )
     out = []
     for start in range(0, len(ok), per_sheet):
         chunk = ok[start : start + per_sheet]
@@ -361,6 +393,12 @@ def sheets(folder: Path, results: list[dict[str, Any]], per_sheet: int = 24) -> 
         names = [
             f"{r['id']} s{r['match']['score']:.0f} f{r['match']['foreign_share']:.2f}"
             + (f" p{min(r['match']['presence']):.2f}" if len(r["match"]["presence"]) > 1 else "")
+            + (
+                f" c{min(g['chroma'] for g in r['match']['groups']):.2f}"
+                if "groups" in r["match"]
+                else ""
+            )
+            + ("" if r["match"].get("vivid", True) else " DULL")
             for r in chunk
         ]
         pictures = [folder / r["stage"] / r["picture"] for r in chunk]
@@ -379,7 +417,8 @@ def run(
     avoid: list[Path],
     map_kind: str = "auto",
     accents: bool = True,
-    tint: float = TINT,
+    tint: float | None = None,
+    chroma: float | None = None,
     calibrate: int = CALIBRATE,
     gain: float = 0.6,
     extra_sets: dict[str, Any] | None = None,
@@ -404,6 +443,7 @@ def run(
         map_kind=map_kind,
         accents=accents,
         tint=tint,
+        chroma=chroma,
         extra_sets=extra_sets,
         knobs=knobs,
     )
