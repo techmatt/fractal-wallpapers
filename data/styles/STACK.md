@@ -28,6 +28,9 @@ stands and only the colour at each lightness walks toward the palette's. It is h
 stack whose lights and blends make tans and browns is held to a target picture's
 colours (item 134: a map drawn from the picture's colour at each lightness, the
 picture's `median` and `p10`, `tint` 0.35); a colour pushed out of gamut loses chroma.
+`tint_hues: true` (off when absent) reads a map of two hues as two ramps, each sample
+walking toward the one nearer its own colour, so a blue-and-orange map's blues stay blue
+where one ramp would average them to grey (item 135, grain_fans in Cobalt Furnace).
 
 A **paint** is `{"rgb": "#rrggbb"}` or `{"palette": t}`, a position on whatever map the
 render was given; the second keeps a style in key with every palette.

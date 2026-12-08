@@ -66,6 +66,79 @@ def test_out_of_gamut_colours_keep_their_lightness():
     assert abs(colour_match.lab_of(rgb)[0, 0] - 55.0) < 1.5
 
 
+BLUE_ORANGE = [(2, 35, 87), (37, 104, 187), (106, 25, 6), (188, 80, 3), (222, 149, 85)]
+
+
+def test_a_two_hue_target_has_two_groups_and_a_one_hue_render_loses_one(tmp_path):
+    target = ramp_picture(tmp_path / "target.png", BLUE_ORANGE)
+    groups = colour_match.hue_groups(colour_match.picture_lab(target))
+    assert len(groups) == 2 and groups[0]["share"] >= groups[1]["share"]
+    assert (
+        len(
+            colour_match.hue_groups(
+                colour_match.picture_lab(ramp_picture(tmp_path / "ember.png", EMBER))
+            )
+        )
+        == 1
+    )
+    assert colour_match.group_presence(target, target) == [1.0, 1.0]
+    orange = ramp_picture(tmp_path / "orange.png", BLUE_ORANGE[2:])
+    assert min(colour_match.group_presence(orange, target)) < 0.05
+
+
+def test_a_recoloured_map_keeps_each_stops_lightness_and_matches_hues(tmp_path):
+    target = ramp_picture(tmp_path / "target.png", BLUE_ORANGE)
+    # Teal and orange, as grain_fans' own map alternates them.
+    own = {
+        "name": "teal_orange",
+        "stops": [
+            [0.0, [30, 110, 120]],
+            [0.3, [150, 220, 225]],
+            [0.6, [240, 150, 50]],
+            [1.0, [110, 45, 10]],
+        ],
+    }
+    moved = colour_match.recoloured_map(own, target, "fit")
+    before = colour_match.lab_of(np.array([s[1] for s in own["stops"]], float))
+    after = colour_match.lab_of(np.array([s[1] for s in moved["stops"]], float))
+    assert np.all(np.abs(before[:, 0] - after[:, 0]) < 3)
+    hue = np.degrees(np.arctan2(after[:, 2], after[:, 1]))
+    assert np.all(hue[:2] < -40) and np.all((hue[2:] > 20) & (hue[2:] < 90))
+    assert moved["name"] == "fit" and [s[0] for s in moved["stops"]] == [0.0, 0.3, 0.6, 1.0]
+
+
+def test_a_two_hue_correction_moves_each_stop_within_its_own_hue(tmp_path):
+    target = ramp_picture(tmp_path / "target.png", BLUE_ORANGE)
+    lab = colour_match.lab_of(np.array(BLUE_ORANGE, dtype=float))
+    grey = colour_match.srgb8_of(np.c_[lab[:, 0], lab[:, 1:] * 0.5])
+    render = ramp_picture(tmp_path / "render.png", [tuple(c) for c in grey])
+    source = {"name": "m", "stops": [[i / 4, [int(v) for v in c]] for i, c in enumerate(grey)]}
+    moved = colour_match.corrected_map(source, [render], target, "m_fit", gain=1.0)
+    before = colour_match.lab_of(np.array([s[1] for s in source["stops"]], float))
+    after = colour_match.lab_of(np.array([s[1] for s in moved["stops"]], float))
+    chroma = np.hypot(after[:, 1], after[:, 2]) / np.hypot(before[:, 1], before[:, 2])
+    assert np.all(chroma > 1.2), chroma
+    hue = np.degrees(np.arctan2(after[:, 2], after[:, 1]))
+    assert np.all(hue[:2] < -40) and np.all((hue[2:] > 20) & (hue[2:] < 90)), hue
+
+
+def test_fixed_paints_take_the_targets_colour_at_their_own_lightness(tmp_path):
+    target = ramp_picture(tmp_path / "target.png", [(4, 81, 34), (53, 127, 81), (168, 219, 203)])
+    stack = {
+        "interior": {"rgb": "#0a0610"},
+        "layers": [{"color": {"palette": 0.5}}, {"light": {"highlight": {"rgb": "#ffe6f6"}}}],
+    }
+    sets = dict(colour_match.recoloured_paints(stack, target))
+    assert set(sets) == {"/interior", "/layers/1/light/highlight"}
+    for pointer, old in (("/interior", "#0a0610"), ("/layers/1/light/highlight", "#ffe6f6")):
+        new = sets[pointer]["rgb"]
+        rgb = [[int(h[i : i + 2], 16) for i in (1, 3, 5)] for h in (old, new)]
+        lab = colour_match.lab_of(np.array(rgb, float))
+        assert abs(lab[0, 0] - lab[1, 0]) < 4, pointer
+        assert lab[1, 1] <= 0.5, f"{pointer} turned green: {new}"
+    assert colour_match.recoloured_paints({"layers": [{"color": {"palette": 0.1}}]}, target) == []
+
+
 def test_style_match_scores_and_writes_maps(tmp_path, capsys):
     target = ramp_picture(tmp_path / "target.png", EMBER)
     assert main(["style", "match", str(target), str(target)]) == 0

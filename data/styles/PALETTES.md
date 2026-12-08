@@ -89,3 +89,13 @@ moves the map by what drafts drawn in it show. An entry's values write only memb
 stack has, so a mode taking a tinted entry first gains `"tint": 0.0` in its `tone` (a
 tint of 0 draws as none). Draft at 640x360 ss1 over many locations (a second a
 draft), score, then choose by eye: the tint and the picks are a person's.
+
+**`style fit <mode> <target> --out <dir> --seed N`** (`palette_fit.py`) runs all of it,
+through to scored drafts best-first on contact sheets, for any mode and target (135: four
+pairs). It plans unused locations (`--avoid` any JSONL of them), and adds two levers:
+every fixed `{"rgb": …}` paint moves to the target's colour at its own lightness, and a
+target of two hues (blue and orange) drawn by a mode whose map has two (teal and orange)
+gets that map recoloured hue for hue, with `tint_hues` (`STACK.md`). `--redraw IDS` draws picks larger from the folder's recipe.
+What stays a person's: the picks (colour scores barely rank composition) and a knob the
+mode's look leans on that a brighter ground washes out (soft_veils' `veils` and `wisps`,
+raised for Orchid Furnace with `--knob`). 200 to 300 drafts take 5 to 20 minutes a mode.

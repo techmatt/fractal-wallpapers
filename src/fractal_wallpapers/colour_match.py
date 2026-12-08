@@ -166,14 +166,35 @@ def corrected_map(
 ) -> dict[str, Any]:
     """`document` (a map) moved toward `target` by what `renders` drawn in it show (step 3):
     each stop's chroma scaled by (target / rendered) chroma at its own lightness, raised to
-    `gain` and held to 0.7-1.6, and its hue turned by `gain` of the hue miss."""
+    `gain` and held to 0.7-1.6, and its hue turned by `gain` of the hue miss. A target of
+    two hues (`hue_groups`) is read per group: a stop is compared within the group nearest
+    its hue, target and rendered pixels alike split by nearest group, so a blue stop is not
+    turned by the oranges of its lightness."""
     import numpy as np
 
     rendered = np.concatenate([_sample(picture_lab(p), 135) for p in renders])
+    wanted_lab = picture_lab(target)
     stops = document["stops"]
     lab = lab_of(np.array([s[1] for s in stops], dtype=np.float64))
-    wanted = _by_lightness(picture_lab(target), lab[:, 0])
-    got = _by_lightness(rendered, lab[:, 0])
+    groups = hue_groups(wanted_lab)
+
+    def group_of(pixels):
+        hue = np.degrees(np.arctan2(pixels[:, 2], pixels[:, 1]))
+        return np.argmin(np.stack([_angle(hue, g["hue"]) for g in groups]), 0)
+
+    wanted = np.full((len(lab), 2), np.nan)
+    got = np.full((len(lab), 2), np.nan)
+    stop_group = group_of(lab)
+    stop_group[np.hypot(lab[:, 1], lab[:, 2]) < GREY_CHROMA / 2] = 0
+    target_group, rendered_group = group_of(wanted_lab), group_of(rendered)
+    for g in range(len(groups)):
+        mine = stop_group == g
+        if len(groups) == 1:
+            wanted[mine] = _by_lightness(wanted_lab, lab[mine, 0])
+            got[mine] = _by_lightness(rendered, lab[mine, 0])
+        else:
+            wanted[mine] = _by_lightness(wanted_lab[target_group == g], lab[mine, 0])
+            got[mine] = _by_lightness(rendered[rendered_group == g], lab[mine, 0])
     with np.errstate(divide="ignore", invalid="ignore"):
         ratio = wanted[:, 0] / got[:, 0]
     ratio = np.clip(np.where(np.isfinite(ratio), ratio, 1.0) ** gain, 0.7, 1.6)
@@ -189,6 +210,201 @@ def corrected_map(
         f"renders (gain {gain})",
         "stops": [[s[0], [int(v) for v in c]] for s, c in zip(stops, moved, strict=True)],
     }
+
+
+#: A pixel below this CIELAB chroma has no hue worth grouping.
+GREY_CHROMA = 12.0
+#: A second hue group counts when it holds this share of the chromatic pixels and its
+#: centre is at least `GROUP_APART` degrees from the first.
+GROUP_SHARE = 0.15
+GROUP_APART = 60.0
+
+
+def _angle(a, b):
+    """The unsigned difference of two hue angles, in degrees."""
+    import numpy as np
+
+    return np.abs((np.asarray(a) - np.asarray(b) + 180.0) % 360.0 - 180.0)
+
+
+def hue_groups(lab) -> list[dict[str, float]]:
+    """The hues a set of CIELAB colours is made of: one group, or two where the
+    chromatic colours split into two hues `GROUP_APART` apart each holding
+    `GROUP_SHARE` (a blue-and-orange target). Each `{"hue": degrees, "share": of the
+    chromatic colours}`, the larger first. Grey colours alone make one group at hue 0."""
+    import numpy as np
+
+    lab = np.asarray(lab, dtype=np.float64)
+    chroma = np.hypot(lab[:, 1], lab[:, 2])
+    hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))[chroma >= GREY_CHROMA]
+    if len(hue) == 0:
+        return [{"hue": 0.0, "share": 1.0}]
+
+    def centre(angles):
+        radians = np.radians(angles)
+        return float(np.degrees(np.arctan2(np.sin(radians).mean(), np.cos(radians).mean())))
+
+    one = centre(hue)
+    # Two-means on the circle, started from the colour farthest from the mean hue.
+    centres = [one, float(hue[np.argmax(_angle(hue, one))])]
+    for _ in range(20):
+        nearer = _angle(hue, centres[0]) <= _angle(hue, centres[1])
+        if nearer.all() or not nearer.any():
+            break
+        centres = [centre(hue[nearer]), centre(hue[~nearer])]
+    nearer = _angle(hue, centres[0]) <= _angle(hue, centres[1])
+    shares = [float(nearer.mean()), float(1 - nearer.mean())]
+    if min(shares) < GROUP_SHARE or _angle(*centres) < GROUP_APART:
+        return [{"hue": round(one, 1), "share": 1.0}]
+    order = np.argsort(shares)[::-1]
+    return [{"hue": round(centres[i], 1), "share": round(shares[i], 3)} for i in order]
+
+
+def group_presence(picture: Path, target: Path) -> list[float]:
+    """Each of `target`'s hue groups' share of `picture`'s chromatic pixels over its share
+    of the target's, the larger group first: 1 is the target's balance, near 0 a hue the
+    picture has lost (a blue-and-orange target drawn nearly all orange)."""
+    import numpy as np
+
+    groups = hue_groups(picture_lab(target))
+    if len(groups) < 2:
+        return [1.0]
+    lab = picture_lab(picture)
+    hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))[np.hypot(lab[:, 1], lab[:, 2]) >= 12]
+    if len(hue) == 0:
+        return [0.0] * len(groups)
+    nearest = np.argmin(np.stack([_angle(hue, g["hue"]) for g in groups]), 0)
+    return [round(float((nearest == i).mean()) / g["share"], 2) for i, g in enumerate(groups)]
+
+
+class TargetColours:
+    """A target picture's colour at any lightness within any of its hue groups: per group,
+    the median `a*`, `b*` of its pixels in equal-count lightness bins, read between bins
+    and held flat beyond its ends. Grey pixels join the group nearest their hue."""
+
+    BINS = 16
+
+    def __init__(self, target: Path):
+        import numpy as np
+
+        lab = picture_lab(target)
+        self.groups = hue_groups(lab)
+        hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))
+        nearest = np.argmin(np.stack([_angle(hue, g["hue"]) for g in self.groups]), 0)
+        self.ramps = []
+        for i in range(len(self.groups)):
+            own = lab[nearest == i]
+            bins = np.array_split(own[np.argsort(own[:, 0])], min(self.BINS, max(1, len(own))))
+            self.ramps.append(np.array([np.median(b, axis=0) for b in bins if len(b)]))
+
+    def group_of(self, hue: float, chroma: float) -> int:
+        """The group a colour of this hue belongs to; a grey one, the largest group."""
+        if chroma < GREY_CHROMA / 2 or len(self.groups) == 1:
+            return 0
+        return min(range(len(self.groups)), key=lambda i: _angle(hue, self.groups[i]["hue"]))
+
+    def at(self, lightness: float, group: int = 0):
+        """The CIELAB colour of `group` at `lightness` (that lightness kept)."""
+        import numpy as np
+
+        ramp = self.ramps[group]
+        a = np.interp(lightness, ramp[:, 0], ramp[:, 1])
+        b = np.interp(lightness, ramp[:, 0], ramp[:, 2])
+        return np.array([lightness, a, b])
+
+
+def _matched_groups(source_groups, target_groups) -> list[int]:
+    """Which target group each source group takes: by nearest hue for one target group or
+    one source group, else the pairing of two with the smaller total hue turn."""
+    if len(target_groups) == 1:
+        return [0] * len(source_groups)
+    if len(source_groups) == 1:
+        hue = source_groups[0]["hue"]
+        return [min(range(len(target_groups)), key=lambda i: _angle(hue, target_groups[i]["hue"]))]
+    straight = sum(
+        _angle(s["hue"], t["hue"]) for s, t in zip(source_groups, target_groups, strict=False)
+    )
+    crossed = _angle(source_groups[0]["hue"], target_groups[1]["hue"]) + _angle(
+        source_groups[1]["hue"], target_groups[0]["hue"]
+    )
+    return [0, 1] if straight <= crossed else [1, 0]
+
+
+def _colours_toward(rgb8, target: TargetColours):
+    """sRGB8 colours each moved to `target`'s colour at its own lightness, in the target
+    group its own hue group is matched with (`_matched_groups`)."""
+    import numpy as np
+
+    lab = lab_of(np.asarray(rgb8, dtype=np.float64).reshape(-1, 3))
+    own = hue_groups(lab)
+    pairing = _matched_groups(own, target.groups)
+    chroma = np.hypot(lab[:, 1], lab[:, 2])
+    hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))
+    out = []
+    for colour, c, h in zip(lab, chroma, hue, strict=True):
+        if len(own) == 1:
+            group = pairing[0]
+        elif c < GREY_CHROMA / 2:
+            group = 0
+        else:
+            group = pairing[min(range(len(own)), key=lambda i: _angle(h, own[i]["hue"]))]
+        out.append(target.at(colour[0], group))
+    return srgb8_of(np.array(out))
+
+
+def recoloured_map(document: dict[str, Any], target: Path, name: str) -> dict[str, Any]:
+    """A mode's own map with each stop's colour taken from `target` at the stop's own
+    lightness: the map's lightness structure (where it is dark, where light, what a
+    `{"palette": t}` paint reads) is kept, and its hues become the target's, a map of two
+    hue groups (teal and orange) giving each its matched target group (blue and orange)."""
+    import numpy as np
+
+    colours = _colours_toward([s[1] for s in document["stops"]], TargetColours(target))
+    return {
+        **document,
+        "name": name,
+        "source": f"{document['name']} recoloured from {target.name} at each stop's "
+        "lightness (`colour_match.recoloured_map`)",
+        "stops": [
+            [s[0], [int(v) for v in c]]
+            for s, c in zip(document["stops"], np.asarray(colours), strict=False)
+        ],
+    }
+
+
+def recoloured_paints(stack: dict[str, Any], target: Path) -> list[tuple[str, dict]]:
+    """`(pointer, paint)` sets moving every fixed `{"rgb": …}` paint in a stack (a layer's
+    colour, a light's highlight, the interior) to `target`'s colour at the paint's own
+    lightness, nearest its hue among the target's groups: a pink-white highlight in a
+    green target becomes a green-white one, a dark plum ink a dark green."""
+    import numpy as np
+
+    found: list[tuple[str, str]] = []
+
+    def walk(node, pointer):
+        if isinstance(node, dict):
+            if set(node) == {"rgb"} and isinstance(node["rgb"], str):
+                found.append((pointer, node["rgb"]))
+                return
+            for key, value in node.items():
+                walk(value, f"{pointer}/{key}")
+        elif isinstance(node, list):
+            for i, value in enumerate(node):
+                walk(value, f"{pointer}/{i}")
+
+    walk(stack, "")
+    if not found:
+        return []
+    colours = TargetColours(target)
+    rgb = np.array([[int(h[i : i + 2], 16) for i in (1, 3, 5)] for _, h in found], float)
+    lab = lab_of(rgb)
+    out = []
+    for (pointer, _), colour in zip(found, lab, strict=True):
+        hue = float(np.degrees(np.arctan2(colour[2], colour[1])))
+        group = colours.group_of(hue, float(np.hypot(colour[1], colour[2])))
+        moved = srgb8_of(colours.at(colour[0], group)[None])[0]
+        out.append((pointer, {"rgb": "#" + "".join(f"{int(v):02x}" for v in moved)}))
+    return out
 
 
 def write_map(document: dict[str, Any], folder: Path) -> Path:

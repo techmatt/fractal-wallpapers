@@ -845,6 +845,58 @@ def match_colours(args: argparse.Namespace) -> int:
     return 0
 
 
+def fit_target(args: argparse.Namespace) -> int:
+    """Draw a mode in a target picture's colours through to scored drafts (palette_fit.py),
+    or redraw chosen drafts from the folder's recipe."""
+    from fractal_wallpapers import palette_fit, styles
+
+    folder = resolve_output(args.out)
+    if args.redraw:
+        try:
+            palette_fit.redraw(folder, args.redraw.split(","), args.stage)
+        except (KeyError, FileNotFoundError) as refusal:
+            print(refusal)
+            return 1
+        return 0
+    if not args.mode or not args.target or args.seed is None:
+        print("style fit needs MODE, TARGET and --seed (only --redraw needs neither)")
+        return 1
+    target = resolve_input(args.target)
+    if not target.is_file():
+        print(f"no target picture at {target}")
+        return 1
+    try:
+        styles.load(args.mode)
+        extra_sets = dict(styles.parse_sets(args.set))
+        knobs = styles.parse_knobs(args.knob)
+    except styles.StyleError as refusal:
+        print(refusal)
+        return 1
+    try:
+        recipe = palette_fit.run(
+            folder,
+            args.mode,
+            target,
+            count=args.drafts,
+            seed=args.seed,
+            avoid=[resolve_input(p) for p in args.avoid or []],
+            map_kind=args.map,
+            accents=not args.no_accents,
+            tint=args.tint,
+            calibrate=args.calibrate,
+            gain=args.gain,
+            extra_sets=extra_sets,
+            knobs=knobs,
+        )
+    except (styles.StyleError, RuntimeError) as refusal:
+        print(refusal)
+        return 1
+    print(f"uncorrected: {recipe['uncorrected']}")
+    print(f"drafts: {recipe['scores']}")
+    print(f"recipe, drafts and sheets in {tracked_name(folder)}")
+    return 0
+
+
 def reference_of(document: dict, named: str | None):
     """The picture `style tones --reference` names: a path; a palette entry of the mode
     (its `reference`); or a file name in the style's reference folder (style-refs/)."""
@@ -1072,6 +1124,7 @@ VERBS = {
     "show": show_style,
     "tones": check_tones,
     "match": match_colours,
+    "fit": fit_target,
     "keep": keep_style,
     "delete": delete_style,
     "scout": scout_style,
@@ -1139,6 +1192,47 @@ def add_commands(subcommands) -> None:
     match.add_argument("--name", help="the written map's name")
     match.add_argument(
         "--gain", type=float, default=0.6, help="how far one correction moves (default: 0.6)"
+    )
+    fit = verbs.add_parser(
+        "fit",
+        help="draw a mode in a target picture's colours through to scored drafts: plan "
+        "unused locations, write the map, calibrate, draft, score, sheet (palette_fit.py)",
+    )
+    fit.add_argument("mode", nargs="?", help="a style name `style list` prints")
+    fit.add_argument("target", nargs="?", help="the target picture")
+    fit.add_argument("--out", required=True, help="the run's folder (plan, maps, drafts)")
+    fit.add_argument("--drafts", type=int, default=120, help="locations to draft (default 120)")
+    fit.add_argument("--seed", type=int, help="the plan's base seed (not for --redraw)")
+    fit.add_argument(
+        "--avoid",
+        action="append",
+        metavar="JSONL",
+        help="locations never to reuse: any JSONL of locations or rows carrying one "
+        "(another run's plan.jsonl, a renders.jsonl); repeatable",
+    )
+    fit.add_argument(
+        "--map",
+        choices=("auto", "picture", "recolour"),
+        default="auto",
+        help="picture: the target's colour at each lightness (134's map); recolour: the "
+        "mode's own map in the target's colours at each stop's lightness; auto (default): "
+        "recolour, with tint_hues, when target and map both have two hues, else picture",
+    )
+    fit.add_argument(
+        "--no-accents", action="store_true", help="leave the stack's fixed rgb paints as they are"
+    )
+    fit.add_argument("--tint", type=float, default=0.45, help="/tone/tint (default 0.45)")
+    fit.add_argument(
+        "--calibrate", type=int, default=24, help="drafts the map correction reads (0: none)"
+    )
+    fit.add_argument("--gain", type=float, default=0.6, help="the correction's gain")
+    fit.add_argument("--set", action="append", metavar="/POINTER=VALUE", help="extra stack sets")
+    fit.add_argument(
+        "--knob", action="append", metavar="NAME=VALUE", help="turn a public knob; repeatable"
+    )
+    fit.add_argument("--redraw", metavar="IDS", help="redraw these plan ids (comma-separated)")
+    fit.add_argument(
+        "--stage", choices=("redraw", "final"), default="redraw", help="--redraw's stage"
     )
 
     scout = verbs.add_parser(
