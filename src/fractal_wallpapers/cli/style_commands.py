@@ -845,6 +845,17 @@ def match_colours(args: argparse.Namespace) -> int:
     return 0
 
 
+def keep_rates(args: argparse.Namespace) -> int:
+    """Print a blind picker's keep rates by source, row and spiral band (picker_sources.py)."""
+    from pathlib import Path
+
+    from fractal_wallpapers import picker_sources
+
+    for line in picker_sources.report(Path(args.choices), Path(args.sources)):
+        print(line)
+    return 0
+
+
 def fit_target(args: argparse.Namespace) -> int:
     """Draw a mode in a target picture's colours through to scored drafts (palette_fit.py),
     or redraw chosen drafts from the folder's recipe."""
@@ -1130,6 +1141,7 @@ VERBS = {
     "tones": check_tones,
     "match": match_colours,
     "fit": fit_target,
+    "keep-rates": keep_rates,
     "keep": keep_style,
     "delete": delete_style,
     "scout": scout_style,
@@ -1370,6 +1382,14 @@ def add_commands(subcommands) -> None:
         "--out",
         help="the picker folder (default: artifacts/pickers/<plan name>/)",
     )
+
+    rates = verbs.add_parser(
+        "keep-rates",
+        help="a blind picker's keep rate by source, row and spiral band, from its saved "
+        "choices and the file mapping keys to sources (picker_sources.py)",
+    )
+    rates.add_argument("choices", help="the picker's saved <name>.choices.json")
+    rates.add_argument("sources", help="the sources file mapping each key to its sources")
 
     keep = verbs.add_parser(
         "keep",

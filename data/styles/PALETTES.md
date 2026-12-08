@@ -136,3 +136,13 @@ by 137 the published records held about 150 seats no earlier draft had used.
 What stays a person's: the picks (colour scores barely rank composition) and a knob the
 mode's look leans on that a brighter ground washes out (soft_veils' `veils` and `wisps`,
 raised for Orchid Furnace with `--knob`). 200 to 300 drafts take 5 to 20 minutes a mode.
+The plan draws on every published seat, degree 6 included (30 of 720 drafts in item
+139): a picker shown for keeps leaves `multibrot6` and `julia:multibrot6` drafts out
+(`supply.partitions.NEVER_LABELLED`), since its choices become training data.
+`style fit --redraw IDS` reads only the folder's `recipe.json`, `plan.jsonl` and `maps/`,
+so those three are what to keep to redraw a pick later; the redraw is exact.
+
+**`style keep-rates <choices> <sources>`** (`picker_sources.py`) reads a blind picker that
+compares ways of choosing: its saved choices and a separate file naming each key's sources
+and spiral band, it prints the keep rate (kept/shown) by source and row, by spiral band and
+row, and by source and band. A tile two sources chose counts once for each.
