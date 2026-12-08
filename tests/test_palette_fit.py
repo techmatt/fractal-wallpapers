@@ -70,8 +70,15 @@ def test_a_recipe_takes_the_targets_tone_and_recolours_fixed_paints(tmp_path):
     )
     assert (tmp_path / "run" / "maps" / f"{recipe['colormap']}.json").is_file()
     assert {"/tone/median", "/tone/p10", "/tone/tint", "/interior"} <= set(recipe["sets"])
+    assert recipe["sets"]["/tone/p90"] > recipe["sets"]["/tone/median"]
     plain = palette_fit.make_recipe(
-        tmp_path / "plain", "dew_bloom", picture, map_kind="auto", accents=False, tint=0.0
+        tmp_path / "plain",
+        "dew_bloom",
+        picture,
+        map_kind="auto",
+        accents=False,
+        tint=0.0,
+        highlights=False,
     )
     assert set(plain["sets"]) == {"/tone/median", "/tone/p10"}
 
@@ -119,3 +126,79 @@ def test_a_two_hue_target_brings_its_own_ramps_and_the_chroma_pass(tmp_path):
     )
     assert one["sets"]["/tone/tint"] == palette_fit.TINT
     assert "/tone/chroma" not in one["sets"] and "/tone/ramps" not in one["sets"]
+
+
+def test_a_one_hue_mode_in_a_two_hue_target_is_split_by_itself(tmp_path):
+    picture = tmp_path / "blue_orange.png"
+    image = np.zeros((90, 160, 3), np.uint8)
+    bands = [(2, 35, 87), (37, 104, 187), (106, 25, 6), (188, 80, 3), (222, 149, 85)]
+    for i, colour in enumerate(bands):
+        image[18 * i : 18 * (i + 1)] = colour
+    Image.fromarray(image).save(picture)
+    # Nothing hand-set: the far ground (de's top share by rank) in the smaller hue, at
+    # its share of the target's chromatic pixels, and the split's tint.
+    one = palette_fit.make_recipe(
+        tmp_path / "one", "dew_bloom", picture, map_kind="auto", accents=True, tint=None
+    )
+    split = one["sets"]["/tone/split"]
+    assert one["split"] == palette_fit.SPLIT_AUTO == "de"
+    assert split["channel"] == {"field": {"kind": "de"}} and not split.get("invert")
+    assert 0.15 <= split["share"] < 0.5 and split["soft"] == palette_fit.SPLIT_SOFT
+    assert one["sets"]["/tone/tint"] == palette_fit.TINT_SPLIT
+    assert len(one["sets"]["/tone/ramps"]) == 2
+    near = palette_fit.make_recipe(
+        tmp_path / "near",
+        "dew_bloom",
+        picture,
+        map_kind="auto",
+        accents=True,
+        tint=None,
+        split="near",
+    )
+    assert near["sets"]["/tone/split"]["invert"] is True
+    lit = palette_fit.make_recipe(
+        tmp_path / "lit",
+        "dew_bloom",
+        picture,
+        map_kind="auto",
+        accents=True,
+        tint=None,
+        split="lightness",
+    )
+    assert "channel" not in lit["sets"]["/tone/split"]
+    # A two-hue mode keeps 135's recolour, and `none` leaves a one-hue mode unsplit.
+    two = palette_fit.make_recipe(
+        tmp_path / "two", "grain_fans", picture, map_kind="auto", accents=True, tint=None
+    )
+    assert "/tone/split" not in two["sets"] and two["split"] is None
+    none = palette_fit.make_recipe(
+        tmp_path / "none",
+        "dew_bloom",
+        picture,
+        map_kind="auto",
+        accents=True,
+        tint=None,
+        split="none",
+    )
+    assert "/tone/split" not in none["sets"]
+
+
+def test_a_spiral_seat_is_not_planned_from(monkeypatch):
+    from fractal_wallpapers.curation import tentative
+
+    rows = [
+        {"key": "a", "spiral": False, "p_spiral": 0.01},
+        {"key": "b", "spiral": True, "p_spiral": 0.9},
+        {"key": "c", "spiral": False, "p_spiral": palette_fit.MAX_P_SPIRAL + 0.05},
+        {"key": "d", "spiral": False},
+    ]
+    monkeypatch.setattr(tentative, "read_rows", lambda stamp=None: rows)
+    assert palette_fit.spiral_keys("s") == {"b", "c"}
+
+
+def test_a_draft_passes_only_with_both_ends_and_every_hue():
+    vivid = {"vivid": True, "ends": {"light": 1.0, "dark": 1.0, "ranged": True}}
+    assert palette_fit.passing(vivid)
+    assert not palette_fit.passing({**vivid, "ends": {"light": 0.2, "ranged": False}})
+    assert not palette_fit.passing({**vivid, "vivid": False})
+    assert palette_fit.passing({})  # a row scored before either gate existed

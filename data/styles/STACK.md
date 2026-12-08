@@ -37,6 +37,17 @@ grey one the first): a map's own ramp carries its stops' blends, duller than the
 `chroma` (`0` to `1`, off when absent) then moves each sample's chroma that share toward
 its group's at its lightness, lightness and hue kept, undoing what the layers dulled
 (item 136: 135's oranges, brown at 0.45 to 0.68 of the target's chroma, read 0.83 to 0.98).
+`p90` (off when absent, in `(median, 1)`) is the light end: above the median the curve's
+lightness goes through a monotone remap carrying the picture's 90th percentile there,
+slope 1 at the median and the median and p10 re-solved with it, so a mode whose lights
+stop short (no cream) has its brightest structure lifted; it only lifts (a frame already
+that bright is left alone) and its mean rise is held within 3x, so a frame with nothing
+bright to lift is left short, not flattened (item 137: grain_fans in Cobalt Furnace, p90 0.59 to 0.76 at 1280).
+`split` (off when absent; needs `ramps` of two groups) draws a one-hue frame in both:
+`{"channel": <a field of the frame's own view>, "share": s,
+"soft": 0.05, "invert": false}` sends the frame's top `s` of that channel by rank (no
+channel: of the toned lightness) to the second ramp, a `soft` band in rank either side
+(item 137: `de`, the far ground in the target's blue, as Cobalt Furnace draws it).
 
 A **paint** is `{"rgb": "#rrggbb"}` or `{"palette": t}`, a position on whatever map the
 render was given; the second keeps a style in key with every palette.

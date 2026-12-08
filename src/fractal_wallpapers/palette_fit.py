@@ -53,6 +53,9 @@ STAGES = {"draft": ((640, 360), 1), "redraw": ((1280, 720), 2), "final": ((2560,
 #: The share of planned locations taken from the mode's own keeps (nudged), the rest
 #: from the published records' seats.
 KEEP_SHARE = 0.3
+#: A published seat whose spiral probability is above this is not planned from (0.2
+#: passes over about 16% of the published seats; the probe's verdict alone, 10%).
+MAX_P_SPIRAL = 0.2
 #: Seats narrower than this are skipped (deep zoom is not a custom mode's).
 MIN_WIDTH = 1e-6
 #: How many drafts the map correction reads.
@@ -65,6 +68,19 @@ TINT_HUES = 0.7
 #: `/tone/chroma` for a target of two hues (item 136: 1.0 restores the target's chroma at
 #: each lightness; the lighting stays in the lightness, which the pass keeps).
 CHROMA = 1.0
+#: How a mode of one hue is split between a target's two (`split_spec`): `none`, or by
+#: `de` (the ground far from the set in the smaller hue), `near` (the set's near field in
+#: it), `smooth` (the smooth count's top share in it) or `lightness` (the lighter hue on
+#: the lit side)...
+SPLITS = ("none", "de", "near", "smooth", "lightness")
+#: ...`auto` taking this one (item 137's trial)...
+SPLIT_AUTO = "de"
+#: ...over a band this wide either side in rank...
+SPLIT_SOFT = 0.05
+#: ...and with this tint: a sample on the other hue's side starts in the mode's own.
+TINT_SPLIT = 0.9
+#: The highest light end a recipe asks for: the engine's `p90` lies inside (median, 1).
+P90_CEILING = 0.995
 #: How the recipe's map is drawn: `auto` (by the target's hue groups), `picture` or
 #: `recolour` (the module docstring's step 2).
 MAPS = ("auto", "picture", "recolour")
@@ -105,8 +121,25 @@ def same_place(a: dict[str, Any], b: dict[str, Any]) -> bool:
     )
 
 
+def spiral_keys(stamp: str) -> set[str]:
+    """A published record's seats a classic spiral dominates: the spiral probe's verdict,
+    or `p_spiral` above `MAX_P_SPIRAL` (Matt, item 137: spirals are less interesting)."""
+    from fractal_wallpapers.curation import tentative
+
+    try:
+        rows = tentative.read_rows(stamp)
+    except tentative.TentativeRefused:
+        return set()
+    return {
+        str(row["key"])
+        for row in rows
+        if row.get("spiral") is True or float(row.get("p_spiral") or 0.0) > MAX_P_SPIRAL
+    }
+
+
 def published_seats() -> list[dict[str, Any]]:
-    """Every published record's seats as locations, de-duplicated, sorted by key."""
+    """Every published record's seats as locations, de-duplicated, sorted by key; a seat
+    a spiral dominates (`spiral_keys`) is passed over."""
     from fractal_wallpapers.curation import tentative
 
     seen, out = set(), []
@@ -114,8 +147,9 @@ def published_seats() -> list[dict[str, Any]]:
         recipes = tentative.gallery_dir(stamp) / "recipes.jsonl"
         if not recipes.is_file():
             continue
+        spirals = spiral_keys(stamp)
         for row in read_jsonl(recipes):
-            if row["key"] in seen:
+            if row["key"] in seen or str(row["key"]) in spirals:
                 continue
             seen.add(row["key"])
             recipe = row["recipe"]
@@ -223,10 +257,15 @@ def make_recipe(
     chroma: float | None = None,
     extra_sets: dict[str, Any] | None = None,
     knobs: dict[str, float] | None = None,
+    highlights: bool = True,
+    split: str = "auto",
 ) -> dict[str, Any]:
     """The uncorrected recipe (step 2): its map written into `folder/maps/`. A `tint` or
     `chroma` of None takes the target's default (`TINT` or `TINT_HUES`; `CHROMA` for two
-    hues, else none); a `chroma` above 0 brings the target's ramps whatever its hues."""
+    hues, else none); a `chroma` above 0 brings the target's ramps whatever its hues.
+    `highlights` sets `/tone/p90` to the target's; a mode of one hue in a target of two
+    gets `/tone/split` (`split_spec`, `split` naming its kind, `auto` taking `SPLIT_AUTO`)
+    and the tint `TINT_SPLIT`."""
     from fractal_wallpapers import colour_match, styles
 
     if map_kind not in MAPS:
@@ -243,6 +282,7 @@ def make_recipe(
         written = colour_match.map_from_picture(target, f"{folder.name}_m0")
     colour_match.write_map(written, maps)
     sets: dict[str, Any] = tone_sets(target)
+    tint_given = tint
     if tint is None:
         tint = TINT_HUES if hues > 1 else TINT
     if chroma is None:
@@ -254,6 +294,19 @@ def make_recipe(
         sets["/tone/tint"] = tint
         if recolour and hues > 1 and own_hues > 1:
             sets["/tone/tint_hues"] = True
+    if highlights:
+        # The engine takes a p90 inside (median, 1): one lit to white is held just under.
+        light = round(min(styles.tones(target)["p90"], P90_CEILING), 3)
+        if light > sets["/tone/median"]:
+            sets["/tone/p90"] = light
+    split = SPLIT_AUTO if split == "auto" else split
+    if split not in SPLITS:
+        raise ValueError(f"split is one of {', '.join(SPLITS)}, not {split!r}")
+    split_kind = split if hues > 1 and own_hues == 1 and split != "none" else None
+    if split_kind:
+        sets.setdefault("/tone/ramps", colour_match.tone_ramps(target))
+        sets["/tone/split"] = split_spec(split_kind, sets["/tone/ramps"], target)
+        sets["/tone/tint"] = TINT_SPLIT if tint_given is None else tint
     if accents:
         sets.update(dict(colour_match.recoloured_paints(document["style"], target)))
     sets.update(extra_sets or {})
@@ -265,10 +318,31 @@ def make_recipe(
         "map": "recolour" if recolour else "picture",
         "target_hues": hues,
         "map_hues": own_hues,
+        "split": split_kind,
         "accents": accents,
         "sets": sets,
         "knobs": knobs or {},
     }
+
+
+def split_spec(kind: str, ramps: list, target: Path) -> dict[str, Any]:
+    """The engine's `/tone/split` for a mode of one hue in `target`'s two (`ramps` the
+    target's, the larger hue group first): the second (smaller) group's share of the
+    target's chromatic pixels goes to the side `kind` names (`SPLITS`)."""
+    from fractal_wallpapers import colour_match
+
+    share = colour_match.hue_groups(colour_match.picture_lab(target))[1]["share"]
+    spec: dict[str, Any] = {"share": share, "soft": SPLIT_SOFT}
+    if kind == "lightness":
+        middle = [sorted(p[0] for p in ramp)[len(ramp) // 2] for ramp in ramps[:2]]
+        if middle[1] < middle[0]:
+            spec["invert"] = True
+        return spec
+    field = {"kind": "smooth"} if kind == "smooth" else {"kind": "de"}
+    spec["channel"] = {"field": field}
+    if kind == "near":
+        spec["invert"] = True
+    return spec
 
 
 def library_map(name: str) -> Path:
@@ -314,6 +388,7 @@ def draw_one(job: tuple) -> dict[str, Any]:
     scored["presence"] = colour_match.group_presence(output, target)
     scored["groups"] = colour_match.group_scores(output, target)
     scored["vivid"] = colour_match.vivid(scored["groups"])
+    scored["ends"] = colour_match.ends(output, target)
     return {
         **base,
         "status": "ok",
@@ -371,19 +446,30 @@ def mean_scores(results: list[dict[str, Any]]) -> dict[str, float]:
     out["presence_min"] = round(sum(min(m["presence"]) for m in ok) / len(ok), 2)
     out["chroma_min"] = round(sum(min(g["chroma"] for g in m["groups"]) for m in ok) / len(ok), 2)
     out["vivid"] = round(sum(m["vivid"] for m in ok) / len(ok), 2)
+    ranged = [m["ends"] for m in ok if "ends" in m]
+    if ranged:
+        for end in ("light", "dark"):
+            out[end] = round(sum(e[end] for e in ranged) / len(ranged), 2)
+        out["ranged"] = round(sum(e["ranged"] for e in ranged) / len(ranged), 2)
     out["drafts"] = len(ok)
     return out
 
 
+def passing(match: dict[str, Any]) -> bool:
+    """A draft every gate passes: each hue vivid and present, and both ends reached."""
+    return bool(match.get("vivid", True) and match.get("ends", {}).get("ranged", True))
+
+
 def sheets(folder: Path, results: list[dict[str, Any]], per_sheet: int = 24) -> list[Path]:
-    """The drafts passing `colour_match.vivid` best-first (by score), then the rest,
-    `per_sheet` to a sheet, each captioned (`c` the least vivid group's chroma ratio,
-    `DULL` a draft that fails)."""
-    from fractal_wallpapers import style_sheet
+    """The drafts passing every gate (`passing`: `colour_match.vivid` and `ends`)
+    best-first (by score), then the rest, `per_sheet` to a sheet, each captioned (`c` the
+    least vivid group's chroma ratio, `DULL` a draft that fails it, `NO LIGHT` or
+    `NO DARK` one missing an end)."""
+    from fractal_wallpapers import colour_match, style_sheet
 
     ok = sorted(
         (r for r in results if r["status"] == "ok"),
-        key=lambda r: (not r["match"].get("vivid", True), r["match"]["score"]),
+        key=lambda r: (not passing(r["match"]), r["match"]["score"]),
     )
     out = []
     for start in range(0, len(ok), per_sheet):
@@ -399,6 +485,11 @@ def sheets(folder: Path, results: list[dict[str, Any]], per_sheet: int = 24) -> 
                 else ""
             )
             + ("" if r["match"].get("vivid", True) else " DULL")
+            + "".join(
+                f" NO {end.upper()}"
+                for end in ("light", "dark")
+                if r["match"].get("ends", {}).get(end, 1.0) < colour_match.ENDS
+            )
             for r in chunk
         ]
         pictures = [folder / r["stage"] / r["picture"] for r in chunk]
@@ -423,6 +514,8 @@ def run(
     gain: float = 0.6,
     extra_sets: dict[str, Any] | None = None,
     knobs: dict[str, float] | None = None,
+    highlights: bool = True,
+    split: str = "auto",
     log=print,
 ) -> dict[str, Any]:
     """Steps 1 to 4 into `folder`; the finished recipe and the drafts' mean scores."""
@@ -446,6 +539,8 @@ def run(
         chroma=chroma,
         extra_sets=extra_sets,
         knobs=knobs,
+        highlights=highlights,
+        split=split,
     )
     # A set or knob that names nothing refuses here, before any draft is drawn.
     styles.spec_of(

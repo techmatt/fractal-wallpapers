@@ -341,6 +341,29 @@ def vivid(scores: list[dict[str, float]]) -> bool:
     return all(g["chroma"] >= VIVID and g["share"] >= PRESENT for g in scores)
 
 
+#: A drawn frame has a light (dark) end when its share of pixels at least as light as the
+#: target's 90th percentile (as dark as its 10th) is at least this share of the target's
+#: 10% (`ends`; item 137: 136's grain_fans in Cobalt Furnace, its cream missing, read
+#: 0.1 to 0.3 light, the target 1).
+ENDS = 0.5
+
+
+def ends(picture: Path, target: Path) -> dict[str, float]:
+    """Whether `picture` reaches `target`'s light and dark ends: `light` is the share of
+    its pixels at least as light (CIELAB `L*`) as the target's 90th percentile over the
+    target's own 10%, `dark` the share at most as light as its 10th over 10%; 1 is the
+    target's, near 0 an end the picture never reaches (a frame with no cream, or no
+    shadow). `ranged` is both at least `ENDS`."""
+    import numpy as np
+
+    wanted, drawn = picture_lab(target)[:, 0], picture_lab(picture)[:, 0]
+    low, high = np.percentile(wanted, [10, 90])
+    light = float((drawn >= high).mean()) / max(float((wanted >= high).mean()), 1e-9)
+    dark = float((drawn <= low).mean()) / max(float((wanted <= low).mean()), 1e-9)
+    out = {"light": round(light, 2), "dark": round(dark, 2)}
+    return {**out, "ranged": bool(light >= ENDS and dark >= ENDS)}
+
+
 def oklab_of(rgb8):
     """OKLab of sRGB8 colours, an `(…, 3)` array (the engine's tint reads OKLab)."""
     import numpy as np

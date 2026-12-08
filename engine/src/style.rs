@@ -179,7 +179,61 @@ pub struct Tone {
     /// keeps what fits. `0` changes nothing. Absent: no chroma pass.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chroma: Option<f64>,
+    /// The target 90th-percentile lightness, above the median: the light end. The curve
+    /// below the median is left as `median` and `p10` solved it; above it the lightness
+    /// goes through a monotone remap ([`highlight`]) carrying the picture's 90th
+    /// percentile here, so a mode whose lights stop short of a target's (a frame with no
+    /// cream) has its brightest structure lifted, the median and p10 kept. It only
+    /// lifts: a frame whose lights already reach the target keeps its own. The remap is
+    /// smooth at the median (slope 1 there, no kink) and its mean slope from the median
+    /// to the 90th percentile is held within [`HIGHLIGHT_LIMIT`] times the even one: a
+    /// frame with nothing bright enough to lift that far gets the most the limit allows,
+    /// not flat patches of white. Absent: no remap.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p90: Option<f64>,
+    /// With [`Tone::ramps`] of two groups, draw a one-hue frame in both: each sample's
+    /// tint and chroma pass read the second ramp where a channel of the stack is in the
+    /// frame's top `share`, else the first ([`Split`]). Absent: each sample's group goes
+    /// by its own hue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split: Option<Split>,
 }
+
+/// Which of a tone's two ramps ([`Tone::ramps`]) each sample is tinted toward, by the
+/// structure of the frame rather than the sample's own hue: a frame drawn in one hue
+/// has no second hue to sort by, so one channel's rank carries the second. The samples
+/// in the frame's top `share` of the channel take the second ramp, the rest the first,
+/// over a soft band of `soft` either side in rank, so the two read as two materials
+/// (the set's filigree against its far ground, under `de`) or two lights (the lit
+/// against the shadowed, with no channel) rather than as noise. A channel is read by
+/// rank: its own transform has no effect, and a sample where it is undefined (an orbit
+/// that never escaped, for an exterior field) ranks below every defined one.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Split {
+    /// The channel ranked: a field of the frame's own view (`de`, `smooth`, ...).
+    /// Absent: the sample's lightness after the tone curve.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<Source>,
+    /// The share of the frame's samples drawn in the second ramp, in `(0, 1)`.
+    pub share: f64,
+    /// Half the width in rank of the band over which a sample goes from one ramp to the
+    /// other, in `[0, 0.5]`.
+    #[serde(default = "split_soft")]
+    pub soft: f64,
+    /// Rank from the other end: the bottom `share` takes the second ramp.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub invert: bool,
+}
+
+fn split_soft() -> f64 {
+    0.05
+}
+
+/// How far [`Tone::p90`]'s remap may steepen the lightness between the median and the
+/// 90th percentile, as a mean slope against the even 1; past it the light end is left
+/// short.
+pub(crate) const HIGHLIGHT_LIMIT: f64 = 3.0;
 
 /// The log-density curve [`Tone::log_density`] lays on a luminance in `[0, 1]`:
 /// `ln(1 + k·Y) / ln(1 + k)`, which fixes 0 and 1 and lifts everything between.
@@ -1512,6 +1566,18 @@ impl Style {
                     self.name
                 ));
             }
+            if tone
+                .p90
+                .is_some_and(|p90| !(p90 > tone.median && p90 < 1.0))
+            {
+                return Err(format!(
+                    "style '{}': tone p90 is a lightness in (median, 1)",
+                    self.name
+                ));
+            }
+            if let Some(split) = &tone.split {
+                self.validate_split(split)?;
+            }
         }
         for pass in &self.post {
             pass.validate()
@@ -1844,6 +1910,41 @@ impl Style {
         Ok(())
     }
 
+    /// A tone's [`Split`]: two ramps to split between, a share and a band inside their
+    /// ranges, and a channel the frame gathers (a field of its own view, or one a layer
+    /// reads).
+    fn validate_split(&self, split: &Split) -> Result<(), String> {
+        let ramps = self
+            .tone
+            .as_ref()
+            .and_then(|tone| tone.ramps.as_ref())
+            .map_or(0, Vec::len);
+        if ramps < 2 {
+            return Err(format!(
+                "style '{}': a tone split needs tone ramps of two groups",
+                self.name
+            ));
+        }
+        if !(split.share > 0.0 && split.share < 1.0) || !(0.0..=0.5).contains(&split.soft) {
+            return Err(format!(
+                "style '{}': a tone split's share is in (0, 1) and its soft in [0, 0.5]",
+                self.name
+            ));
+        }
+        if let Some(channel) = &split.channel {
+            // Only a field of the frame's own view: `fields()` gathers it whatever the
+            // layers draw, where a channel only a layer reads is gone once that layer is
+            // dropped (opacity 0), and the layer channels tried split into stripes or speckle.
+            if !matches!(channel.key(), Key::Field(_)) {
+                return Err(format!(
+                    "style '{}': a tone split reads a field of the frame's own view",
+                    self.name
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Every field a layer reads, once each, in first-use order.
     fn fields(&self) -> Vec<FieldSpec> {
         let mut fields = vec![FieldSpec::Smooth];
@@ -1870,7 +1971,15 @@ impl Style {
                 take(field);
             }
         }
+        if let Some(Key::Field(field)) = self.split_channel().map(Source::key) {
+            take(field);
+        }
         fields
+    }
+
+    /// The channel a tone's [`Split`] ranks, when it ranks one.
+    fn split_channel(&self) -> Option<&Source> {
+        self.tone.as_ref()?.split.as_ref()?.channel.as_ref()
     }
 
     /// Every view a layer reads through, once each, with its fields in first-use order.
@@ -2898,7 +3007,10 @@ pub struct Measures {
     layers: Vec<Measured>,
     warps: Vec<Option<Spend>>,
     masks: Vec<Option<Stretch>>,
-    tone: Option<(f64, f64)>,
+    tone: Option<Curve>,
+    /// A tone [`Split`]'s band in its channel's (or the lightness's) rank keys: the
+    /// values at ranks `1 − share ∓ soft`.
+    split: Option<[f64; 2]>,
     /// Share of the measured frame's samples whose orbit never escaped.
     pub interior_fraction: f64,
 }
@@ -2907,8 +3019,57 @@ impl Measures {
     /// The tone curve `(b, g)` of `L ↦ b + (1 − b)·L^g` the measured frame needed;
     /// `None` without a `tone`, or when the frame already met it.
     pub fn tone_curve(&self) -> Option<(f64, f64)> {
-        self.tone
+        self.tone.map(|curve| (curve.b, curve.g))
     }
+}
+
+/// The tone curve a frame was measured to need: `L ↦ b + (1 − b)·L^g`, then, with a
+/// [`Tone::p90`], the light end's remap ([`highlight`]) on its knots `[m, x, t]`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Curve {
+    b: f64,
+    g: f64,
+    high: Option<[f64; 3]>,
+}
+
+impl Curve {
+    fn lightness(&self, l: f64) -> f64 {
+        let base = (self.b + (1.0 - self.b) * l.powf(self.g)).clamp(0.0, 1.0);
+        self.high.map_or(base, |knots| highlight(base, knots))
+    }
+}
+
+/// [`Tone::p90`]'s remap of a lightness `l` on knots `[m, x, t]`: below the median `m`
+/// unchanged; above it a monotone cubic through `(m, m)`, `(x, t)` and `(1, 1)`, slope 1
+/// at `m` (so the curve has no kink there), the slope at `x` the harmonic mean of the
+/// two sides' and at 1 its last side's, which keeps it monotone while `(t − m)/(x − m)`
+/// is within [`HIGHLIGHT_LIMIT`] (the solve holds it there).
+pub(crate) fn highlight(l: f64, [m, x, t]: [f64; 3]) -> f64 {
+    if l <= m {
+        return l;
+    }
+    let rise = (t - m) / (x - m);
+    let last = (1.0 - t) / (1.0 - x);
+    let at_x = if rise > 0.0 && last > 0.0 {
+        2.0 * rise * last / (rise + last)
+    } else {
+        0.0
+    };
+    let hermite = |x0: f64, x1: f64, y0: f64, y1: f64, d0: f64, d1: f64, l: f64| {
+        let h = x1 - x0;
+        let s = (l - x0) / h;
+        let (s2, s3) = (s * s, s * s * s);
+        (2.0 * s3 - 3.0 * s2 + 1.0) * y0
+            + (s3 - 2.0 * s2 + s) * h * d0
+            + (3.0 * s2 - 2.0 * s3) * y1
+            + (s3 - s2) * h * d1
+    };
+    let out = if l <= x {
+        hermite(m, x, m, t, 1.0, at_x, l)
+    } else {
+        hermite(x, 1.0, t, 1.0, at_x, last, l.min(1.0))
+    };
+    out.clamp(0.0, 1.0)
 }
 
 /// The measure half over gathered channels: every layer's frame-wide statistic, once.
@@ -2961,8 +3122,61 @@ fn measure_layers(style: &Style, channels: &Channels) -> Measures {
         warps,
         masks,
         tone: None,
+        // A split on a channel is measured here; on the lightness, after the curve.
+        split: style
+            .tone
+            .as_ref()
+            .and_then(|tone| tone.split.as_ref())
+            .and_then(|split| {
+                let channel = split.channel.as_ref()?;
+                let lane = channels.lane(channel.key());
+                split_band(lane.iter().map(|&v| v as f64), lane.len(), split)
+            }),
         interior_fraction: channels.interior_fraction,
     }
+}
+
+/// A [`Split`]'s rank key for one value: undefined below every defined value, then
+/// negated when the split ranks from the other end.
+fn split_key(value: f64, split: &Split) -> f64 {
+    let key = if value.is_finite() {
+        value
+    } else {
+        f64::NEG_INFINITY
+    };
+    if split.invert { -key } else { key }
+}
+
+/// A [`Split`]'s band over a frame's values: the keys at ranks `1 − share − soft` and
+/// `1 − share + soft`, read on at most a million evenly strided values.
+fn split_band(values: impl Iterator<Item = f64>, len: usize, split: &Split) -> Option<[f64; 2]> {
+    let stride = (len / 1_000_000).max(1);
+    let mut keys: Vec<f64> = values
+        .step_by(stride)
+        .map(|v| split_key(v, split))
+        .collect();
+    if keys.is_empty() {
+        return None;
+    }
+    let last = keys.len() - 1;
+    let mut at = |rank: f64| {
+        let index = ((rank.clamp(0.0, 1.0) * last as f64).round() as usize).min(last);
+        *keys.select_nth_unstable_by(index, f64::total_cmp).1
+    };
+    let low = at(1.0 - split.share - split.soft);
+    let high = at(1.0 - split.share + split.soft);
+    Some([low, high])
+}
+
+/// How far into the second ramp a value sits against a [`Split`]'s band: 0 below it,
+/// 1 above, smoothstepped between (a step where the band has no width).
+fn split_side(value: f64, split: &Split, [low, high]: [f64; 2]) -> f64 {
+    let key = split_key(value, split);
+    if !low.is_finite() || !high.is_finite() || !key.is_finite() || high <= low {
+        return if key >= high { 1.0 } else { 0.0 };
+    }
+    let s = ((key - low) / (high - low)).clamp(0.0, 1.0);
+    s * s * (3.0 - 2.0 * s)
 }
 
 /// The samples half: a pure function of one sample's channels and the measures, so a
@@ -3229,11 +3443,39 @@ fn measured_from(
                 view.sample_width() as usize,
                 view.supersample as usize,
             );
-            tinted(tone_applied(lifted, measures.tone), tone, colormap)
+            let toned = tone_applied(lifted, measures.tone);
+            if let Some(split) = tone.split.as_ref().filter(|split| split.channel.is_none()) {
+                measures.split =
+                    split_band(toned.iter().map(|&rgb| lightness(rgb)), toned.len(), split);
+            }
+            let sides = sides_of(tone, channels, &toned, measures.split);
+            tinted(toned, tone, colormap, sides.as_deref())
         }
         None => linear,
     };
     Ok((measures, linear))
+}
+
+/// Each sample's side of a tone's [`Split`] (0 the first ramp, 1 the second), from its
+/// channel's lane or the toned sample's lightness; `None` without a split.
+fn sides_of(
+    tone: &Tone,
+    channels: &Channels,
+    toned: &[[f64; 3]],
+    band: Option<[f64; 2]>,
+) -> Option<Vec<f64>> {
+    let (split, band) = (tone.split.as_ref()?, band?);
+    Some(match &split.channel {
+        Some(channel) => channels
+            .lane(channel.key())
+            .par_iter()
+            .map(|&v| split_side(v as f64, split, band))
+            .collect(),
+        None => toned
+            .par_iter()
+            .map(|&rgb| split_side(lightness(rgb), split, band))
+            .collect(),
+    })
 }
 
 /// Iterate `view` once and composite the style's stack, sample by sample.
@@ -3411,10 +3653,21 @@ impl Measures {
             }
         }
         out.push(self.tone.is_some() as u8);
-        let (b, g) = self.tone.unwrap_or((0.0, 0.0));
+        let (b, g) = self.tone_curve().unwrap_or((0.0, 0.0));
         out.extend_from_slice(&b.to_le_bytes());
         out.extend_from_slice(&g.to_le_bytes());
         out.extend_from_slice(&self.interior_fraction.to_le_bytes());
+        // The light end's knots and a split's band follow only where a tone asked for
+        // them, so the measures of every other stack are the bytes they always were.
+        let high = self.tone.and_then(|curve| curve.high);
+        if high.is_some() || self.split.is_some() {
+            for values in [high.map(|h| h.to_vec()), self.split.map(|s| s.to_vec())] {
+                out.push(values.is_some() as u8);
+                for value in values.unwrap_or_default() {
+                    out.extend_from_slice(&value.to_le_bytes());
+                }
+            }
+        }
         out
     }
 
@@ -3490,14 +3743,31 @@ impl Measures {
         let toned = bytes.u8()? != 0;
         let (b, g) = (bytes.f64()?, bytes.f64()?);
         let interior_fraction = bytes.f64()?;
+        let (mut high, mut split) = (None, None);
+        if !bytes.rest.is_empty() {
+            if bytes.u8()? == 1 {
+                high = Some([bytes.f64()?, bytes.f64()?, bytes.f64()?]);
+            }
+            if bytes.u8()? == 1 {
+                split = Some([bytes.f64()?, bytes.f64()?]);
+            }
+        }
         if !bytes.rest.is_empty() {
             return Err("measures: bytes are left over after the last statistic".into());
+        }
+        let tone = &style.tone;
+        if high.is_some() && !tone.as_ref().is_some_and(|tone| tone.p90.is_some()) {
+            return Err("measures: a light end's knots do not fit the stack's tone".into());
+        }
+        if split.is_some() && !tone.as_ref().is_some_and(|tone| tone.split.is_some()) {
+            return Err("measures: a split's band does not fit the stack's tone".into());
         }
         Ok(Measures {
             layers,
             warps,
             masks,
-            tone: toned.then_some((b, g)),
+            tone: toned.then_some(Curve { b, g, high }),
+            split,
             interior_fraction,
         })
     }
@@ -3548,11 +3818,11 @@ pub(crate) fn paint_window(
     let channels = gather(view, family, maxiter, style, window);
     let linear = composite(view, style, colormap, &channels, measures);
     let linear = match &style.tone {
-        Some(tone) => tinted(
-            tone_applied(lift(linear, tone), measures.tone),
-            tone,
-            colormap,
-        ),
+        Some(tone) => {
+            let toned = tone_applied(lift(linear, tone), measures.tone);
+            let sides = sides_of(tone, &channels, &toned, measures.split);
+            tinted(toned, tone, colormap, sides.as_deref())
+        }
         None => linear,
     };
     Ok(coloring::toned(linear, palette))
@@ -3694,21 +3964,20 @@ const TONE_SETTLED: f64 = 0.001;
 /// How many times the curve is re-solved against the picture it makes.
 const TONE_REFINEMENTS: usize = 3;
 
-/// One sample through the tone curve `L ↦ b + (1 − b)·L^g`, its hue and chroma kept.
-fn tone_sample(rgb: [f64; 3], b: f64, g: f64) -> [f64; 3] {
-    let curve = |l: f64| (b + (1.0 - b) * l.powf(g)).clamp(0.0, 1.0);
+/// One sample through the tone curve ([`Curve`]), its hue and chroma kept.
+fn tone_sample(rgb: [f64; 3], curve: &Curve) -> [f64; 3] {
     let l = lightness(rgb);
     let before = luminance_of(l);
     if before <= 0.0 {
-        return [luminance_of(curve(0.0)); 3];
+        return [luminance_of(curve.lightness(0.0)); 3];
     }
-    let scale = luminance_of(curve(l)) / before;
+    let scale = luminance_of(curve.lightness(l)) / before;
     rgb.map(|c| c.clamp(0.0, 1.0) * scale)
 }
 
-/// The **picture's** median and 10th-percentile lightness: each output pixel the mean
-/// of its `ss × ss` block of samples in linear light (each sample through the curve
-/// `(b, g)` first, when one is given), read on every `stride`-th pixel.
+/// The **picture's** median, 10th- and 90th-percentile lightness: each output pixel the
+/// mean of its `ss × ss` block of samples in linear light (each sample through the
+/// curve first, when one is given), read on every `stride`-th pixel.
 ///
 /// The block mean stands in for the resample's Lanczos filter: the percentiles of the
 /// two agree to the third decimal, and the mean is a few additions a pixel.
@@ -3716,8 +3985,8 @@ fn picture_percentiles(
     linear: &[[f64; 3]],
     width: usize,
     ss: usize,
-    curve: Option<(f64, f64)>,
-) -> Option<(f64, f64)> {
+    curve: Option<&Curve>,
+) -> Option<(f64, f64, f64)> {
     let ss = ss.max(1);
     let out_width = width / ss;
     let pixels = if out_width == 0 {
@@ -3736,7 +4005,7 @@ fn picture_percentiles(
                 let start = (row * ss + dy) * width + col * ss;
                 for &rgb in &linear[start..start + ss] {
                     let rgb = match curve {
-                        Some((b, g)) => tone_sample(rgb, b, g),
+                        Some(curve) => tone_sample(rgb, curve),
                         None => rgb.map(|c| c.clamp(0.0, 1.0)),
                     };
                     for k in 0..3 {
@@ -3755,7 +4024,9 @@ fn picture_percentiles(
     let median = *sampled.select_nth_unstable_by(middle, f64::total_cmp).1;
     let tenth = sampled.len() / 10;
     let p10 = *sampled.select_nth_unstable_by(tenth, f64::total_cmp).1;
-    Some((median, p10))
+    let ninetieth = (sampled.len() * 9 / 10).min(sampled.len() - 1);
+    let p90 = *sampled.select_nth_unstable_by(ninetieth, f64::total_cmp).1;
+    Some((median, p10, p90))
 }
 
 /// Measure the **picture's** lightness and carry it to the tone's targets.
@@ -3803,44 +4074,96 @@ fn lift(linear: Vec<[f64; 3]>, tone: &Tone) -> Vec<[f64; 3]> {
     }
 }
 
-/// The curve `(b, g)` carrying a lifted frame's picture to the tone's targets, or
-/// `None` where the frame has no picture or already meets them.
-fn tone_of(linear: &[[f64; 3]], tone: &Tone, width: usize, ss: usize) -> Option<(f64, f64)> {
-    let (median, p10) = picture_percentiles(linear, width, ss, None)?;
+/// The curve carrying a lifted frame's picture to the tone's targets, or `None` where
+/// the frame has no picture or already meets them.
+///
+/// With a [`Tone::p90`] the light end's remap is solved on the base curve's picture
+/// ([`highlight_of`]), and the refinements then move all three aims together, since the
+/// remap lifts samples a pixel's block averages with others below the median.
+fn tone_of(linear: &[[f64; 3]], tone: &Tone, width: usize, ss: usize) -> Option<Curve> {
+    let (median, p10, _) = picture_percentiles(linear, width, ss, None)?;
     let (mut b, mut g) = tone_curve(median, p10, tone);
+    let solve_high = |b: f64, g: f64, aim: Option<f64>| {
+        aim.and_then(|aim| highlight_of(linear, width, ss, Curve { b, g, high: None }, aim))
+    };
+    let mut high = solve_high(b, g, tone.p90);
     if ss > 1 {
         let mut aim = tone.clone();
-        for _ in 0..TONE_REFINEMENTS {
-            let Some((got, got_low)) = picture_percentiles(linear, width, ss, Some((b, g))) else {
+        let rounds = match tone.p90 {
+            Some(_) => HIGHLIGHT_REFINEMENTS,
+            None => TONE_REFINEMENTS,
+        };
+        for _ in 0..rounds {
+            let curve = Curve { b, g, high };
+            let Some((got, got_low, got_high)) =
+                picture_percentiles(linear, width, ss, Some(&curve))
+            else {
                 break;
             };
             let low_miss = tone.p10.map_or(0.0, |target| target - got_low);
             let miss = tone.median - got;
-            if miss.abs() < TONE_SETTLED && low_miss.abs() < TONE_SETTLED {
+            // A light end already past the target is the frame's own (the remap only
+            // lifts): only one the remap is carrying is pulled back to it.
+            let high_miss = tone.p90.map_or(0.0, |target| match high {
+                Some(_) => target - got_high,
+                None => (target - got_high).max(0.0),
+            });
+            if miss.abs() < TONE_SETTLED
+                && low_miss.abs() < TONE_SETTLED
+                && high_miss.abs() < TONE_SETTLED
+            {
                 break;
             }
             aim.median = (aim.median + miss).clamp(0.01, 0.99);
             aim.p10 = aim
                 .p10
                 .map(|low| (low + low_miss).clamp(0.0, aim.median - 0.01));
+            aim.p90 = aim
+                .p90
+                .map(|top| (top + high_miss).clamp(aim.median + 0.01, 0.999));
             (b, g) = tone_curve(median, p10, &aim);
+            high = solve_high(b, g, aim.p90);
         }
     }
-    if b == 0.0 && (g - 1.0).abs() < 1e-9 {
+    if b == 0.0 && (g - 1.0).abs() < 1e-9 && high.is_none() {
         return None;
     }
-    Some((b, g))
+    Some(Curve { b, g, high })
+}
+
+/// How many times a tone with a [`Tone::p90`] is re-solved against the picture it makes:
+/// three aims moving together settle more slowly than two.
+const HIGHLIGHT_REFINEMENTS: usize = 6;
+
+/// The knots `[m, x, t]` of [`Tone::p90`]'s remap over the frame under the curve `base`:
+/// `m` and `x` the picture's median and 90th percentile under it and `t` the aim, held
+/// so the rise from `m` to `x` is within [`HIGHLIGHT_LIMIT`] of the even slope (and `t`
+/// below 1). `None` where the picture has no light end above its median to remap, or
+/// already reaches the aim: the remap only lifts.
+fn highlight_of(
+    linear: &[[f64; 3]],
+    width: usize,
+    ss: usize,
+    base: Curve,
+    aim: f64,
+) -> Option<[f64; 3]> {
+    let (m, _, x) = picture_percentiles(linear, width, ss, Some(&base))?;
+    if !(x > m + 1e-3 && x < 1.0 - 1e-3) || aim <= x {
+        return None;
+    }
+    let high = (m + (x - m) * HIGHLIGHT_LIMIT).min(1.0 - 1e-3);
+    Some([m, x, aim.min(high.max(x))])
 }
 
 /// A tone curve [`tone_of`] solved, laid on every sample; the samples untouched
 /// without one.
-fn tone_applied(linear: Vec<[f64; 3]>, curve: Option<(f64, f64)>) -> Vec<[f64; 3]> {
-    let Some((b, g)) = curve else {
+fn tone_applied(linear: Vec<[f64; 3]>, curve: Option<Curve>) -> Vec<[f64; 3]> {
+    let Some(curve) = curve else {
         return linear;
     };
     linear
         .into_par_iter()
-        .map(|rgb| tone_sample(rgb, b, g))
+        .map(|rgb| tone_sample(rgb, &curve))
         .collect()
 }
 
@@ -4010,6 +4333,18 @@ impl TintRamp {
         best
     }
 
+    /// The first two groups' `a`, `b` at an OKLab lightness mixed by a [`Split`]'s side:
+    /// 0 the first group's, 1 the second's.
+    pub(crate) fn between(&self, lightness: f64, side: f64) -> [f64; 2] {
+        let first = Self::read(&self.groups[0], lightness);
+        let second = Self::read(&self.groups[1], lightness);
+        let side = side.clamp(0.0, 1.0);
+        [
+            first[0] + (second[0] - first[0]) * side,
+            first[1] + (second[1] - first[1]) * side,
+        ]
+    }
+
     /// The chroma [`Tone::chroma`] moves a sample of OKLab `lab` toward: that of the
     /// group whose hue at its lightness is nearest its own.
     pub(crate) fn chroma_toward(&self, lab: [f64; 3]) -> f64 {
@@ -4069,11 +4404,22 @@ pub(crate) fn chroma_sample(rgb: [f64; 3], ramp: &TintRamp, amount: f64) -> [f64
     use crate::colormap::linear_srgb_to_oklab;
     let rgb = rgb.map(|c| c.clamp(0.0, 1.0));
     let lab = linear_srgb_to_oklab(rgb);
+    if lab[1].hypot(lab[2]) < TintRamp::GREY_SAMPLE {
+        return rgb;
+    }
+    chroma_to(rgb, ramp.chroma_toward(lab), amount)
+}
+
+/// A sample's OKLab chroma moved `amount` of the way to `wanted`, its lightness and hue
+/// kept, then scaled back toward grey only as far as the gamut needs; a sample below
+/// [`TintRamp::GREY_SAMPLE`] chroma, its hue noise, as it came.
+fn chroma_to(rgb: [f64; 3], wanted: f64, amount: f64) -> [f64; 3] {
+    let rgb = rgb.map(|c| c.clamp(0.0, 1.0));
+    let lab = crate::colormap::linear_srgb_to_oklab(rgb);
     let chroma = lab[1].hypot(lab[2]);
     if chroma < TintRamp::GREY_SAMPLE {
         return rgb;
     }
-    let wanted = ramp.chroma_toward(lab);
     let scale = (chroma + (wanted - chroma) * amount).max(0.0) / chroma;
     in_gamut(lab[0], lab[1] * scale, lab[2] * scale)
 }
@@ -4104,7 +4450,17 @@ fn in_gamut(l: f64, a: f64, b: f64) -> [f64; 3] {
 /// every sample, both reading the tone's own ramps where it gives them
 /// ([`Tone::ramps`]), else the map's; the samples as they are with neither, or both
 /// at 0.
-fn tinted(linear: Vec<[f64; 3]>, tone: &Tone, colormap: &Colormap) -> Vec<[f64; 3]> {
+///
+/// With a [`Split`]'s `sides` (one per sample, 0 the first ramp and 1 the second), both
+/// walk toward the two ramps' colour at the sample's lightness mixed by its side, and the
+/// chroma pass toward that mix's chroma, so a sample in the soft band between greys a
+/// little rather than taking a hue of neither.
+fn tinted(
+    linear: Vec<[f64; 3]>,
+    tone: &Tone,
+    colormap: &Colormap,
+    sides: Option<&[f64]>,
+) -> Vec<[f64; 3]> {
     let amount = tone.tint.filter(|&amount| amount > 0.0);
     let chroma = tone.chroma.filter(|&share| share > 0.0);
     if amount.is_none() && chroma.is_none() {
@@ -4115,6 +4471,25 @@ fn tinted(linear: Vec<[f64; 3]>, tone: &Tone, colormap: &Colormap) -> Vec<[f64; 
         None if tone.tint_hues == Some(true) => TintRamp::of_hues(colormap),
         None => TintRamp::of(colormap),
     };
+    if let Some(sides) = sides.filter(|_| ramp.groups.len() > 1) {
+        return linear
+            .into_par_iter()
+            .zip(sides.par_iter())
+            .map(|(rgb, &side)| {
+                let rgb = rgb.map(|c| c.clamp(0.0, 1.0));
+                let lab = crate::colormap::linear_srgb_to_oklab(rgb);
+                let [ta, tb] = ramp.between(lab[0], side);
+                let rgb = amount.map_or(rgb, |amount| {
+                    in_gamut(
+                        lab[0],
+                        lab[1] + (ta - lab[1]) * amount,
+                        lab[2] + (tb - lab[2]) * amount,
+                    )
+                });
+                chroma.map_or(rgb, |share| chroma_to(rgb, ta.hypot(tb), share))
+            })
+            .collect();
+    }
     linear
         .into_par_iter()
         .map(|rgb| {
@@ -4825,6 +5200,83 @@ mod tests {
         }
     }
 
+    /// A light end and a split are measured over the whole frame and carried in the
+    /// measures' bytes, so tiles stitch to the whole picture with either; a stack with
+    /// neither writes the bytes it always did (no trailing members).
+    #[test]
+    fn tiles_stitch_with_a_light_end_and_a_split() {
+        let ramps = r#"[[[0.3, 0.08, 0.06], [0.8, 0.05, 0.05]], [[0.2, -0.03, -0.1], [0.7, -0.02, -0.08]]]"#;
+        let map = Colormap::from_stops(
+            "ramp",
+            crate::colormap::Kind::Sequential,
+            &[(0.0, [40, 20, 10]), (1.0, [250, 200, 150])],
+        )
+        .unwrap();
+        let family = Family::Multibrot { degree: 2 };
+        for split in [
+            r#"{"channel": {"field": {"kind": "de"}}, "share": 0.3}"#,
+            r#"{"share": 0.3, "soft": 0.1, "invert": true}"#,
+        ] {
+            let style: Style = serde_json::from_str(&format!(
+                r#"{{"name": "x", "layers": [
+                    {{"kind": "palette", "channel": {{"field": {{"kind": "smooth"}}}}}}],
+                  "tone": {{"median": 0.4, "p10": 0.1, "p90": 0.85, "tint": 0.9,
+                            "chroma": 1.0, "ramps": {ramps}, "split": {split}}}}}"#
+            ))
+            .unwrap();
+            style.validate().unwrap();
+            let view = Viewport {
+                center: Complex::new(-0.7436, 0.1318),
+                width: 0.02,
+                out_width: 37,
+                out_height: 23,
+                supersample: 2,
+            };
+            let palette = Palette::default();
+            let whole = paint(&view, &family, 400, &style, &palette, &map).unwrap();
+            let expected = resample::downsample(
+                &whole.linear,
+                view.sample_width() as usize,
+                view.sample_height() as usize,
+                37,
+                23,
+                2,
+            );
+            let measured = measure(&view, &family, 400, &style, &map).unwrap();
+            assert!(measured.tone.is_some_and(|curve| curve.high.is_some()));
+            assert!(measured.split.is_some());
+            let measures = Measures::from_bytes(&measured.to_bytes(), &style).unwrap();
+            let mut stitched = vec![0u8; 37 * 23 * 3];
+            for (x, width) in [(0, 20), (20, 17)] {
+                let crop = Crop {
+                    x,
+                    y: 0,
+                    width,
+                    height: 23,
+                };
+                let rgb =
+                    tile(&view, &family, 400, &style, &palette, &map, &measures, crop).unwrap();
+                for row in 0..23 {
+                    let at = (row * 37 + x) * 3;
+                    stitched[at..at + width * 3]
+                        .copy_from_slice(&rgb[row * width * 3..(row + 1) * width * 3]);
+                }
+            }
+            assert_eq!(stitched, expected, "{split}");
+            // The bytes refuse a stack whose tone asked for neither.
+            let mut plain = style.clone();
+            if let Some(tone) = plain.tone.as_mut() {
+                (tone.p90, tone.split) = (None, None);
+            }
+            assert!(Measures::from_bytes(&measured.to_bytes(), &plain).is_err());
+            let bare = measure(&view, &family, 400, &plain, &map).unwrap();
+            assert_eq!(
+                bare.to_bytes().len(),
+                measured.to_bytes().len() - 1 - 24 - 1 - 16
+            );
+        }
+    }
+
     #[test]
     fn the_log_polar_view_at_one_turn_about_the_middle_draws_the_straight_view() {
         let straight = painted(None);
@@ -5501,13 +5953,15 @@ mod tests {
             tint_hues: None,
             ramps: None,
             chroma: None,
+            p90: None,
+            split: None,
         };
-        assert_eq!(tinted(frame.clone(), &tone, &map), frame);
+        assert_eq!(tinted(frame.clone(), &tone, &map, None), frame);
         let zero = Tone {
             tint: Some(0.0),
             ..tone.clone()
         };
-        assert_eq!(tinted(frame.clone(), &zero, &map), frame);
+        assert_eq!(tinted(frame.clone(), &zero, &map, None), frame);
         // Every tinted sample stays inside the gamut.
         let full = Tone {
             tint: Some(1.0),
@@ -5517,6 +5971,7 @@ mod tests {
             vec![[0.0, 0.0, 1.0], [0.0, 1.0, 0.0], [1.0; 3]],
             &full,
             &map,
+            None,
         ) {
             assert!(rgb.iter().all(|c| (0.0..=1.0).contains(c)), "{rgb:?}");
         }
@@ -5541,6 +5996,8 @@ mod tests {
                 tint_hues: None,
                 ramps: None,
                 chroma: None,
+                p90: None,
+                split: None,
             },
             width,
             1,
@@ -5565,11 +6022,208 @@ mod tests {
                 tint_hues: None,
                 ramps: None,
                 chroma: None,
+                p90: None,
+                split: None,
             },
             3,
             1,
         );
         assert!((warm[0][0] / warm[0][1] - 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_light_end_remap_is_smooth_at_the_median_and_monotone() {
+        let knots = [0.4, 0.6, 0.8];
+        assert_eq!(highlight(0.3, knots), 0.3);
+        assert_eq!(highlight(0.4, knots), 0.4);
+        assert!((highlight(0.6, knots) - 0.8).abs() < 1e-12);
+        assert!((highlight(1.0, knots) - 1.0).abs() < 1e-12);
+        let slope = (highlight(0.4 + 1e-7, knots) - 0.4) / 1e-7;
+        assert!((slope - 1.0).abs() < 1e-3, "{slope}");
+        for knots in [
+            [0.4, 0.6, 0.8],
+            [0.3, 0.5, 0.95],
+            [0.5, 0.8, 0.6],
+            [0.4, 0.5, 0.7],
+        ] {
+            let mut last = 0.0;
+            for k in 0..=2000 {
+                let l = highlight(k as f64 / 2000.0, knots);
+                assert!(l >= last - 1e-12, "{knots:?} at {k}: {l} < {last}");
+                last = l;
+            }
+        }
+    }
+
+    #[test]
+    fn a_p90_lifts_the_light_end_and_keeps_the_median_and_p10() {
+        // Greys evenly over lightness [0.05, 0.65]: median 0.35, p10 0.11, p90 0.59.
+        let greys: Vec<[f64; 3]> = (0..=1000)
+            .map(|k| [luminance_of(0.05 + 0.6 * k as f64 / 1000.0); 3])
+            .collect();
+        let width = greys.len();
+        let tone = Tone {
+            median: 0.35,
+            p10: Some(0.11),
+            log_density: None,
+            tint: None,
+            tint_hues: None,
+            ramps: None,
+            chroma: None,
+            p90: Some(0.8),
+            split: None,
+        };
+        let percentiles = |tone: &Tone| {
+            let out = toned(greys.clone(), tone, width, 1);
+            let light: Vec<f64> = out.iter().map(|&c| lightness(c)).collect();
+            // Order kept: the remap is monotone.
+            assert!(light.windows(2).all(|w| w[1] >= w[0] - 1e-9));
+            let at = |q: f64| light[(q * (light.len() - 1) as f64).round() as usize];
+            (at(0.5), at(0.1), at(0.9))
+        };
+        let (median, p10, p90) = percentiles(&tone);
+        assert!((median - 0.35).abs() < 0.003, "{median}");
+        assert!((p10 - 0.11).abs() < 0.003, "{p10}");
+        assert!((p90 - 0.8).abs() < 0.003, "{p90}");
+        // It only lifts: a target below the frame's own light end leaves it as the
+        // median and p10 put it.
+        let (_, _, own) = percentiles(&Tone {
+            p10: Some(0.11),
+            p90: None,
+            ..tone.clone()
+        });
+        let (_, _, kept) = percentiles(&Tone {
+            p90: Some(0.45),
+            ..tone.clone()
+        });
+        assert!((kept - own).abs() < 1e-9 && own > 0.45, "{kept} {own}");
+        // A target the limit cannot reach is left short, not forced: from the median
+        // 0.35 and a p90 of 0.59 the rise is held at three times the even slope.
+        let narrow: Vec<[f64; 3]> = (0..=1000)
+            .map(|k| [luminance_of(0.3 + 0.1 * k as f64 / 1000.0); 3])
+            .collect();
+        let short = toned(
+            narrow,
+            &Tone {
+                median: 0.35,
+                p10: None,
+                p90: Some(0.9),
+                ..tone.clone()
+            },
+            1001,
+            1,
+        );
+        let mut light: Vec<f64> = short.iter().map(|&c| lightness(c)).collect();
+        light.sort_by(f64::total_cmp);
+        let (held, ceiling) = (light[900], 0.35 + (0.39 - 0.35) * HIGHLIGHT_LIMIT);
+        assert!((held - ceiling).abs() < 0.005, "{held} {ceiling}");
+        // A p90 at or below the median, or at 1, refuses.
+        let style = |p90: f64| -> Style {
+            serde_json::from_str(&format!(
+                r#"{{"name": "x", "layers": [{{"kind": "palette",
+                    "channel": {{"field": {{"kind": "smooth"}}}}}}],
+                    "tone": {{"median": 0.5, "p90": {p90}}}}}"#
+            ))
+            .unwrap()
+        };
+        assert!(style(0.8).validate().is_ok());
+        assert!(style(0.5).validate().is_err() && style(1.0).validate().is_err());
+    }
+
+    #[test]
+    fn a_split_sends_its_share_to_the_second_ramp() {
+        use crate::colormap::{linear_srgb_to_oklab, oklab_to_linear_srgb};
+        let split = |share: f64, soft: f64, invert: bool| Split {
+            channel: None,
+            share,
+            soft,
+            invert,
+        };
+        // The top quarter of a channel's values takes the second ramp; inverted, the bottom.
+        let values: Vec<f64> = (0..1000).map(|k| k as f64).collect();
+        for (invert, top) in [(false, true), (true, false)] {
+            let split = split(0.25, 0.0, invert);
+            let band = split_band(values.iter().copied(), values.len(), &split).unwrap();
+            let sides: Vec<f64> = values
+                .iter()
+                .map(|&v| split_side(v, &split, band))
+                .collect();
+            let second = sides.iter().filter(|&&s| s >= 0.5).count();
+            assert!((second as f64 / 1000.0 - 0.25).abs() < 0.01, "{second}");
+            assert_eq!(sides[999] == 1.0, top);
+            // An undefined value ranks below every defined one.
+            assert_eq!(
+                split_side(f64::NAN, &split, band),
+                if invert { 1.0 } else { 0.0 }
+            );
+        }
+        // A soft band goes from one ramp to the other in order.
+        let soft = split(0.25, 0.1, false);
+        let band = split_band(values.iter().copied(), values.len(), &soft).unwrap();
+        let sides: Vec<f64> = values.iter().map(|&v| split_side(v, &soft, band)).collect();
+        assert!(sides.windows(2).all(|w| w[1] >= w[0]));
+        assert!(sides.iter().any(|&s| s > 0.1 && s < 0.9));
+        // Tinted, a grey on side 0 takes the first ramp's hue and on side 1 the second's.
+        let ramps = vec![
+            vec![[0.2, 0.12, 0.09], [0.8, 0.12, 0.09]],
+            vec![[0.2, -0.03, -0.1], [0.8, -0.03, -0.1]],
+        ];
+        let tone = Tone {
+            median: 0.5,
+            p10: None,
+            log_density: None,
+            tint: Some(1.0),
+            tint_hues: None,
+            ramps: Some(ramps.clone()),
+            chroma: Some(1.0),
+            p90: None,
+            split: Some(split(0.5, 0.0, false)),
+        };
+        let grey = oklab_to_linear_srgb([0.55, 0.0, 0.0]);
+        let map = Colormap::from_stops(
+            "ramp",
+            crate::colormap::Kind::Sequential,
+            &[(0.0, [0, 0, 0]), (1.0, [255, 255, 255])],
+        )
+        .unwrap();
+        let out = tinted(vec![grey; 2], &tone, &map, Some(&[0.0, 1.0]));
+        let (first, second) = (linear_srgb_to_oklab(out[0]), linear_srgb_to_oklab(out[1]));
+        assert!(first[1] > 0.1 && first[2] > 0.07, "{first:?}");
+        assert!(second[1] < 0.0 && second[2] < -0.08, "{second:?}");
+        assert!((first[0] - 0.55).abs() < 1e-6 && (second[0] - 0.55).abs() < 1e-6);
+        // A split needs two ramps, a share inside (0, 1), and a field of the frame's own view.
+        let style = |tone: serde_json::Value| {
+            serde_json::from_value::<Style>(serde_json::json!({
+                "name": "x",
+                "layers": [{"kind": "palette", "channel": {"field": {"kind": "smooth"}}}],
+                "tone": tone,
+            }))
+            .unwrap()
+            .validate()
+        };
+        let two = serde_json::to_value(&ramps).unwrap();
+        let ok = [
+            serde_json::json!({"share": 0.25}),
+            serde_json::json!({"share": 0.25, "channel": {"field": {"kind": "de"}}}),
+            serde_json::json!({"share": 0.25, "channel": {"field": {"kind": "smooth"}}}),
+        ];
+        for split in ok {
+            let tone = serde_json::json!({"median": 0.5, "ramps": two, "split": split});
+            assert!(style(tone).is_ok());
+        }
+        let refused = [
+            serde_json::json!({"median": 0.5, "ramps": [ramps[0]], "split": {"share": 0.25}}),
+            serde_json::json!({"median": 0.5, "split": {"share": 0.25}}),
+            serde_json::json!({"median": 0.5, "ramps": two, "split": {"share": 0.0}}),
+            serde_json::json!({"median": 0.5, "ramps": two, "split": {"share": 0.3, "soft": 0.6}}),
+            serde_json::json!({"median": 0.5, "ramps": two, "split": {"share": 0.3,
+                "channel": {"field": {"kind": "smooth"}, "view": {"turn": 30.0}}}}),
+            serde_json::json!({"median": 0.5, "ramps": two, "split": {"share": 0.3,
+                "channel": {"radial": {}}}}),
+        ];
+        for tone in refused {
+            assert!(style(tone.clone()).is_err(), "{tone}");
+        }
     }
 
     /// **The tone pass reads the picture, not the samples.** Every 2x2 block here
@@ -5597,6 +6251,8 @@ mod tests {
             tint_hues: None,
             ramps: None,
             chroma: None,
+            p90: None,
+            split: None,
         };
         let out = toned(frame, &tone, width, ss);
         let mut picture: Vec<f64> = (0..out_width * out_height)
@@ -5635,6 +6291,8 @@ mod tests {
             tint_hues: None,
             ramps: None,
             chroma: None,
+            p90: None,
+            split: None,
         };
         let (b, g) = tone_curve(0.5, 0.1, &tone);
         let curve = |l: f64| b + (1.0 - b) * l.powf(g);
@@ -5669,6 +6327,8 @@ mod tests {
                 tint_hues: None,
                 ramps: None,
                 chroma: None,
+                p90: None,
+                split: None,
             },
             5,
             1,

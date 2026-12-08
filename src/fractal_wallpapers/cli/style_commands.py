@@ -888,6 +888,8 @@ def fit_target(args: argparse.Namespace) -> int:
             gain=args.gain,
             extra_sets=extra_sets,
             knobs=knobs,
+            highlights=not args.no_highlights,
+            split=args.split,
         )
     except (styles.StyleError, RuntimeError) as refusal:
         print(refusal)
@@ -1148,7 +1150,7 @@ VERBS = {
 
 def add_commands(subcommands) -> None:
     """Register this group's commands, in the order they ship in."""
-    from fractal_wallpapers import style_sheet, style_sweep
+    from fractal_wallpapers import palette_fit, style_sheet, style_sweep
 
     group = subcommands.add_parser(
         "style",
@@ -1230,6 +1232,21 @@ def add_commands(subcommands) -> None:
         type=float,
         help="/tone/chroma with the target's own /tone/ramps (default 1.0 for a target of two "
         "hues, else none; 0: none)",
+    )
+    fit.add_argument(
+        "--no-highlights",
+        action="store_true",
+        help="leave the light end as the tone's median and p10 put it (default: /tone/p90 "
+        "is the target's, so a mode's lights reach the target's)",
+    )
+    fit.add_argument(
+        "--split",
+        choices=("auto", *palette_fit.SPLITS),
+        default="auto",
+        help="how a mode of one hue is drawn in a target's two (/tone/split): by the "
+        "distance estimate (de: the far ground in the smaller hue; near: the set's near "
+        "field in it), the smooth count, or lightness; auto (default): "
+        f"{palette_fit.SPLIT_AUTO}",
     )
     fit.add_argument(
         "--calibrate", type=int, default=24, help="drafts the map correction reads (0: none)"

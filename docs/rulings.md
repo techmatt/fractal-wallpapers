@@ -62,6 +62,24 @@ given in, with its date and the item it came from.
 - `groups.jsonl` admits new maps incrementally (nearest group within the cut, else a new
   group; no existing id moves), never a full re-cut (2026-11-04; 012).
 
+## Target palettes
+
+Matt's rulings for drawing a mode in a target picture's colours (`style fit`;
+`data/styles/PALETTES.md`), 2026-12-07, item 137:
+
+- The match is on the rendered frame's colors, not the colormap. Proportions may drift if
+  every target color is represented; no hues that aren't in the target; each hue as vivid
+  as the target's; brightness near the target's, unless the mode stops reading as itself.
+- Locations never repeat, across candidates, rounds or the accepted wallpapers; diversity
+  of family, composition and scale is a goal.
+- Render modes and the engine may change or grow. Anything new is opt-in and off by
+  default, so everything existing draws as before; nothing needs to ship.
+- Trial maps and stacks stay working files until Matt says otherwise.
+- **Too many spirals** (message 5637): classic pure spirals are generally less interesting
+  than non-spirals, with a few exceptions. New candidates favor non-spiral compositions
+  and keep a spiral-dominated frame only when it is exceptional (at most 1 or 2 a row);
+  the gallery records' `p_spiral` may help filter, checked by eye.
+
 ## Checks and docs
 
 - **No wording or prose checks** (Matt, 2026-11-13; removed by 051): checks cover

@@ -102,6 +102,17 @@ def test_a_dulled_hue_fails_the_group_score_and_the_target_passes(tmp_path):
     assert scores[1 - orange]["chroma"] > 0.95
 
 
+def test_a_picture_short_of_the_targets_light_end_reads_no_light(tmp_path):
+    shades = [(10, 10, 10), (60, 50, 40), (120, 100, 80), (180, 150, 120), (240, 225, 210)]
+    target = ramp_picture(tmp_path / "target.png", shades)
+    assert colour_match.ends(target, target) == {"light": 1.0, "dark": 1.0, "ranged": True}
+    # The same frame with its lightest band dimmed to the next: no cream, the darks kept.
+    dim = ramp_picture(tmp_path / "dim.png", shades[:4] + [(180, 150, 120)])
+    short = colour_match.ends(dim, target)
+    assert short["light"] < colour_match.ENDS and short["dark"] >= 0.99
+    assert short["ranged"] is False
+
+
 def test_tone_ramps_hold_each_hues_own_chroma_by_lightness(tmp_path):
     target = ramp_picture(tmp_path / "target.png", BLUE_ORANGE)
     ramps = colour_match.tone_ramps(target)

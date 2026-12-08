@@ -101,6 +101,24 @@ also brings its own ramps and the chroma pass (`/tone/ramps`, `/tone/chroma` 1.0
 lightness, chroma at each lightness: `colour_match.group_scores`): one whose hue reads
 under 0.8 of the target's chroma is `DULL` and sheets last (136: 135's Cobalt row read
 0.45 to 0.68, every other 135 row 0.89 or more). `--redraw IDS` draws picks larger from the folder's recipe.
+Two levers of item 137 are set from the target alone. **The light end**: `/tone/p90` is
+the target's (`--no-highlights` leaves it off), and every draft is scored for both ends
+(`colour_match.ends`: its share of pixels as light as the target's 90th percentile, and
+as dark as its 10th, over the target's 10%); a draft under 0.5 on either is captioned
+`NO LIGHT` or `NO DARK` and sheets after the passing ones. **A one-hue mode in a two-hue
+target** gets `/tone/split` (`--split`, default `de`): the far ground, by the distance
+estimate's rank, in the smaller hue at the target's share, the set's structure in the
+larger, and the tint at 0.9. `near` puts the set's near field in the smaller hue instead;
+`lightness` blotches a smooth mode's ground, and a stripe or bubble channel splits into
+stripes or speckle (137's trial on soft_veils and bronze_packing); `near` on soft_veils
+loses its blue at 1280 ss2, the lace's near field too fine to hold a colour. The light
+end only lifts, so it is on for every target: of 135's five fits, Orchid's soft_veils
+(already lighter than its target) draws as before and the other four move to the
+target's light end, their colour distance equal or lower. Published seats the spiral
+probe calls a spiral (`p_spiral` over 0.2) are not planned from (Matt, 137); the mode's
+own keeps are, so picks are still checked by eye. `--avoid` the
+locations earlier rounds *showed* and the accepted wallpapers, not every earlier draft:
+by 137 the published records held about 150 seats no earlier draft had used.
 What stays a person's: the picks (colour scores barely rank composition) and a knob the
 mode's look leans on that a brighter ground washes out (soft_veils' `veils` and `wisps`,
 raised for Orchid Furnace with `--knob`). 200 to 300 drafts take 5 to 20 minutes a mode.
