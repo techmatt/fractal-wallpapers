@@ -1284,7 +1284,11 @@ def add_commands(subcommands) -> None:
     fit.add_argument(
         "--knob", action="append", metavar="NAME=VALUE", help="turn a public knob; repeatable"
     )
-    fit.add_argument("--redraw", metavar="IDS", help="redraw these plan ids (comma-separated)")
+    fit.add_argument(
+        "--redraw",
+        metavar="IDS",
+        help="redraw these plan ids (comma-separated, whole as in plan.jsonl: <folder>__NNN)",
+    )
     fit.add_argument(
         "--stage", choices=("redraw", "final"), default="redraw", help="--redraw's stage"
     )

@@ -128,11 +128,15 @@ drafts. **A dark-ground mode** whose drafts mostly miss the target's dark end (i
 is its median, so the target's median lifts the void itself) is re-aimed toward its own
 tone, the step bisected on two 12-draft calibrations to where the dark end reads 1
 (`--no-reaim` keeps the target's): light_shafts, flame_wisp_amber and _frost,
-feather_plumes and veil_star in 138's sweep. **A hue left short** by a two-hue mode's
+feather_plumes and veil_star in 138's sweep. The step is interpolated linearly on a
+steep curve, so it can overshoot (light_shafts: aimed at 1, its 64 drafts read 2.5).
+**A hue left short** by a two-hue mode's
 recoloured map in over a third of drafts brings the split as for a one-hue mode (lace_holes in
 Cobalt Furnace: blue short in 41 of 64, none of 32 split). `--avoid` the
 locations earlier rounds *showed* and the accepted wallpapers, not every earlier draft:
 by 137 the published records held about 150 seats no earlier draft had used.
+The gates read drafts at 640x360 ss1 and are optimistic: re-read them on each pick's
+1280 redraw (138: flame_veil_violet NO DARK on 3 of 4 picks, light_shafts NO LIGHT on 4).
 What stays a person's: the picks (colour scores barely rank composition) and a knob the
 mode's look leans on that a brighter ground washes out (soft_veils' `veils` and `wisps`,
 raised for Orchid Furnace with `--knob`). 200 to 300 drafts take 5 to 20 minutes a mode.

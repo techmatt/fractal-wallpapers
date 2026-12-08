@@ -185,12 +185,6 @@ def spiral_scores(stamp: str) -> dict[str, float | None]:
     return out
 
 
-def spiral_keys(stamp: str) -> set[str]:
-    """A published record's seats a classic spiral dominates: the spiral probe's verdict,
-    or `p_spiral` above `MAX_P_SPIRAL` (Matt, item 137: spirals are less interesting)."""
-    return {k for k, p in spiral_scores(stamp).items() if p is not None and p > MAX_P_SPIRAL}
-
-
 def spiral_weight(p: float | None) -> float:
     """The chance a seat of spiral probability `p` is planned (`SPIRAL_FREE`); an unread
     seat (None) is planned as drawn."""
@@ -282,8 +276,8 @@ def spiral_drafts(folder: Path, results: list[dict[str, Any]]) -> bool:
 
 def published_seats() -> list[dict[str, Any]]:
     """Every published record's seats as locations, de-duplicated, sorted by key, each
-    carrying its `p_spiral` (None where unscored); a seat a spiral dominates
-    (`spiral_keys`) is passed over."""
+    carrying its `p_spiral` (None where unscored); a seat a classic spiral dominates (the
+    probe's verdict, or `p_spiral` above `MAX_P_SPIRAL`: Matt, item 137) is passed over."""
     from fractal_wallpapers.curation import tentative
 
     seen, out = set(), []

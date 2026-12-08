@@ -185,7 +185,7 @@ def test_a_one_hue_mode_in_a_two_hue_target_is_split_by_itself(tmp_path):
     assert "/tone/split" not in none["sets"]
 
 
-def test_a_spiral_seat_is_not_planned_from(monkeypatch):
+def test_a_records_spiral_scores_read_the_verdict_as_one(monkeypatch):
     from fractal_wallpapers.curation import tentative
 
     rows = [
@@ -195,7 +195,13 @@ def test_a_spiral_seat_is_not_planned_from(monkeypatch):
         {"key": "d", "spiral": False},
     ]
     monkeypatch.setattr(tentative, "read_rows", lambda stamp=None: rows)
-    assert palette_fit.spiral_keys("s") == {"b", "c"}
+    # The verdict reads 1; a seat with no reading stays None (planned as drawn).
+    assert palette_fit.spiral_scores("s") == {
+        "a": 0.01,
+        "b": 1.0,
+        "c": palette_fit.MAX_P_SPIRAL + 0.05,
+        "d": None,
+    }
 
 
 def test_spiral_weight_falls_from_free_to_the_cut():
