@@ -79,6 +79,10 @@ Matt's rulings for drawing a mode in a target picture's colours (`style fit`;
   than non-spirals, with a few exceptions. New candidates favor non-spiral compositions
   and keep a spiral-dominated frame only when it is exceptional (at most 1 or 2 a row);
   the gallery records' `p_spiral` may help filter, checked by eye.
+- **Fewer spirals, in `style fit` itself** (amendment 5640, 2026-12-07, item 138): the
+  location sampling is weighted away from spiral-dominated frames, locations with no
+  `p_spiral` covered too; a spiral-dominated frame is kept only when exceptional, at most 1
+  of a mode's 4. Small spirals as detail inside a larger composition are fine.
 
 ## Checks and docs
 

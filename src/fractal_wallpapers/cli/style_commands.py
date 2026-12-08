@@ -890,6 +890,8 @@ def fit_target(args: argparse.Namespace) -> int:
             knobs=knobs,
             highlights=not args.no_highlights,
             split=args.split,
+            spirals=not args.allow_spirals,
+            reaim=not args.no_reaim,
         )
     except (styles.StyleError, RuntimeError) as refusal:
         print(refusal)
@@ -1247,6 +1249,20 @@ def add_commands(subcommands) -> None:
         "distance estimate (de: the far ground in the smaller hue; near: the set's near "
         "field in it), the smooth count, or lightness; auto (default): "
         f"{palette_fit.SPLIT_AUTO}",
+    )
+    fit.add_argument(
+        "--allow-spirals",
+        action="store_true",
+        help="plan as item 137 did: only a record's seats over palette_fit.MAX_P_SPIRAL "
+        "skipped (default: every seat weighed away from spirals, an unscored one read by "
+        "the spiral probe)",
+    )
+    fit.add_argument(
+        "--no-reaim",
+        action="store_true",
+        help="keep the target's median and p10 even when most calibration drafts miss its "
+        "dark end (default: such a mode is drawn between its own tone and the target's, "
+        "palette_fit.reaimed)",
     )
     fit.add_argument(
         "--calibrate", type=int, default=24, help="drafts the map correction reads (0: none)"

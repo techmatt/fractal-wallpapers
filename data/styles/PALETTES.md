@@ -115,8 +115,22 @@ loses its blue at 1280 ss2, the lace's near field too fine to hold a colour. The
 end only lifts, so it is on for every target: of 135's five fits, Orchid's soft_veils
 (already lighter than its target) draws as before and the other four move to the
 target's light end, their colour distance equal or lower. Published seats the spiral
-probe calls a spiral (`p_spiral` over 0.2) are not planned from (Matt, 137); the mode's
-own keeps are, so picks are still checked by eye. `--avoid` the
+probe calls a spiral (`p_spiral` over 0.2) are not planned from (Matt, 137), and every
+seat is weighed away from spirals (Matt, 138): one read between 0.05 and 0.2 is kept at a
+falling chance, and a seat no record scores (one nudged off a keep) is read by the probe
+off its neutral render, so each plan row carries its `p_spiral`. The place's reading
+misses some spirals a mode draws (copper_webs' four at 0.03 to 0.11), so the probe also
+reads each draft itself: one well over its mode's own median (`palette_fit.spiral_cut`;
+stirred_ink's curls read 0.4 to 0.9 everywhere) is captioned `SPIRAL` and sheets after
+its kind; picks are still checked by eye, a mode's 4 holding at most one spiral
+(`--allow-spirals` plans as 137 did). Two default rules of item 138 read the calibration
+drafts. **A dark-ground mode** whose drafts mostly miss the target's dark end (its void
+is its median, so the target's median lifts the void itself) is re-aimed toward its own
+tone, the step bisected on two 12-draft calibrations to where the dark end reads 1
+(`--no-reaim` keeps the target's): light_shafts, flame_wisp_amber and _frost,
+feather_plumes and veil_star in 138's sweep. **A hue left short** by a two-hue mode's
+recoloured map in over a third of drafts brings the split as for a one-hue mode (lace_holes in
+Cobalt Furnace: blue short in 41 of 64, none of 32 split). `--avoid` the
 locations earlier rounds *showed* and the accepted wallpapers, not every earlier draft:
 by 137 the published records held about 150 seats no earlier draft had used.
 What stays a person's: the picks (colour scores barely rank composition) and a knob the

@@ -8,7 +8,8 @@ one command per mode and target, every step `colour_match.py`'s:
    its frame, never on it). A location is never one already used: `same_place` against
    every row of the `--avoid` files (any JSONL whose rows are locations or carry one),
    the mode's keeps and the plan itself. Each row's seed is drawn from `--seed` by hash,
-   so neighbouring seeds give unrelated plans.
+   so neighbouring seeds give unrelated plans. Seats are weighed away from classic
+   spirals (`spiral_weight`), a seat no record scores read by the spiral probe.
 2. **The recipe**: a map; the target's tone (`/tone/median`, `/tone/p10`);
    `/tone/tint`; with `accents` every fixed `rgb` paint moved to the target's colour at
    its own lightness (`colour_match.recoloured_paints`). A target of two hues also gets
@@ -25,11 +26,14 @@ one command per mode and target, every step `colour_match.py`'s:
    hue its ramp's lightness gives each stop: a lever not yet built (a map split between
    the target's hues), so its `presence` reads low.
 3. **Calibrate**: draft the first `calibrate` locations, correct the map once from them
-   (`colour_match.corrected_map`), and draft every location in the corrected map.
+   (`colour_match.corrected_map`), and draft every location in the corrected map. A mode
+   whose calibration drafts mostly miss the target's dark end is re-aimed between its
+   own tone and the target's first (`reaimed`).
 4. **Score** each draft (`colour_match.match`, plus `group_presence` and, per hue group,
    `group_scores`: share, lightness and chroma at each lightness) into `drafts.jsonl`; a
    draft passes when every group is `colour_match.vivid`, and the sheets lay passing
-   drafts best-first, then the rest.
+   drafts best-first, then the rest. The spiral probe also reads each draft itself
+   (`spiral_drafts`): one it calls a spiral is captioned and laid after its kind.
 
 Everything lands in one folder: `plan.jsonl`, `maps/`, `recipe.json`, `drafts.jsonl`,
 `draft/` and `sheets/`. `redraw` draws chosen ids at a larger stage from `recipe.json`,
@@ -49,13 +53,34 @@ from pathlib import Path
 from typing import Any
 
 #: Draw stages: resolution and supersample.
-STAGES = {"draft": ((640, 360), 1), "redraw": ((1280, 720), 2), "final": ((2560, 1440), 3)}
+STAGES = {
+    "draft": ((640, 360), 1),
+    "reaim": ((640, 360), 1),
+    "redraw": ((1280, 720), 2),
+    "final": ((2560, 1440), 3),
+}
 #: The share of planned locations taken from the mode's own keeps (nudged), the rest
 #: from the published records' seats.
 KEEP_SHARE = 0.3
 #: A published seat whose spiral probability is above this is not planned from (0.2
-#: passes over about 16% of the published seats; the probe's verdict alone, 10%).
+#: passes over about 16% of the published seats; the probe's verdict alone, 10%)...
 MAX_P_SPIRAL = 0.2
+#: ...and planning weighs every seat away from a classic spiral (Matt, item 138: fewer
+#: spirals): a seat the spiral probe reads at or under this is planned as drawn, one
+#: between it and `MAX_P_SPIRAL` kept at a chance falling linearly to none (`spiral_weight`).
+#: A seat no record scores (one nudged off a keep) is read by the probe itself
+#: (`probe_spirals`; 138 read 0.2 and over as spiral-dominated by eye, 0.1 to 0.2 mixed).
+SPIRAL_FREE = 0.05
+#: Candidates drawn per seat still wanted, so one probe batch usually fills the plan.
+SPIRAL_BATCH = 1.5
+#: A draft the same probe, read off the draft picture itself, puts at or over this, and
+#: over `SPIRAL_LIFT` times the run's median draft, is captioned SPIRAL and sheeted after
+#: the rest (`spiral_cut`; item 138: on copper_webs' 96 drafts, median 0.06, the four
+#: at 0.34 to 0.53 were classic spirals by eye, which the place's neutral render had read
+#: at 0.03 to 0.11; stirred_ink's curls read 0.4 to 0.9 with no spiral among them, so
+#: the cut is relative to the mode's own texture).
+DRAFT_SPIRAL = 0.3
+SPIRAL_LIFT = 3.0
 #: Seats narrower than this are skipped (deep zoom is not a custom mode's).
 MIN_WIDTH = 1e-6
 #: How many drafts the map correction reads.
@@ -81,13 +106,34 @@ SPLIT_SOFT = 0.05
 TINT_SPLIT = 0.9
 #: The highest light end a recipe asks for: the engine's `p90` lies inside (median, 1).
 P90_CEILING = 0.995
+#: A mode whose calibration drafts miss the target's dark end (`colour_match.ENDS`) in
+#: over this share of places, drawn darker by its own tone than the target's, is
+#: re-aimed (`reaimed`): its median and p10 go to the geometric mean of its own and the
+#: target's. Item 138: a dark-ground mode's void is its median, so the target's median
+#: lifts the void itself, flat, and no place reaches the target's dark (light_shafts in
+#: Verdigris Foam, 95 of 96 drafts; flame_wisp_amber 77 of 80); the p10 alone cannot
+#: hold it (light_shafts with its own p10: dark end 0.13). The geometric mean overshoots
+#: (light_shafts' dark end 5.3 of the target's, flame_wisp_frost's 3.7, its Coral brown),
+#: and the dark end rises steeply near it (a linear step from the target's tone read
+#: light_shafts' at 0.13), so the step is bisected: `REAIM_ROUNDS` small calibrations of
+#: `REAIM_PROBE` drafts (the `reaim` stage), the mean first, then interpolated between
+#: the steps either side of a dark end of 1 (`reaim_search`, `reaim_step`).
+REAIM_SHARE = 1 / 3
+REAIM_PROBE = 12
+REAIM_ROUNDS = 2
+#: A two-hue target drawn by a mode of two hues (the recoloured map, no split) whose
+#: calibration drafts leave a hue short (`colour_match.PRESENT`) in over this share of
+#: places also takes the split (`resplit`). Item 138: lace_holes in Cobalt Furnace drew
+#: its far field maroon and its blue only in the beads, short in 41 of 64 drafts; split,
+#: the far field blue, short in none of 32 and colour distance 9.2 to 8.0 (medians).
+SHORT_SHARE = 1 / 3
 #: How the recipe's map is drawn: `auto` (by the target's hue groups), `picture` or
 #: `recolour` (the module docstring's step 2).
 MAPS = ("auto", "picture", "recolour")
 #: Threads per engine: the pool's three engines at two each hold six cores.
 ENGINE_THREADS = 2
 #: Per-render deadlines (seconds) by stage.
-DEADLINES = {"draft": 240, "redraw": 1200, "final": 3600}
+DEADLINES = {"draft": 240, "reaim": 240, "redraw": 1200, "final": 3600}
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -121,25 +167,123 @@ def same_place(a: dict[str, Any], b: dict[str, Any]) -> bool:
     )
 
 
-def spiral_keys(stamp: str) -> set[str]:
-    """A published record's seats a classic spiral dominates: the spiral probe's verdict,
-    or `p_spiral` above `MAX_P_SPIRAL` (Matt, item 137: spirals are less interesting)."""
+def spiral_scores(stamp: str) -> dict[str, float | None]:
+    """A published record's seats' spiral probability (`p_spiral`), None where the
+    record has none; a seat the probe's verdict calls a spiral reads 1."""
     from fractal_wallpapers.curation import tentative
 
     try:
         rows = tentative.read_rows(stamp)
     except tentative.TentativeRefused:
-        return set()
-    return {
-        str(row["key"])
-        for row in rows
-        if row.get("spiral") is True or float(row.get("p_spiral") or 0.0) > MAX_P_SPIRAL
-    }
+        return {}
+    out: dict[str, float | None] = {}
+    for row in rows:
+        p = row.get("p_spiral")
+        out[str(row["key"])] = (
+            1.0 if row.get("spiral") is True else (None if p is None else float(p))
+        )
+    return out
+
+
+def spiral_keys(stamp: str) -> set[str]:
+    """A published record's seats a classic spiral dominates: the spiral probe's verdict,
+    or `p_spiral` above `MAX_P_SPIRAL` (Matt, item 137: spirals are less interesting)."""
+    return {k for k, p in spiral_scores(stamp).items() if p is not None and p > MAX_P_SPIRAL}
+
+
+def spiral_weight(p: float | None) -> float:
+    """The chance a seat of spiral probability `p` is planned (`SPIRAL_FREE`); an unread
+    seat (None) is planned as drawn."""
+    if p is None or p <= SPIRAL_FREE:
+        return 1.0
+    if p >= MAX_P_SPIRAL:
+        return 0.0
+    return (MAX_P_SPIRAL - p) / (MAX_P_SPIRAL - SPIRAL_FREE)
+
+
+def probe_spirals(locations: list[dict[str, Any]], folder: Path) -> list[float] | None:
+    """The shipped spiral probe's `P(spiral)` for each location, off its neutral render
+    (`models.spiral_probe`; about a second a location on CPU), or None on an install
+    without torch, where an unread seat is planned as drawn."""
+    try:
+        import torch  # noqa: F401
+
+        from fractal_wallpapers.models import spiral_probe
+    except ImportError:
+        return None
+    try:
+        features = spiral_probe.features(
+            locations, directory=folder / "neutral", log=lambda *_: None
+        )
+        document = spiral_probe.read(spiral_probe.probe_path(spiral_probe.SHIPPED))
+        return [float(p) for p in spiral_probe.score(document, features)]
+    except Exception as failure:  # (offline weights, a failed neutral render: plan unread)
+        print(f"spiral probe unavailable, seats planned unread: {failure}")
+        return None
+
+
+def probe_pictures(pictures: list[Path], folder: Path) -> list[float] | None:
+    """The shipped spiral probe read off finished pictures (each resized to the neutral
+    render's frame into `folder/probe/`), or None without torch. A reading of a coloured
+    picture, not of the place, so it sees what the drafts show (`DRAFT_SPIRAL`)."""
+    try:
+        import torch
+        from PIL import Image
+
+        from fractal_wallpapers.curation import neutral
+        from fractal_wallpapers.models import embedding, spiral_probe
+    except ImportError:
+        return None
+    small = folder / "probe"
+    small.mkdir(parents=True, exist_ok=True)
+    try:
+        paths = []
+        for picture in pictures:
+            to = small / f"{picture.stem}.png"
+            with Image.open(picture) as opened:
+                opened.convert("RGB").resize(neutral.RESOLUTION, Image.LANCZOS).save(to)
+            paths.append(to)
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        model = embedding.build().to(device)
+        config = embedding.data_config(model)
+        features = embedding.encode(model, paths, device, config["mean"], config["std"])
+        document = spiral_probe.read(spiral_probe.probe_path(spiral_probe.SHIPPED))
+        return [float(p) for p in spiral_probe.score(document, features)]
+    except Exception as failure:  # (a run's drafts outrank their spiral captions)
+        print(f"spiral probe unavailable, drafts left unread: {failure}")
+        return None
+
+
+def spiral_cut(results: list[dict[str, Any]]) -> float:
+    """The draft spiral reading at or over which a run's draft is called a spiral
+    (`DRAFT_SPIRAL`, `SPIRAL_LIFT`); above 1 (none) when no draft was read."""
+    import statistics
+
+    read = [r["match"]["spiral"] for r in results if "spiral" in r.get("match", {})]
+    if not read:
+        return 2.0
+    return max(DRAFT_SPIRAL, SPIRAL_LIFT * statistics.median(read))
+
+
+def spiral_drafts(folder: Path, results: list[dict[str, Any]]) -> bool:
+    """Each drawn draft's `match.spiral` (`probe_pictures`), `folder/drafts.jsonl` rewritten
+    with them; False (nothing written) without torch."""
+    ok = [r for r in results if r["status"] == "ok"]
+    read = probe_pictures([folder / r["stage"] / r["picture"] for r in ok], folder) if ok else None
+    if read is None:
+        return False
+    for result, p in zip(ok, read, strict=True):
+        result["match"]["spiral"] = round(p, 3)
+    path = folder / "drafts.jsonl"
+    path.unlink(missing_ok=True)
+    append_jsonl(path, results)
+    return True
 
 
 def published_seats() -> list[dict[str, Any]]:
-    """Every published record's seats as locations, de-duplicated, sorted by key; a seat
-    a spiral dominates (`spiral_keys`) is passed over."""
+    """Every published record's seats as locations, de-duplicated, sorted by key, each
+    carrying its `p_spiral` (None where unscored); a seat a spiral dominates
+    (`spiral_keys`) is passed over."""
     from fractal_wallpapers.curation import tentative
 
     seen, out = set(), []
@@ -147,9 +291,10 @@ def published_seats() -> list[dict[str, Any]]:
         recipes = tentative.gallery_dir(stamp) / "recipes.jsonl"
         if not recipes.is_file():
             continue
-        spirals = spiral_keys(stamp)
+        scores = spiral_scores(stamp)
         for row in read_jsonl(recipes):
-            if row["key"] in seen or str(row["key"]) in spirals:
+            p = scores.get(str(row["key"]))
+            if row["key"] in seen or (p is not None and p > MAX_P_SPIRAL):
                 continue
             seen.add(row["key"])
             recipe = row["recipe"]
@@ -161,6 +306,7 @@ def published_seats() -> list[dict[str, Any]]:
                     "viewport": recipe["viewport"],
                     "maxiter": recipe["maxiter"],
                     "source": f"record {stamp} {row['key'][:8]}",
+                    "p_spiral": p,
                 }
             )
     return sorted(out, key=lambda r: r["source"].split()[-1])
@@ -202,10 +348,18 @@ def draw_seed(seed: int, index: int, tries: int) -> int:
 
 
 def plan(
-    folder: Path, mode: str, count: int, seed: int, avoid: list[Path], prefix: str
+    folder: Path,
+    mode: str,
+    count: int,
+    seed: int,
+    avoid: list[Path],
+    prefix: str,
+    spirals: bool = True,
 ) -> list[dict[str, Any]]:
     """Fill `folder/plan.jsonl` to `count` locations (step 1, a plan already there kept,
-    so a copied plan pairs two runs' locations); the whole plan."""
+    so a copied plan pairs two runs' locations); the whole plan. With `spirals` each
+    candidate is kept at its `spiral_weight`, a seat no record scores read by
+    `probe_spirals` in batches; each row records its `p_spiral` (None: unread)."""
     path = folder / "plan.jsonl"
     rows = read_jsonl(path)
     used = [location_of(r) for p in avoid for r in read_jsonl(p)]
@@ -217,24 +371,44 @@ def plan(
     index, added = len(rows), []
     tries = 0
     while len(rows) + len(added) < count:
-        tries += 1
-        if tries > 50 * count + 1000:
+        wanted = count - len(rows) - len(added)
+        batch: list[tuple[int, random.Random, str, float | None, dict[str, Any]]] = []
+        while len(batch) < (math.ceil(SPIRAL_BATCH * wanted) if spirals else wanted):
+            tries += 1
+            if tries > 50 * count + 1000:
+                break
+            drawn = draw_seed(seed, index, tries)
+            rng = random.Random(drawn)
+            if keeps and (not seats or rng.random() < KEEP_SHARE):
+                pick = nudged(rng.choice(keeps), rng)
+            else:
+                pick = dict(rng.choice(seats))
+            source = pick.pop("source")
+            p = pick.pop("p_spiral", None)
+            # (the plan's own rows and this batch's included)
+            if any(same_place(pick, u) for u in used) or any(same_place(pick, b[4]) for b in batch):
+                continue
+            batch.append((drawn, rng, source, p, pick))
+        if not batch:
             raise RuntimeError(f"only {len(rows) + len(added)} unused locations for {count}")
-        drawn = draw_seed(seed, index, tries)
-        rng = random.Random(drawn)
-        if keeps and (not seats or rng.random() < KEEP_SHARE):
-            pick = nudged(rng.choice(keeps), rng)
-        else:
-            pick = dict(rng.choice(seats))
-        source = pick.pop("source")
-        if any(same_place(pick, u) for u in used):  # (the plan's own rows included)
-            continue
-        key = f"{prefix}__{index:03d}"
-        location = {"schema": 1, "name": key, **pick}
-        row = {"id": key, "seed": drawn, "source": source, "location": location}
-        added.append(row)
-        used.append(location)
-        index += 1
+        unread = [i for i, b in enumerate(batch) if b[3] is None]
+        if spirals and unread:
+            probed = probe_spirals([batch[i][4] for i in unread], folder)
+            for i, p in zip(unread, probed or [None] * len(unread), strict=True):
+                if p is not None:
+                    batch[i] = (*batch[i][:3], round(p, 3), batch[i][4])
+        for drawn, rng, source, p, pick in batch:
+            if len(rows) + len(added) >= count:
+                break
+            used.append(pick)  # (a seat refused here is never drawn again)
+            if spirals and rng.random() >= spiral_weight(p):
+                continue
+            key = f"{prefix}__{index:03d}"
+            location = {"schema": 1, "name": key, **pick}
+            row = {"id": key, "seed": drawn, "source": source, "location": location}
+            row["p_spiral"] = p
+            added.append(row)
+            index += 1
     append_jsonl(path, added)
     return rows + added
 
@@ -425,6 +599,117 @@ def draw(
     return results
 
 
+def reaimed(
+    recipe: dict[str, Any],
+    document: dict[str, Any],
+    drafts: list[dict[str, Any]],
+    step: float = 1.0,
+) -> dict[str, Any] | None:
+    """The recipe re-aimed toward the mode's own tone (`REAIM_SHARE`): its median and p10
+    moved `step` of the way, in log, to the geometric mean of the mode's own and the
+    target's (1: the mean itself), the old aim recorded in its `reaimed`; None when its
+    drafts reach the dark end, or the mode's own tone is no darker than the target's or
+    unwritten."""
+    from fractal_wallpapers import colour_match
+
+    ok = [r["match"] for r in drafts if r["status"] == "ok"]
+    own = document["style"].get("tone") or {}
+    sets = dict(recipe["sets"])
+    aim = sets.get("/tone/median")
+    if not ok or aim is None or "median" not in own or float(own["median"]) >= aim:
+        return None
+    missed = sum(m.get("ends", {}).get("dark", 1.0) < colour_match.ENDS for m in ok) / len(ok)
+    if missed <= REAIM_SHARE:
+        return None
+    was = {"median": aim, "missed_dark": round(missed, 2), "step": round(step, 3)}
+
+    def toward(target: float, mine: float) -> float:
+        return round(target * (max(mine, 1e-3) / target) ** (step / 2), 3)
+
+    sets["/tone/median"] = toward(aim, float(own["median"]))
+    if "p10" in own and "/tone/p10" in sets:
+        was["p10"] = sets["/tone/p10"]
+        sets["/tone/p10"] = toward(sets["/tone/p10"], float(own["p10"]))
+    return {**recipe, "sets": sets, "reaimed": was}
+
+
+def resplit(
+    recipe: dict[str, Any], drafts: list[dict[str, Any]], kind: str = SPLIT_AUTO
+) -> dict[str, Any] | None:
+    """The recipe of a two-hue target in a recoloured map, not split, given the split
+    (`split_spec` of `kind`, tint `TINT_SPLIT`) when its calibration drafts leave a hue short
+    (`colour_match.PRESENT`) in over `SHORT_SHARE` of places; None otherwise."""
+    from fractal_wallpapers import colour_match
+
+    if recipe.get("split") or recipe.get("target_hues", 1) < 2 or recipe["map"] != "recolour":
+        return None
+    ok = [r["match"] for r in drafts if r["status"] == "ok" and "groups" in r["match"]]
+    if not ok:
+        return None
+    short = sum(any(g["share"] < colour_match.PRESENT for g in m["groups"]) for m in ok) / len(ok)
+    if short <= SHORT_SHARE:
+        return None
+    target = Path(recipe["target"])
+    sets = dict(recipe["sets"])
+    sets.setdefault("/tone/ramps", colour_match.tone_ramps(target))
+    sets["/tone/split"] = split_spec(kind, sets["/tone/ramps"], target)
+    sets["/tone/tint"] = max(float(sets.get("/tone/tint", 0.0)), TINT_SPLIT)
+    return {**recipe, "sets": sets, "split": kind, "resplit": {"short": round(short, 2)}}
+
+
+def dark_end(drafts: list[dict[str, Any]]) -> float:
+    """The drafts' median dark end (`colour_match.ends`: 1 is the target's)."""
+    import statistics
+
+    read = [r["match"]["ends"]["dark"] for r in drafts if r["status"] == "ok"]
+    return statistics.median(read) if read else 0.0
+
+
+def reaim_step(reads: dict[float, float]) -> float:
+    """How far to re-aim (`reaimed`'s `step`) from the dark end read at each step tried
+    (0: the target's tone): where it reads 1, linear between the nearest steps either
+    side; the whole way (1) when every step stays short."""
+    over = [s for s, d in reads.items() if d >= 1.0]
+    under = [s for s, d in reads.items() if d < 1.0]
+    if not over:
+        return 1.0
+    hi = min(over)
+    lo = max((s for s in under if s < hi), default=None)
+    if lo is None:
+        return hi
+    d_lo, d_hi = reads[lo], reads[hi]
+    return round(lo + (hi - lo) * (1.0 - d_lo) / (d_hi - d_lo), 3)
+
+
+def reaim_search(
+    folder: Path,
+    rows: list[dict[str, Any]],
+    recipe: dict[str, Any],
+    document: dict[str, Any],
+    first: list[dict[str, Any]],
+    log=print,
+) -> dict[str, Any]:
+    """The recipe re-aimed (`reaimed`) at the step where the dark end reads 1: bisected
+    over `REAIM_ROUNDS` small calibrations (`REAIM_PROBE` drafts each, the `reaim`
+    stage), the geometric mean first; the recipe as given when no re-aim is due."""
+    if reaimed(recipe, document, first) is None or dark_end(first) >= 1.0:
+        return recipe  # (a median that already reaches the dark end needs no step)
+    reads, lo, hi, step = {0.0: dark_end(first)}, 0.0, None, 1.0
+    for _ in range(REAIM_ROUNDS):
+        trial = reaimed(recipe, document, first, step)
+        reads[step] = dark_end(draw(folder, rows[:REAIM_PROBE], trial, "reaim", log))
+        if reads[step] < 1.0:
+            lo = step
+            if hi is None:
+                break  # (even the geometric mean stays short of the target's dark)
+        else:
+            hi = step
+        step = (lo + hi) / 2
+    again = reaimed(recipe, document, first, reaim_step(reads))
+    again["reaimed"]["reads"] = {str(s): round(d, 2) for s, d in sorted(reads.items())}
+    return again
+
+
 def corrected(folder: Path, recipe: dict[str, Any], drafts: list[dict[str, Any]], gain: float):
     """The recipe with its map corrected once from `drafts` (step 3)."""
     from fractal_wallpapers import colour_match
@@ -451,6 +736,10 @@ def mean_scores(results: list[dict[str, Any]]) -> dict[str, float]:
         for end in ("light", "dark"):
             out[end] = round(sum(e[end] for e in ranged) / len(ranged), 2)
         out["ranged"] = round(sum(e["ranged"] for e in ranged) / len(ranged), 2)
+    read = [m["spiral"] for m in ok if "spiral" in m]
+    if read:
+        cut = spiral_cut(results)
+        out["spiral"] = round(sum(p >= cut for p in read) / len(read), 2)
     out["drafts"] = len(ok)
     return out
 
@@ -464,12 +753,18 @@ def sheets(folder: Path, results: list[dict[str, Any]], per_sheet: int = 24) -> 
     """The drafts passing every gate (`passing`: `colour_match.vivid` and `ends`)
     best-first (by score), then the rest, `per_sheet` to a sheet, each captioned (`c` the
     least vivid group's chroma ratio, `DULL` a draft that fails it, `NO LIGHT` or
-    `NO DARK` one missing an end)."""
+    `NO DARK` one missing an end), a draft the spiral probe calls a spiral (`spiral_cut`)
+    captioned `SPIRAL` and laid after the others of its kind."""
     from fractal_wallpapers import colour_match, style_sheet
+
+    cut = spiral_cut(results)
+
+    def spiral(r: dict[str, Any]) -> bool:
+        return r["match"].get("spiral", 0.0) >= cut
 
     ok = sorted(
         (r for r in results if r["status"] == "ok"),
-        key=lambda r: (not passing(r["match"]), r["match"]["score"]),
+        key=lambda r: (not passing(r["match"]), spiral(r), r["match"]["score"]),
     )
     out = []
     for start in range(0, len(ok), per_sheet):
@@ -490,6 +785,7 @@ def sheets(folder: Path, results: list[dict[str, Any]], per_sheet: int = 24) -> 
                 for end in ("light", "dark")
                 if r["match"].get("ends", {}).get(end, 1.0) < colour_match.ENDS
             )
+            + (" SPIRAL" if spiral(r) else "")
             for r in chunk
         ]
         pictures = [folder / r["stage"] / r["picture"] for r in chunk]
@@ -516,6 +812,8 @@ def run(
     knobs: dict[str, float] | None = None,
     highlights: bool = True,
     split: str = "auto",
+    spirals: bool = True,
+    reaim: bool = True,
     log=print,
 ) -> dict[str, Any]:
     """Steps 1 to 4 into `folder`; the finished recipe and the drafts' mean scores."""
@@ -524,11 +822,11 @@ def run(
     folder.mkdir(parents=True, exist_ok=True)
     # A run's records are its own: an earlier run's in this folder are cleared (the plan,
     # kept, is how two runs share locations).
-    for stale in ("drafts.jsonl", "calibration.jsonl"):
+    for stale in ("drafts.jsonl", "calibration.jsonl", "reaims.jsonl"):
         (folder / stale).unlink(missing_ok=True)
     for sheet in (folder / "sheets").glob("sheet_*.jpg"):
         sheet.unlink()
-    rows = plan(folder, mode, count, seed, avoid, prefix=folder.name)
+    rows = plan(folder, mode, count, seed, avoid, prefix=folder.name, spirals=spirals)
     recipe = make_recipe(
         folder,
         mode,
@@ -557,6 +855,11 @@ def run(
     if calibrate and not uncorrected:
         log("no calibration draft was drawn: the map stays uncorrected")
     elif calibrate:
+        if reaim:
+            recipe = reaim_search(folder, rows, recipe, styles.load(mode), first, log)
+        if split != "none":
+            kind = SPLIT_AUTO if split == "auto" else split
+            recipe = resplit(recipe, first, kind) or recipe
         recipe = corrected(folder, recipe, first, gain)
         # The calibration drafts are redrawn in the corrected map: move them aside.
         for result in first:
@@ -570,6 +873,7 @@ def run(
         json.dumps(recipe, indent=1) + "\n", encoding="utf-8", newline="\n"
     )
     results = draw(folder, rows, recipe, "draft", log)
+    spiral_drafts(folder, results)
     recipe["scores"] = mean_scores(results)
     (folder / "recipe.json").write_text(
         json.dumps(recipe, indent=1) + "\n", encoding="utf-8", newline="\n"
