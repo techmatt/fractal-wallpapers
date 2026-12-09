@@ -124,7 +124,7 @@ def test_next_round_passes_a_shown_target_to_the_next_free_one(tmp_path):
     ledger = {"slots": slots, "unread": []}
     for seed in range(8):
         (pair,) = target_ledger.next_round(ledger, 1, seed)
-        assert pair[0] == last and pair[1] in ("Cobalt Furnace", "council", "mardeline")
+        assert pair[0] == last and pair[1] in ("Cobalt Furnace", "council", "mardeline", "A")
 
 
 def test_cli_prints_the_table(store, capsys):

@@ -62,9 +62,10 @@ TARGETS = (
     "council",
     "F",
     "mardeline",
+    "A",
 )
 #: ...and the targets tried that stay out of the pass.
-OTHER_TARGETS = ("A", "commons", "shadalu")
+OTHER_TARGETS = ("commons", "shadalu")
 #: How many slots a mode fills.
 PER_MODE = 5
 #: The pickers the ledger reads: `artifacts/pickers/<PREFIX>*`.
