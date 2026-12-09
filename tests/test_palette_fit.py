@@ -4,6 +4,7 @@ is the engine's and is read by eye, so only the parts that decide are tested her
 from __future__ import annotations
 
 import json
+import math
 
 import numpy as np
 import pytest
@@ -30,6 +31,40 @@ def test_same_place_is_one_family_within_a_frame():
     assert not palette_fit.same_place(
         a, place({"kind": "multibrot", "degree": 3}, -0.75, 0.1, 0.01)
     )
+
+
+def test_near_twins_are_one_place():
+    # Item 139's four frost_stipple tiles: multibrot4 minibrots of one period, 20 to 113
+    # widths apart, all one place now.
+    quartic = {"kind": "multibrot", "degree": 4}
+    twins = [
+        place(quartic, 0.4463659972179729, 0.6582002806328754, 6.786e-06),
+        place(quartic, 0.4461608078506139, 0.6587871325658653, 9.249e-06),
+        place(quartic, 0.44578694269220986, 0.6589166267351557, 7.738e-06),
+        place(quartic, 0.44641149819675713, 0.6589731783022654, 1.684e-06),
+    ]
+    for i, a in enumerate(twins):
+        for b in twins[i + 1 :]:
+            assert palette_fit.same_place(a, b)
+    # A frame much wider or narrower is another scale, and shallow frames apart differ.
+    assert not palette_fit.same_place(twins[0], place(quartic, 0.4465, 0.6585, 1e-4))
+    assert not palette_fit.same_place(
+        place(MANDEL, -0.75, 0.1, 0.01), place(MANDEL, -0.75, 0.15, 0.01)
+    )
+    # Julia seats a hair apart in c are one family.
+    julia = {"kind": "julia", "degree": 2, "c": ["-0.8", "0.156"]}
+    near = {"kind": "julia", "degree": 2, "c": ["-0.80001", "0.156"]}
+    assert palette_fit.same_place(place(julia, 0, 0, 1), place(near, 0.1, 0, 1))
+    far = {"kind": "julia", "degree": 2, "c": ["-0.7", "0.156"]}
+    assert not palette_fit.same_place(place(julia, 0, 0, 1), place(far, 0, 0, 1))
+    # A whole Julia set drifts slowly in c: item 142's two frost_stipple frames at width
+    # 0.75, c 1.3e-3 apart, are one place; the same c gap at a deep frame is not.
+    drifted = {"kind": "julia", "degree": 2, "c": ["-0.8005", "0.1573"]}
+    assert palette_fit.same_place(place(julia, 0, 0, 0.75), place(drifted, 0, 0, 0.75))
+    assert not palette_fit.same_place(place(julia, 0, 0, 1e-4), place(drifted, 0, 0, 1e-4))
+    # The drift is capped: whole sets at width 3, c 0.06 apart, stay two places.
+    apart = {"kind": "julia", "degree": 2, "c": ["-0.74", "0.156"]}
+    assert not palette_fit.same_place(place(julia, 0, 0, 3), place(apart, 0, 0, 3))
 
 
 def test_a_location_is_read_from_a_row_or_its_location():
@@ -204,12 +239,35 @@ def test_a_records_spiral_scores_read_the_verdict_as_one(monkeypatch):
     }
 
 
-def test_spiral_weight_falls_from_free_to_the_cut():
+def test_spiral_weight_falls_from_free_to_a_floor_never_to_none():
     w = palette_fit.spiral_weight
     assert w(None) == w(0.0) == w(palette_fit.SPIRAL_FREE) == 1.0
-    assert w(palette_fit.MAX_P_SPIRAL) == w(0.9) == 0.0
+    assert w(palette_fit.MAX_P_SPIRAL) == w(0.9) == palette_fit.SPIRAL_FLOOR > 0
     middle = (palette_fit.SPIRAL_FREE + palette_fit.MAX_P_SPIRAL) / 2
-    assert w(middle) == pytest.approx(0.5)
+    assert w(middle) == pytest.approx((1 + palette_fit.SPIRAL_FLOOR) / 2)
+
+
+def test_a_plan_limits_spirals_without_purging_them(tmp_path, monkeypatch):
+    # Every seat is spiral-dominated: a plan of 8 holds the cap's 2, then runs short.
+    seats = [
+        {**place(MANDEL, -1.0 + 0.1 * i, 0.0, 0.01), "source": f"record s k{i}", "p_spiral": 0.9}
+        for i in range(40)
+    ]
+    seats += [
+        {**place(MANDEL, -1.0 + 0.1 * i, 0.5, 0.01), "source": f"record s f{i}", "p_spiral": 0.01}
+        for i in range(40)
+    ]
+    monkeypatch.setattr(palette_fit, "published_seats", lambda: seats)
+    monkeypatch.setattr(palette_fit, "keep_seats", lambda mode: [])
+    monkeypatch.setattr(palette_fit, "probe_spirals", lambda locations, folder: None)
+    (tmp_path / "run").mkdir()
+    rows = palette_fit.plan(tmp_path / "run", "m", 8, 5, [], prefix="run")
+    dominated = sum(palette_fit.spiral_dominated(r["p_spiral"]) for r in rows)
+    assert len(rows) == 8 and dominated == math.ceil(palette_fit.SPIRAL_CAP * 8) == 2
+    # A plan of three still has room for one: the cap rounds up, never to a purge.
+    (tmp_path / "small").mkdir()
+    rows = palette_fit.plan(tmp_path / "small", "m", 3, 5, [], prefix="small")
+    assert sum(palette_fit.spiral_dominated(r["p_spiral"]) for r in rows) == 1
 
 
 def test_a_plan_weighs_seats_away_from_spirals_probing_the_unscored(tmp_path, monkeypatch):
@@ -238,7 +296,8 @@ def test_a_plan_weighs_seats_away_from_spirals_probing_the_unscored(tmp_path, mo
     (tmp_path / "run").mkdir()
     rows = palette_fit.plan(tmp_path / "run", "m", 6, 3, [], prefix="run")
     assert len(rows) == 6 and probed
-    assert all(r["p_spiral"] == 0.01 for r in rows)
+    assert sum(palette_fit.spiral_dominated(r["p_spiral"]) for r in rows) <= 1
+    assert sum(r["p_spiral"] == 0.01 for r in rows) >= 4
     (tmp_path / "old").mkdir()
     old = palette_fit.plan(tmp_path / "old", "m", 12, 3, [], prefix="old", spirals=False)
     assert len(old) == 12 and any(r["p_spiral"] == palette_fit.MAX_P_SPIRAL for r in old)
@@ -249,7 +308,100 @@ def test_a_draft_passes_only_with_both_ends_and_every_hue():
     assert palette_fit.passing(vivid)
     assert not palette_fit.passing({**vivid, "ends": {"light": 0.2, "ranged": False}})
     assert not palette_fit.passing({**vivid, "vivid": False})
+    assert not palette_fit.passing({**vivid, "missing": ["#375b77"]})
+    assert palette_fit.passing({**vivid, "missing": []})
     assert palette_fit.passing({})  # a row scored before either gate existed
+
+
+def many_colours(path):
+    """A target of four colours: a cream ground, a deep red, an olive and a 4% blue."""
+    image = np.zeros((100, 160, 3), np.uint8)
+    image[:50], image[50:75], image[75:96], image[96:] = (
+        (226, 219, 200),
+        (110, 18, 18),
+        (120, 110, 40),
+        (40, 80, 140),
+    )
+    Image.fromarray(image).save(path)
+    return path
+
+
+def test_a_target_of_many_colours_is_banded_by_its_groups(tmp_path):
+    picture = many_colours(tmp_path / "many.png")
+    recipe = palette_fit.make_recipe(
+        tmp_path / "run", "dew_bloom", picture, map_kind="auto", accents=True, tint=None
+    )
+    groups = recipe["colour_groups"]
+    assert recipe["many"] and len(groups) == 4 and sum(g["neutral"] for g in groups) == 1
+    assert len(recipe["colours"]) == 8
+    for kind in palette_fit.BAND_KINDS:
+        trial = palette_fit.banded(recipe, kind)
+        split = trial["sets"]["/tone/split"]
+        assert len(trial["sets"]["/tone/ramps"]) == len(split["bands"]) == 4
+        assert sorted(b["ramp"] for b in split["bands"]) == [0, 1, 2, 3]
+        assert ("channel" in split) == (kind != "lightness")
+        assert trial["sets"]["/tone/tint"] == palette_fit.TINT_SPLIT
+    # de_share lays the largest group (the cream ground) last, on the far ground.
+    share = palette_fit.banded(recipe, "de_share")["sets"]["/tone/split"]["bands"]
+    assert groups[share[-1]["ramp"]]["neutral"] and share[0]["share"] < 0.05
+    # The lightness bands go darkest first.
+    lit = palette_fit.banded(recipe, "lightness")["sets"]["/tone/split"]["bands"]
+    assert [groups[b["ramp"]]["L"] for b in lit] == sorted(g["L"] for g in groups)
+
+
+def test_the_first_targets_two_hues_bring_no_bands(tmp_path):
+    picture = tmp_path / "blue_orange.png"
+    image = np.zeros((90, 160, 3), np.uint8)
+    bands = [(2, 35, 87), (37, 104, 187), (106, 25, 6), (188, 80, 3), (222, 149, 85)]
+    for i, colour in enumerate(bands):
+        image[18 * i : 18 * (i + 1)] = colour
+    Image.fromarray(image).save(picture)
+    recipe = palette_fit.make_recipe(
+        tmp_path / "two", "grain_fans", picture, map_kind="auto", accents=True, tint=None
+    )
+    assert not recipe["many"]
+    assert palette_fit.band_trials(tmp_path, [], recipe, ["first"]) == (recipe, ["first"])
+    # A grey target is one neutral group: nothing to band between.
+    grey = tmp_path / "grey.png"
+    ramp = np.linspace(10, 240, 160).astype(np.uint8)
+    Image.fromarray(np.repeat(np.tile(ramp, (90, 1))[..., None], 3, axis=2)).save(grey)
+    recipe = palette_fit.make_recipe(
+        tmp_path / "grey", "grain_fans", grey, map_kind="auto", accents=True, tint=None
+    )
+    assert len(recipe["colour_groups"]) == 1 and not recipe["many"]
+
+
+def test_banding_takes_the_closest_way_missing_colours_costing(tmp_path, monkeypatch):
+    picture = many_colours(tmp_path / "many.png")
+    recipe = palette_fit.make_recipe(
+        tmp_path / "run", "dew_bloom", picture, map_kind="auto", accents=True, tint=None
+    )
+    rows = [{"id": f"r{i}"} for i in range(3)]
+
+    def drafts(score, missing):
+        return [
+            {"id": r["id"], "status": "ok", "match": {"score": score, "missing": missing}}
+            for r in rows
+        ]
+
+    reads = {
+        "bands_de_dark": drafts(5.0, ["#2a5090"]),  # 5 + 2: worse than unbanded 6.5
+        "bands_de_light": drafts(6.0, []),
+        "bands_de_share": drafts(6.2, []),
+        "bands_lightness": drafts(4.0, ["#2a5090", "#787028"]),
+    }
+    monkeypatch.setattr(palette_fit, "draw", lambda f, r, rec, stage, log: reads[stage])
+    chosen, read = palette_fit.band_trials(
+        tmp_path, rows, recipe, drafts(6.5, []), log=lambda *_: None
+    )
+    assert chosen["split"] == "bands:de_light" and read == reads["bands_de_light"]
+    assert chosen["bands_tried"] == {
+        "none": 6.5,
+        "de_dark": 7.0,
+        "de_light": 6.0,
+        "de_share": 6.2,
+        "lightness": 8.0,
+    }
 
 
 def test_a_spiral_draft_stands_out_from_its_modes_texture():

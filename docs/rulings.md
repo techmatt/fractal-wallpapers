@@ -75,14 +75,15 @@ Matt's rulings for drawing a mode in a target picture's colours (`style fit`;
 - Render modes and the engine may change or grow. Anything new is opt-in and off by
   default, so everything existing draws as before; nothing needs to ship.
 - Trial maps and stacks stay working files until Matt says otherwise.
-- **Too many spirals** (message 5637): classic pure spirals are generally less interesting
-  than non-spirals, with a few exceptions. New candidates favor non-spiral compositions
-  and keep a spiral-dominated frame only when it is exceptional (at most 1 or 2 a row);
-  the gallery records' `p_spiral` may help filter, checked by eye.
-- **Fewer spirals, in `style fit` itself** (amendment 5640, 2026-12-07, item 138): the
-  location sampling is weighted away from spiral-dominated frames, locations with no
-  `p_spiral` covered too; a spiral-dominated frame is kept only when exceptional, at most 1
-  of a mode's 4. Small spirals as detail inside a larger composition are fine.
+- **Spirals are limited, not purged** (message 5637, clarified 2026-12-08, item 142):
+  spirals are not objectively bad; the goal is diversity in the final wallpaper set across
+  every measure. Limit the share of spiral-dominated frames (classic pure ones are
+  generally less interesting, with exceptions: at most 1 or 2 a row, and good ones) and
+  don't purge them; the gallery records' `p_spiral` may help, checked by eye.
+- **Fewer spirals, in `style fit` itself** (amendment 5640, 2026-12-07, item 138; capped,
+  not purged, since 142): the location sampling is weighted away from spiral-dominated
+  frames, locations with no `p_spiral` covered too, and caps their share of a plan rather
+  than dropping them. Small spirals as detail inside a larger composition are fine.
 
 ## Checks and docs
 

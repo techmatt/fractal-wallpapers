@@ -114,16 +114,17 @@ stripes or speckle (137's trial on soft_veils and bronze_packing); `near` on sof
 loses its blue at 1280 ss2, the lace's near field too fine to hold a colour. The light
 end only lifts, so it is on for every target: of 135's five fits, Orchid's soft_veils
 (already lighter than its target) draws as before and the other four move to the
-target's light end, their colour distance equal or lower. Published seats the spiral
-probe calls a spiral (`p_spiral` over 0.2) are not planned from (Matt, 137), and every
-seat is weighed away from spirals (Matt, 138): one read between 0.05 and 0.2 is kept at a
-falling chance, and a seat no record scores (one nudged off a keep) is read by the probe
-off its neutral render, so each plan row carries its `p_spiral`. The place's reading
+target's light end, their colour distance equal or lower. Spirals are limited, not
+purged (Matt, 2026-12-08): every seat is weighed away from them (138), one read over 0.05
+kept at a chance falling to a quarter at 0.2, and spiral-dominated seats (`p_spiral` over
+0.2) fill at most a quarter of a plan (`SPIRAL_CAP`); a seat no record scores (one nudged
+off a keep) is read by the probe off its neutral render, so each plan row carries its
+`p_spiral`. The place's reading
 misses some spirals a mode draws (copper_webs' four at 0.03 to 0.11), so the probe also
 reads each draft itself: one well over its mode's own median (`palette_fit.spiral_cut`;
 stirred_ink's curls read 0.4 to 0.9 everywhere) is captioned `SPIRAL` and sheets after
-its kind; picks are still checked by eye, a mode's 4 holding at most one spiral
-(`--allow-spirals` plans as 137 did). Two default rules of item 138 read the calibration
+its kind; picks are still checked by eye, a row's 8 holding at most two spirals, good
+ones (`--allow-spirals` plans as 137 did, passing over every seat over 0.2). Two default rules of item 138 read the calibration
 drafts. **A dark-ground mode** whose drafts mostly miss the target's dark end (its void
 is its median, so the target's median lifts the void itself) is re-aimed toward its own
 tone, the step bisected on two 12-draft calibrations to where the dark end reads 1
@@ -134,7 +135,10 @@ steep curve, so it can overshoot (light_shafts: aimed at 1, its 64 drafts read 2
 recoloured map in over a third of drafts brings the split as for a one-hue mode (lace_holes in
 Cobalt Furnace: blue short in 41 of 64, none of 32 split). `--avoid` the
 locations earlier rounds *showed* and the accepted wallpapers, not every earlier draft:
-by 137 the published records held about 150 seats no earlier draft had used.
+by 137 the published records held about 150 seats no earlier draft had used. A near
+twin is the same place (`palette_fit.same_place`: one family, within 200 widths and
+0.002, widths within 8x; 139's four frost_stipple tiles were neighbour minibrots), and a
+whole Julia set is one family across `c` within 2% of the frame's width.
 The gates read drafts at 640x360 ss1 and are optimistic: re-read them on each pick's
 1280 redraw (138: flame_veil_violet NO DARK on 3 of 4 picks, light_shafts NO LIGHT on 4).
 What stays a person's: the picks (colour scores barely rank composition) and a knob the
@@ -145,6 +149,27 @@ The plan draws on every published seat, degree 6 included (30 of 720 drafts in i
 (`supply.partitions.NEVER_LABELLED`), since its choices become training data.
 `style fit --redraw IDS` reads only the folder's `recipe.json`, `plan.jsonl` and `maps/`,
 so those three are what to keep to redraw a pick later; the redraw is exact.
+
+**A target of many colours** (item 142: neutrals, three or more hues, a small accent)
+is read as `colour_match.colour_groups`: a neutral group (chroma under 12, at 8% of the
+picture or more), hue groups split while their halves lie 45 degrees apart at 2% each,
+and a hue holding a dull and a vivid colour split by chroma (commons' tans and saturated
+gold). Each group gets its own ramp (`group_ramps`: beyond its own lightness the
+target's dominant colour there, and never more vivid than the target at a lightness),
+and the frame is cut into bands of one field, a group's ramp per band at its share
+(`/tone/split`'s `bands`, `STACK.md`). Which way is `style fit`'s call, made on 12
+calibration places per way beside the recipe without bands (`band_trials`, `--bands`):
+the distance estimate's rank with the darkest group nearest the set (`de_dark`) or the
+lightest (`de_light`), with the largest group as the far ground (`de_share`), or the
+toned lightness (`lightness`); the lowest colour distance wins, two points added per
+target colour missing. A score that only averages misses a 3% accent, so every draft
+also reads the target's eight colours (`colour_cover`) and one lacking any colour of 2%
+or more is captioned with its hex and sheets after the passing ones. The first five
+targets have no neutral group and at most two hues: they never reach any of this.
+A vivid group (a chroma split's vivid half) ramps at its own 75th chroma percentile,
+uncapped (`VIVID_QUANTILE`): at its median, shadalu's 4% dark gold (chroma 51 in a group
+of median 39) was missing from every draft of 240. Still short: thin vivid lines (gold
+filigree) the 1280 ss2 redraw averages away though the 640 ss1 drafts kept them.
 
 **`style keep-rates <choices> <sources>`** (`picker_sources.py`) reads a blind picker that
 compares ways of choosing: its saved choices and a separate file naming each key's sources

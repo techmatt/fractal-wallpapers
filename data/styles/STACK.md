@@ -48,6 +48,11 @@ bright to lift is left short, not flattened (item 137: grain_fans in Cobalt Furn
 "soft": 0.05, "invert": false}` sends the frame's top `s` of that channel by rank (no
 channel: of the toned lightness) to the second ramp, a `soft` band in rank either side
 (item 137: `de`, the far ground in the target's blue, as Cobalt Furnace draws it).
+`"bands": [{"ramp": i, "share": s}, …]` (any number of ramps) cuts the channel's rank
+into bands in order, lowest first, each in its ramp at its share of the samples where the
+channel is defined (an interior sits whole in the first band; `share` then unread),
+`soft` held under half the narrower band at each boundary (item 142: a target's neutral
+ground, hues and a 3% accent each in a band of the distance estimate).
 
 A **paint** is `{"rgb": "#rrggbb"}` or `{"palette": t}`, a position on whatever map the
 render was given; the second keeps a style in key with every palette.

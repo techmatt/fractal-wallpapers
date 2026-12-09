@@ -17,6 +17,12 @@ unattended, and this module is all three:
    lightness by the chroma ratio and hue turn between the target and those renders,
    damped by `gain`; out-of-gamut colours lose chroma, not lightness or hue.
 
+A target of many colours is read twice more (item 142): `colour_groups` (a neutral
+group and any number of hue groups, a small accent among them) for the bands
+`palette_fit` draws it in, with `group_ramps`; and `palette_colours` (eight colours)
+for `colour_cover`, which sees a small characteristic colour the drawing lacks where the
+mean distance of `match` hardly moves.
+
 The tone half (the target's `median` and `p10`) is `styles.tones`'; what stays a
 person's is the tint, how far to push past the stack's own lights, and the picks.
 """
@@ -24,6 +30,7 @@ person's is the tint, how far to push past the stack's own lights, and the picks
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -258,6 +265,300 @@ def hue_groups(lab) -> list[dict[str, float]]:
         return [{"hue": round(one, 1), "share": 1.0}]
     order = np.argsort(shares)[::-1]
     return [{"hue": round(centres[i], 1), "share": round(shares[i], 3)} for i in order]
+
+
+#: A colour under this CIELAB chroma is neutral (`colour_groups`): a target's greys,
+#: creams, whites and near-blacks, held as a group of their own rather than joining the
+#: hue nearest theirs...
+NEUTRAL_CHROMA = GREY_CHROMA
+#: ...counted when it holds this share of the picture.
+NEUTRAL_SHARE = 0.08
+#: A hue group splits in two (`colour_groups`) where the halves' centres are this many
+#: degrees apart...
+SPLIT_APART = 45.0
+#: ...and each half holds this share of the whole picture (item 142: shadalu's blue
+#: accent is 3%)...
+SPLIT_SHARE = 0.02
+#: ...up to this many hue groups.
+MAX_HUES = 4
+
+
+def _two_means(hue):
+    """Two-means on the circle over hue angles (degrees), started from the mean and the
+    hue farthest from it: the two centres and which angles are nearer the first."""
+    import numpy as np
+
+    def centre(angles):
+        radians = np.radians(angles)
+        return float(np.degrees(np.arctan2(np.sin(radians).mean(), np.cos(radians).mean())))
+
+    one = centre(hue)
+    centres = [one, float(hue[np.argmax(_angle(hue, one))])]
+    for _ in range(20):
+        nearer = _angle(hue, centres[0]) <= _angle(hue, centres[1])
+        if nearer.all() or not nearer.any():
+            break
+        centres = [centre(hue[nearer]), centre(hue[~nearer])]
+    return centres, _angle(hue, centres[0]) <= _angle(hue, centres[1])
+
+
+def colour_groups(lab) -> list[dict[str, Any]]:
+    """The colours a picture is made of, any number: a `neutral` group (the colours under
+    `NEUTRAL_CHROMA`, kept when it holds `NEUTRAL_SHARE`), and hue groups split one at a
+    time while a group's two halves lie `SPLIT_APART` apart and each holds `SPLIT_SHARE`
+    of the picture (`MAX_HUES` at most), so a small characteristic accent is a group of
+    its own. Each `{"hue", "share" (of every pixel), "neutral", "L" (median lightness),
+    "chroma" (median)}`, the largest first. A neutral group under its share joins no group:
+    its pixels go to the nearest hue when a ramp or a score reads them."""
+    import numpy as np
+
+    lab = np.asarray(lab, dtype=np.float64)
+    chroma = np.hypot(lab[:, 1], lab[:, 2])
+    hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))
+    neutral = chroma < NEUTRAL_CHROMA
+    groups = [np.flatnonzero(~neutral)] if (~neutral).any() else []
+    while len(groups) < MAX_HUES:
+        best = None
+        for i, members in enumerate(groups):
+            if len(members) < 2:
+                continue
+            centres, nearer = _two_means(hue[members])
+            shares = (nearer.sum() / len(lab), (~nearer).sum() / len(lab))
+            apart = min(shares) >= SPLIT_SHARE and _angle(*centres) >= SPLIT_APART
+            if apart and (best is None or min(shares) > best[0]):
+                best = (min(shares), i, members[nearer], members[~nearer])
+        if best is None:
+            break
+        _, i, a, b = best
+        groups[i : i + 1] = [a, b]
+    ranges = [(0.0, None)] * len(groups)
+    kept_neutral = neutral.mean() >= NEUTRAL_SHARE
+    if kept_neutral or len(groups) > len(hue_groups(lab)):
+        groups, ranges = _chroma_split(groups, chroma, len(lab))
+
+    def described(members, is_neutral, span=(0.0, None)):
+        radians = np.radians(hue[members])
+        mean = np.degrees(np.arctan2(np.sin(radians).mean(), np.cos(radians).mean()))
+        row = {
+            "hue": round(float(mean), 1),
+            "share": round(len(members) / len(lab), 3),
+            "neutral": is_neutral,
+            "L": round(float(np.median(lab[members, 0])), 1),
+            "chroma": round(float(np.median(chroma[members])), 1),
+        }
+        if span != (0.0, None):
+            high = None if span[1] is None else round(span[1], 1)
+            row["chroma_range"] = [round(span[0], 1), high]
+        return row
+
+    out = [described(g, False, s) for g, s in zip(groups, ranges, strict=True) if len(g)]
+    if kept_neutral:
+        out.append(described(np.flatnonzero(neutral), True))
+    return sorted(out, key=lambda g: -g["share"])
+
+
+#: A many-coloured target's hue group splits by chroma (`_chroma_split`) where its vivid
+#: half's centre is this many times its dull half's...
+CHROMA_APART = 1.8
+#: ...and at least this CIELAB chroma (item 142: commons' saturated gold, chroma about 65
+#: beside its tans at 20, drew as tan in every draft while one ramp held both).
+VIVID_CHROMA = 40.0
+
+
+def _chroma_split(groups, chroma, total):
+    """Each hue group split once by chroma where it holds a dull and a vivid colour of one
+    hue (`CHROMA_APART`, `VIVID_CHROMA`, each half `SPLIT_SHARE` of the picture): the
+    groups and each one's chroma range `(low, high or None)`."""
+    import numpy as np
+
+    out, ranges = [], []
+    for members in groups:
+        c = chroma[members]
+        if len(c) < 2:
+            out.append(members)
+            ranges.append((0.0, None))
+            continue
+        low, high = np.percentile(c, [25, 75])
+        for _ in range(20):
+            cut = (low + high) / 2
+            if not (c < cut).any() or not (c >= cut).any():
+                break
+            low, high = float(c[c < cut].mean()), float(c[c >= cut].mean())
+        cut = (low + high) / 2
+        dull, vivid = members[c < cut], members[c >= cut]
+        if (
+            high >= CHROMA_APART * low
+            and high >= VIVID_CHROMA
+            and min(len(dull), len(vivid)) / total >= SPLIT_SHARE
+        ):
+            out += [dull, vivid]
+            ranges += [(0.0, float(cut)), (float(cut), None)]
+        else:
+            out.append(members)
+            ranges.append((0.0, None))
+    return out, ranges
+
+
+def colour_index(lab, groups):
+    """Each colour's group among `colour_groups`' (neutral by chroma, the rest nearest by
+    hue); a neutral colour where no neutral group is kept goes to the nearest hue."""
+    import numpy as np
+
+    lab = np.asarray(lab, dtype=np.float64)
+    hues = [i for i, g in enumerate(groups) if not g["neutral"]]
+    neutral = [i for i, g in enumerate(groups) if g["neutral"]]
+    hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))
+    chroma = np.hypot(lab[:, 1], lab[:, 2])
+
+    def turn(i):
+        # A group split by chroma (`_chroma_split`) takes only its own range.
+        low, high = groups[i].get("chroma_range") or (0.0, None)
+        outside = (chroma < low) | (chroma >= (np.inf if high is None else high))
+        return np.where(outside, 1e9, _angle(hue, groups[i]["hue"]))
+
+    if hues:
+        near = np.argmin(np.stack([turn(i) for i in hues]), 0)
+        out = np.asarray(hues)[near]
+    else:
+        out = np.zeros(len(lab), dtype=int)
+    if neutral:
+        out = np.where(np.hypot(lab[:, 1], lab[:, 2]) < NEUTRAL_CHROMA, neutral[0], out)
+    return out
+
+
+#: A group's ramp (`group_ramps`) beyond its own lightness by more than this (OKLab `L`)
+#: takes the target's dominant group's colour there.
+RAMP_REACH = 0.04
+#: The chroma percentile of a vivid group's own ramp points (the vivid half of a hue
+#: `_chroma_split` parted): its median draws the group duller than its own top colours,
+#: which then read as missing (item 142: shadalu's dark gold, chroma 51 in a group of
+#: median 39, in no draft of 240), and drawing averages thin vivid lines down further.
+VIVID_QUANTILE = 75
+
+
+def _ramp_point(part, quantile: float = 50) -> list[float]:
+    """One ramp point of OKLab pixels: their median lightness, their chroma at `quantile`
+    (the median by default), mean hue."""
+    import numpy as np
+
+    turn = np.arctan2(part[:, 2], part[:, 1])
+    mean = np.arctan2(np.sin(turn).mean(), np.cos(turn).mean())
+    chroma = np.hypot(part[:, 1], part[:, 2])
+    c = float(np.median(chroma) if quantile == 50 else np.percentile(chroma, quantile))
+    l_mid = float(np.median(part[:, 0]))
+    return [round(l_mid, 4), round(c * np.cos(mean), 4), round(c * np.sin(mean), 4)]
+
+
+def group_ramps(target: Path, groups: list[dict[str, Any]], bins: int = 16) -> list:
+    """`tone_ramps` for `colour_groups`' groups, in their order: each group's own pixels
+    (`colour_index`) in `bins` equal-count bins of OKLab lightness, each bin its median
+    lightness, median chroma (a vivid group's at `VIVID_QUANTILE`, never capped) and mean
+    hue as OKLab `[L, a, b]`. A neutral group's ramp
+    keeps its cast (a cream stays cream, a pink-grey pink-grey) at its own low chroma.
+    Beyond a group's own lightness (`RAMP_REACH`), its ramp takes the colour the target
+    has there (each of `bins` equal-count lightness bins of the whole picture, its
+    dominant group's pixels): a deep red drawn light reads as the target's light colours,
+    not a pink the target never shows."""
+    import numpy as np
+    from PIL import Image
+
+    with Image.open(target) as image:
+        small = np.asarray(image.convert("RGB").resize(SIZE, Image.BOX)).reshape(-1, 3)
+    lab, ok = lab_of(small), oklab_of(small)
+    index = colour_index(lab, groups)
+    whole, ceiling = [], []
+    chroma = np.hypot(ok[:, 1], ok[:, 2])
+    for part in np.array_split(np.argsort(ok[:, 0]), bins):
+        dominant = np.bincount(index[part], minlength=len(groups)).argmax()
+        whole.append(_ramp_point(ok[part[index[part] == dominant]]))
+        ceiling.append((float(np.median(ok[part, 0])), float(np.percentile(chroma[part], 90))))
+    lights, tops = zip(*ceiling, strict=True)
+
+    def held(point):
+        # No more vivid than the target is anywhere at that lightness.
+        top = float(np.interp(point[0], lights, tops))
+        c = math.hypot(point[1], point[2])
+        scale = min(1.0, top / c) if c > 0 else 1.0
+        return [point[0], round(point[1] * scale, 4), round(point[2] * scale, 4)]
+
+    out = []
+    for i, group in enumerate(groups):
+        own = ok[index == i]
+        own = own[np.argsort(own[:, 0])]
+        # The vivid half of a chroma split: its own points at `VIVID_QUANTILE`, colours
+        # its own pixels hold, so the lightness cap (read over every group) passes them.
+        vivid = (group.get("chroma_range") or [0, 0])[1] is None
+        quantile = VIVID_QUANTILE if vivid else 50
+        parts = np.array_split(own, min(bins, max(1, len(own))))
+        ramp = [(_ramp_point(p, quantile), vivid) for p in parts if len(p)]
+        if ramp:
+            low, high = ramp[0][0][0] - RAMP_REACH, ramp[-1][0][0] + RAMP_REACH
+            ramp += [(p, False) for p in whole if p[0] < low or p[0] > high]
+            ramp.sort(key=lambda pair: pair[0][0])
+        out.append([p if mine else held(p) for p, mine in ramp] or [[0.5, 0.0, 0.0]])
+    return out
+
+
+#: The colours `palette_colours` reads a target as (item 142's planner read eight).
+PALETTE_K = 8
+#: A drawn pixel counts toward a target colour (`colour_cover`) when that colour is its
+#: nearest and within this distance (dE76)...
+COLOUR_DE = 20.0
+#: ...and a target colour is missing from a drawing that gives it under this share of its
+#: own share of the target (a 3% accent needs 0.75% of the frame).
+COLOUR_PRESENT = 0.25
+
+
+def palette_colours(target: Path, k: int = PALETTE_K, seed: int = 142) -> list[dict[str, Any]]:
+    """A target's colours: `k` seeded k-means centres of its pixels in CIELAB (read at
+    `SIZE`), each `{"lab", "share", "hex"}`, the largest first. An accent a few percent of
+    the picture is a colour of its own here, where `match`'s mean distance hardly sees it."""
+    import numpy as np
+
+    lab = picture_lab(target)
+    rng = np.random.default_rng(seed)
+    centres = lab[rng.choice(len(lab), k, replace=False)]
+    for _ in range(30):
+        near = ((lab[:, None] - centres[None]) ** 2).sum(-1).argmin(1)
+        centres = np.array(
+            [lab[near == i].mean(0) if (near == i).any() else centres[i] for i in range(k)]
+        )
+    near = ((lab[:, None] - centres[None]) ** 2).sum(-1).argmin(1)
+    shares = np.bincount(near, minlength=k) / len(lab)
+    rgb = srgb8_of(centres)
+    out = [
+        {
+            "lab": [round(float(v), 2) for v in centres[i]],
+            "share": round(float(shares[i]), 3),
+            "hex": "#" + "".join(f"{int(v):02x}" for v in rgb[i]),
+        }
+        for i in range(k)
+    ]
+    return sorted(out, key=lambda c: -c["share"])
+
+
+def colour_cover(picture: Path, colours: list[dict[str, Any]]) -> list[float]:
+    """Each target colour's (`palette_colours`) share of `picture`'s pixels, those whose
+    nearest target colour it is within `COLOUR_DE`, over its share of the target: 1 is the
+    target's proportion, under `COLOUR_PRESENT` a colour the drawing is missing."""
+    import numpy as np
+
+    lab = picture_lab(picture)
+    centres = np.array([c["lab"] for c in colours])
+    d = np.sqrt(((lab[:, None] - centres[None]) ** 2).sum(-1))
+    near, gap = d.argmin(1), d.min(1)
+    counted = np.bincount(near[gap < COLOUR_DE], minlength=len(colours)) / len(lab)
+    return [round(float(counted[i]) / max(c["share"], 1e-9), 2) for i, c in enumerate(colours)]
+
+
+def missing_colours(cover: list[float], colours: list[dict[str, Any]]) -> list[str]:
+    """The target colours `colour_cover` reads as missing (`COLOUR_PRESENT`), by hex; a
+    colour under `SPLIT_SHARE` of the target is too small to count."""
+    return [
+        c["hex"]
+        for c, r in zip(colours, cover, strict=True)
+        if r < COLOUR_PRESENT and c["share"] >= SPLIT_SHARE
+    ]
 
 
 def group_presence(picture: Path, target: Path) -> list[float]:

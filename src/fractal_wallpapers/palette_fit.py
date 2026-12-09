@@ -7,9 +7,10 @@ one command per mode and target, every step `colour_match.py`'s:
    seats and, at `KEEP_SHARE`, a seat beside one of the mode's own keeps (`nudged`: off
    its frame, never on it). A location is never one already used: `same_place` against
    every row of the `--avoid` files (any JSONL whose rows are locations or carry one),
-   the mode's keeps and the plan itself. Each row's seed is drawn from `--seed` by hash,
-   so neighbouring seeds give unrelated plans. Seats are weighed away from classic
-   spirals (`spiral_weight`), a seat no record scores read by the spiral probe.
+   the mode's keeps and the plan itself, a near twin counting as the same place. Each
+   row's seed is drawn from `--seed` by hash, so neighbouring seeds give unrelated plans.
+   Seats are weighed away from classic spirals (`spiral_weight`), a seat no record
+   scores read by the spiral probe, and spiral-dominated ones capped (`SPIRAL_CAP`).
 2. **The recipe**: a map; the target's tone (`/tone/median`, `/tone/p10`);
    `/tone/tint`; with `accents` every fixed `rgb` paint moved to the target's colour at
    its own lightness (`colour_match.recoloured_paints`). A target of two hues also gets
@@ -22,18 +23,24 @@ one command per mode and target, every step `colour_match.py`'s:
    drawn by a mode whose own map has two (teal and orange) gets that map recoloured hue
    for hue (`colour_match.recoloured_map`) with `/tone/tint_hues` on, since one ramp by
    lightness would average the two hues to grey; every other pair gets `map_from_picture`
-   (134's ramp, which scores closest). A one-hue mode in a two-hue target keeps only the
-   hue its ramp's lightness gives each stop: a lever not yet built (a map split between
-   the target's hues), so its `presence` reads low.
+   (134's ramp, which scores closest). A one-hue mode in a two-hue target is split
+   between the target's hues by the frame's own structure (`split_spec`, item 137).
+   A target of many colours (`colour_match.colour_groups`: a neutral group, or more hues
+   than two) is drawn in bands instead, each group's own ramp in a band of the frame's
+   structure at the group's share (`banded`, `band_spec`; item 142).
 3. **Calibrate**: draft the first `calibrate` locations, correct the map once from them
-   (`colour_match.corrected_map`), and draft every location in the corrected map. A mode
+   (`colour_match.corrected_map`), and draft every location in the corrected map. A
+   target of many colours first tries each way of banding on the first `BAND_PROBE`
+   places beside the recipe without bands and keeps the closest (`band_trials`). A mode
    whose calibration drafts mostly miss the target's dark end is re-aimed between its
    own tone and the target's first (`reaimed`).
 4. **Score** each draft (`colour_match.match`, plus `group_presence` and, per hue group,
-   `group_scores`: share, lightness and chroma at each lightness) into `drafts.jsonl`; a
-   draft passes when every group is `colour_match.vivid`, and the sheets lay passing
-   drafts best-first, then the rest. The spiral probe also reads each draft itself
-   (`spiral_drafts`): one it calls a spiral is captioned and laid after its kind.
+   `group_scores`: share, lightness and chroma at each lightness, and each of the
+   target's eight colours' cover, `colour_match.colour_cover`) into `drafts.jsonl`; a
+   draft passes when every group is `colour_match.vivid` and no colour is missing, and
+   the sheets lay passing drafts best-first, then the rest. The spiral probe also reads
+   each draft itself (`spiral_drafts`): one it calls a spiral is captioned and laid
+   after its kind.
 
 Everything lands in one folder: `plan.jsonl`, `maps/`, `recipe.json`, `drafts.jsonl`,
 `draft/` and `sheets/`. `redraw` draws chosen ids at a larger stage from `recipe.json`,
@@ -62,15 +69,19 @@ STAGES = {
 #: The share of planned locations taken from the mode's own keeps (nudged), the rest
 #: from the published records' seats.
 KEEP_SHARE = 0.3
-#: A published seat whose spiral probability is above this is not planned from (0.2
-#: passes over about 16% of the published seats; the probe's verdict alone, 10%)...
+#: A seat whose spiral probability is above this is spiral-dominated (138 read 0.2 and
+#: over so by eye, 0.1 to 0.2 mixed; 0.2 marks about 16% of the published seats)...
 MAX_P_SPIRAL = 0.2
-#: ...and planning weighs every seat away from a classic spiral (Matt, item 138: fewer
-#: spirals): a seat the spiral probe reads at or under this is planned as drawn, one
-#: between it and `MAX_P_SPIRAL` kept at a chance falling linearly to none (`spiral_weight`).
-#: A seat no record scores (one nudged off a keep) is read by the probe itself
-#: (`probe_spirals`; 138 read 0.2 and over as spiral-dominated by eye, 0.1 to 0.2 mixed).
+#: ...and planning weighs every seat away from a classic spiral without purging one (Matt,
+#: 2026-12-08: spirals are limited, not purged, for diversity in the final set): a seat
+#: the spiral probe reads at or under `SPIRAL_FREE` is planned as drawn, one above it kept
+#: at a chance falling linearly to `SPIRAL_FLOOR` at `MAX_P_SPIRAL` and held there
+#: (`spiral_weight`), and spiral-dominated seats fill at most `SPIRAL_CAP` of a plan. A
+#: seat no record scores (one nudged off a keep) is read by the probe itself
+#: (`probe_spirals`).
 SPIRAL_FREE = 0.05
+SPIRAL_FLOOR = 0.25
+SPIRAL_CAP = 0.25
 #: Candidates drawn per seat still wanted, so one probe batch usually fills the plan.
 SPIRAL_BATCH = 1.5
 #: A draft the same probe, read off the draft picture itself, puts at or over this, and
@@ -104,6 +115,21 @@ SPLIT_AUTO = "de"
 SPLIT_SOFT = 0.05
 #: ...and with this tint: a sample on the other hue's side starts in the mode's own.
 TINT_SPLIT = 0.9
+#: A target of many colours (`colour_match.colour_groups` finds a neutral group, or more
+#: hue groups than `hue_groups`' two) is drawn in bands (`/tone/split`'s `bands`, a ramp
+#: per group at its share of the target), each way of laying them tried on `BAND_PROBE`
+#: calibration places beside the recipe without bands, the lowest `band_value` taken
+#: (`band_trials`). The ways (`BAND_KINDS`): `de_dark` cuts the distance estimate's rank
+#: with the darkest group nearest the set and the lightest the far ground, `de_light` the
+#: reverse, `de_share` puts the largest group on the far ground and the smallest beside
+#: the set, and `lightness` cuts the toned lightness, darkest group darkest. The first
+#: five targets (134 to 138) have no neutral group and at most two hues, so they never
+#: reach this.
+BAND_KINDS = ("de_dark", "de_light", "de_share", "lightness")
+BAND_PROBE = 12
+#: What one missing target colour (`colour_match.missing_colours`) costs a way of
+#: banding, in colour-distance units (`band_value`).
+MISSING_COST = 2.0
 #: The highest light end a recipe asks for: the engine's `p90` lies inside (median, 1).
 P90_CEILING = 0.995
 #: A mode whose calibration drafts miss the target's dark end (`colour_match.ENDS`) in
@@ -156,15 +182,55 @@ def location_of(row: dict[str, Any]) -> dict[str, Any] | None:
     return inner if isinstance(inner, dict) and "viewport" in inner else None
 
 
+#: Two frames of one family within this many of the wider one's widths (and `TWIN_SPAN`
+#: of the plane), of widths within `TWIN_SCALE` of each other, are near twins
+#: (`same_place`): item 139 drew four frost_stipple tiles at four published multibrot4
+#: seats 20 to 113 widths (2e-4 to 8e-4) apart, each a minibrot of one period centred in
+#: the same lace, almost identical by eye. Shallow frames far apart are different places.
+TWIN_REACH = 200.0
+TWIN_SPAN = 2e-3
+TWIN_SCALE = 8.0
+#: Julia, phoenix and other parameters closer than this are one family to `same_place`.
+FAMILY_EPS = 1e-3
+#: ... or closer than this share of the wider frame's width: a whole Julia set seen at
+#: width 0.75 draws one picture for two `c` 1.3e-3 apart (item 142's frost_stipple sheet).
+FAMILY_DRIFT = 0.02
+#: ...but never more than this: a whole set at width 3 holds Julias 0.06 apart in `c`
+#: that differ (either side of the Mandelbrot boundary: connected against dust).
+FAMILY_DRIFT_MAX = 0.015
+
+
+def same_family(a: Any, b: Any, eps: float = FAMILY_EPS) -> bool:
+    """Two families equal, their numeric parameters to within `eps` (two Julia seats a
+    hair apart in `c` draw one picture)."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same_family(a[k], b[k], eps) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(same_family(x, y, eps) for x, y in zip(a, b, strict=True))
+    try:
+        return abs(float(a) - float(b)) < eps
+    except (TypeError, ValueError):
+        return a == b
+
+
 def same_place(a: dict[str, Any], b: dict[str, Any]) -> bool:
-    """One family, and centres closer than the wider of the two frames."""
+    """One family, and centres closer than the wider of the two frames; or near twins:
+    centres within `TWIN_REACH` of the wider frame's width and within `TWIN_SPAN`, and
+    widths within `TWIN_SCALE` of each other (a neighbour minibrot of the same period).
+    One family is to `FAMILY_EPS`, or `FAMILY_DRIFT` of the wider width when that is more
+    (at most `FAMILY_DRIFT_MAX`)."""
     va, vb = a["viewport"], b["viewport"]
-    width = max(float(va["width"]), float(vb["width"]))
-    return (
-        a["family"] == b["family"]
-        and abs(float(va["center_re"]) - float(vb["center_re"])) < width
-        and abs(float(va["center_im"]) - float(vb["center_im"])) < width
-    )
+    wa, wb = float(va["width"]), float(vb["width"])
+    width = max(wa, wb)
+    eps = max(FAMILY_EPS, min(FAMILY_DRIFT * width, FAMILY_DRIFT_MAX))
+    if not same_family(a["family"], b["family"], eps):
+        return False
+    re = abs(float(va["center_re"]) - float(vb["center_re"]))
+    im = abs(float(va["center_im"]) - float(vb["center_im"]))
+    if re < width and im < width:
+        return True
+    apart = math.hypot(re, im)
+    return width <= TWIN_SCALE * min(wa, wb) and apart < min(TWIN_REACH * width, TWIN_SPAN)
 
 
 def spiral_scores(stamp: str) -> dict[str, float | None]:
@@ -186,13 +252,20 @@ def spiral_scores(stamp: str) -> dict[str, float | None]:
 
 
 def spiral_weight(p: float | None) -> float:
-    """The chance a seat of spiral probability `p` is planned (`SPIRAL_FREE`); an unread
-    seat (None) is planned as drawn."""
+    """The chance a seat of spiral probability `p` is planned (`SPIRAL_FREE`,
+    `SPIRAL_FLOOR`); an unread seat (None) is planned as drawn. Never 0: a spiral is
+    limited (`SPIRAL_CAP`), not purged."""
     if p is None or p <= SPIRAL_FREE:
         return 1.0
     if p >= MAX_P_SPIRAL:
-        return 0.0
-    return (MAX_P_SPIRAL - p) / (MAX_P_SPIRAL - SPIRAL_FREE)
+        return SPIRAL_FLOOR
+    t = (p - SPIRAL_FREE) / (MAX_P_SPIRAL - SPIRAL_FREE)
+    return 1.0 - t * (1.0 - SPIRAL_FLOOR)
+
+
+def spiral_dominated(p: float | None) -> bool:
+    """A seat the probe reads as spiral-dominated (`MAX_P_SPIRAL`)."""
+    return p is not None and p > MAX_P_SPIRAL
 
 
 def probe_spirals(locations: list[dict[str, Any]], folder: Path) -> list[float] | None:
@@ -276,8 +349,8 @@ def spiral_drafts(folder: Path, results: list[dict[str, Any]]) -> bool:
 
 def published_seats() -> list[dict[str, Any]]:
     """Every published record's seats as locations, de-duplicated, sorted by key, each
-    carrying its `p_spiral` (None where unscored); a seat a classic spiral dominates (the
-    probe's verdict, or `p_spiral` above `MAX_P_SPIRAL`: Matt, item 137) is passed over."""
+    carrying its `p_spiral` (None where unscored; 1 where the probe's verdict calls it a
+    spiral), spiral-dominated ones included: `plan` limits them."""
     from fractal_wallpapers.curation import tentative
 
     seen, out = set(), []
@@ -288,7 +361,7 @@ def published_seats() -> list[dict[str, Any]]:
         scores = spiral_scores(stamp)
         for row in read_jsonl(recipes):
             p = scores.get(str(row["key"]))
-            if row["key"] in seen or (p is not None and p > MAX_P_SPIRAL):
+            if row["key"] in seen:
                 continue
             seen.add(row["key"])
             recipe = row["recipe"]
@@ -353,7 +426,9 @@ def plan(
     """Fill `folder/plan.jsonl` to `count` locations (step 1, a plan already there kept,
     so a copied plan pairs two runs' locations); the whole plan. With `spirals` each
     candidate is kept at its `spiral_weight`, a seat no record scores read by
-    `probe_spirals` in batches; each row records its `p_spiral` (None: unread)."""
+    `probe_spirals` in batches, and spiral-dominated seats fill at most `SPIRAL_CAP` of
+    the plan; without, a spiral-dominated published seat is passed over (item 137). Each
+    row records its `p_spiral` (None: unread)."""
     path = folder / "plan.jsonl"
     rows = read_jsonl(path)
     used = [location_of(r) for p in avoid for r in read_jsonl(p)]
@@ -364,6 +439,10 @@ def plan(
         raise RuntimeError("no published record's seats and no keeps to plan from")
     index, added = len(rows), []
     tries = 0
+    # Rounded up: a plan of under four rows still has room for one (a cap, not a purge).
+    spiral_room = math.ceil(SPIRAL_CAP * count) - sum(
+        spiral_dominated(r.get("p_spiral")) for r in rows
+    )
     while len(rows) + len(added) < count:
         wanted = count - len(rows) - len(added)
         batch: list[tuple[int, random.Random, str, float | None, dict[str, Any]]] = []
@@ -379,6 +458,8 @@ def plan(
                 pick = dict(rng.choice(seats))
             source = pick.pop("source")
             p = pick.pop("p_spiral", None)
+            if not spirals and spiral_dominated(p):
+                continue
             # (the plan's own rows and this batch's included)
             if any(same_place(pick, u) for u in used) or any(same_place(pick, b[4]) for b in batch):
                 continue
@@ -397,6 +478,10 @@ def plan(
             used.append(pick)  # (a seat refused here is never drawn again)
             if spirals and rng.random() >= spiral_weight(p):
                 continue
+            if spirals and spiral_dominated(p):
+                if spiral_room <= 0:
+                    continue
+                spiral_room -= 1
             key = f"{prefix}__{index:03d}"
             location = {"schema": 1, "name": key, **pick}
             row = {"id": key, "seed": drawn, "source": source, "location": location}
@@ -478,6 +563,8 @@ def make_recipe(
     if accents:
         sets.update(dict(colour_match.recoloured_paints(document["style"], target)))
     sets.update(extra_sets or {})
+    lab = colour_match.picture_lab(target)
+    groups = colour_match.colour_groups(lab)
     return {
         "schema": 1,
         "mode": mode,
@@ -490,7 +577,85 @@ def make_recipe(
         "accents": accents,
         "sets": sets,
         "knobs": knobs or {},
+        "colour_groups": groups,
+        # Bands need two groups of a real share each (`SPLIT_SHARE`): a grey target, or a
+        # grey with a few stray red pixels, stays unbanded.
+        "many": sum(g["share"] >= colour_match.SPLIT_SHARE for g in groups) >= 2
+        and (any(g["neutral"] for g in groups) or len(groups) > hues),
+        "colours": colour_match.palette_colours(target),
     }
+
+
+def band_spec(kind: str, groups: list[dict[str, Any]]) -> dict[str, Any]:
+    """The engine's `/tone/split` with `bands` for `colour_groups`' groups laid the way
+    `kind` names (`BAND_KINDS`): each band a group's ramp at its share of the target."""
+    order = list(range(len(groups)))
+    if kind == "de_share":
+        order.sort(key=lambda i: groups[i]["share"])
+    elif kind == "de_light":
+        order.sort(key=lambda i: -groups[i]["L"])
+    else:
+        order.sort(key=lambda i: groups[i]["L"])
+    spec: dict[str, Any] = {
+        "soft": SPLIT_SOFT,
+        "bands": [{"ramp": i, "share": groups[i]["share"]} for i in order],
+    }
+    if kind != "lightness":
+        spec["channel"] = {"field": {"kind": "smooth" if kind == "smooth" else "de"}}
+    return spec
+
+
+def banded(recipe: dict[str, Any], kind: str, tint: float | None = None) -> dict[str, Any]:
+    """`recipe` drawn in bands (`band_spec`): the groups' own ramps (`group_ramps`), the
+    chroma pass at `CHROMA` and the tint at `TINT_SPLIT` unless given."""
+    from fractal_wallpapers import colour_match
+
+    groups = recipe["colour_groups"]
+    sets = dict(recipe["sets"])
+    sets.pop("/tone/tint_hues", None)
+    sets["/tone/ramps"] = colour_match.group_ramps(Path(recipe["target"]), groups)
+    sets["/tone/split"] = band_spec(kind, groups)
+    sets["/tone/chroma"] = CHROMA
+    sets["/tone/tint"] = TINT_SPLIT if tint is None else tint
+    return {**recipe, "sets": sets, "split": f"bands:{kind}"}
+
+
+def band_value(drafts: list[dict[str, Any]]) -> float:
+    """How well drafts read as their target, for choosing a way of banding: the mean of
+    each draft's colour distance plus `MISSING_COST` for each target colour it misses."""
+    ok = [r["match"] for r in drafts if r["status"] == "ok"]
+    if not ok:
+        return math.inf
+    return sum(m["score"] + MISSING_COST * len(m.get("missing", [])) for m in ok) / len(ok)
+
+
+def band_trials(
+    folder: Path,
+    rows: list[dict[str, Any]],
+    recipe: dict[str, Any],
+    first: list[dict[str, Any]],
+    kinds: tuple[str, ...] = BAND_KINDS,
+    tint: float | None = None,
+    log=print,
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """The recipe a target of many colours (`recipe["many"]`) is drawn in, and its drafts:
+    each way of banding (`kinds`) drawn at the first `BAND_PROBE` places into its own
+    `bands_<kind>/` stage and read by `band_value` beside the recipe without bands (its
+    calibration drafts at the same places); the lowest wins, every reading recorded in
+    `bands_tried`. The recipe and `first` as given for any other target."""
+    if not recipe.get("many") or not kinds:
+        return recipe, first
+    ids = {r["id"] for r in rows[:BAND_PROBE]}
+    tried = {"none": round(band_value([d for d in first if d["id"] in ids]), 2)}
+    best, best_drafts = recipe, first
+    for kind in kinds:
+        trial = banded(recipe, kind, tint)
+        drafts = draw(folder, rows[:BAND_PROBE], trial, f"bands_{kind}", log)
+        tried[kind] = round(band_value(drafts), 2)
+        if tried[kind] < min(v for k, v in tried.items() if k != kind):
+            best, best_drafts = trial, drafts
+    log(f"bands tried: {tried}")
+    return {**best, "bands_tried": tried}, best_drafts
 
 
 def split_spec(kind: str, ramps: list, target: Path) -> dict[str, Any]:
@@ -524,7 +689,9 @@ def draw_one(job: tuple) -> dict[str, Any]:
     from fractal_wallpapers import colour_match, engine, locations, styles
 
     row, recipe, folder, stage = job
-    (width, height), supersample = STAGES[stage]
+    # (a `bands_<kind>` trial is a draft, in a folder of its own)
+    sized = "draft" if stage.startswith("bands_") else stage
+    (width, height), supersample = STAGES[sized]
     out_dir = folder / stage
     out_dir.mkdir(parents=True, exist_ok=True)
     output = out_dir / f"{row['id']}.png"
@@ -547,7 +714,7 @@ def draw_one(job: tuple) -> dict[str, Any]:
             folder=folder / "maps",
             sets=list(recipe["sets"].items()) or None,
         )
-        with engine.deadline(DEADLINES[stage]):
+        with engine.deadline(DEADLINES[sized]):
             report = engine.render_report(spec)
     except (RuntimeError, styles.StyleError, locations.LocationError) as refusal:
         return {**base, "status": "failed", "why": str(refusal)[-300:]}
@@ -557,6 +724,10 @@ def draw_one(job: tuple) -> dict[str, Any]:
     scored["groups"] = colour_match.group_scores(output, target)
     scored["vivid"] = colour_match.vivid(scored["groups"])
     scored["ends"] = colour_match.ends(output, target)
+    if recipe.get("colours"):
+        cover = colour_match.colour_cover(output, recipe["colours"])
+        scored["cover_colours"] = cover
+        scored["missing"] = colour_match.missing_colours(cover, recipe["colours"])
     return {
         **base,
         "status": "ok",
@@ -734,13 +905,20 @@ def mean_scores(results: list[dict[str, Any]]) -> dict[str, float]:
     if read:
         cut = spiral_cut(results)
         out["spiral"] = round(sum(p >= cut for p in read) / len(read), 2)
+    if all("missing" in m for m in ok):
+        out["missing"] = round(sum(len(m["missing"]) for m in ok) / len(ok), 2)
     out["drafts"] = len(ok)
     return out
 
 
 def passing(match: dict[str, Any]) -> bool:
-    """A draft every gate passes: each hue vivid and present, and both ends reached."""
-    return bool(match.get("vivid", True) and match.get("ends", {}).get("ranged", True))
+    """A draft every gate passes: each hue vivid and present, both ends reached, and no
+    target colour missing (`colour_match.missing_colours`)."""
+    return bool(
+        match.get("vivid", True)
+        and match.get("ends", {}).get("ranged", True)
+        and not match.get("missing")
+    )
 
 
 def sheets(folder: Path, results: list[dict[str, Any]], per_sheet: int = 24) -> list[Path]:
@@ -780,6 +958,7 @@ def sheets(folder: Path, results: list[dict[str, Any]], per_sheet: int = 24) -> 
                 if r["match"].get("ends", {}).get(end, 1.0) < colour_match.ENDS
             )
             + (" SPIRAL" if spiral(r) else "")
+            + "".join(f" -{h}" for h in r["match"].get("missing", []))
             for r in chunk
         ]
         pictures = [folder / r["stage"] / r["picture"] for r in chunk]
@@ -808,9 +987,12 @@ def run(
     split: str = "auto",
     spirals: bool = True,
     reaim: bool = True,
+    bands: tuple[str, ...] = BAND_KINDS,
     log=print,
 ) -> dict[str, Any]:
-    """Steps 1 to 4 into `folder`; the finished recipe and the drafts' mean scores."""
+    """Steps 1 to 4 into `folder`; the finished recipe and the drafts' mean scores. A
+    target of many colours tries each way of banding in `bands` (`band_trials`; none:
+    the recipe without bands); `split` "none" turns bands off with the split."""
     from fractal_wallpapers import locations, styles
 
     folder.mkdir(parents=True, exist_ok=True)
@@ -818,6 +1000,8 @@ def run(
     # kept, is how two runs share locations).
     for stale in ("drafts.jsonl", "calibration.jsonl", "reaims.jsonl"):
         (folder / stale).unlink(missing_ok=True)
+    for stale in folder.glob("bands_*s.jsonl"):
+        stale.unlink()
     for sheet in (folder / "sheets").glob("sheet_*.jpg"):
         sheet.unlink()
     rows = plan(folder, mode, count, seed, avoid, prefix=folder.name, spirals=spirals)
@@ -849,12 +1033,15 @@ def run(
     if calibrate and not uncorrected:
         log("no calibration draft was drawn: the map stays uncorrected")
     elif calibrate:
+        reading = first
+        if split != "none":
+            recipe, reading = band_trials(folder, rows, recipe, first, bands, tint, log)
         if reaim:
-            recipe = reaim_search(folder, rows, recipe, styles.load(mode), first, log)
+            recipe = reaim_search(folder, rows, recipe, styles.load(mode), reading, log)
         if split != "none":
             kind = SPLIT_AUTO if split == "auto" else split
-            recipe = resplit(recipe, first, kind) or recipe
-        recipe = corrected(folder, recipe, first, gain)
+            recipe = resplit(recipe, reading, kind) or recipe
+        recipe = corrected(folder, recipe, reading, gain)
         # The calibration drafts are redrawn in the corrected map: move them aside.
         for result in first:
             if result["status"] == "ok":

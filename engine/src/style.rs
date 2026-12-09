@@ -193,8 +193,9 @@ pub struct Tone {
     pub p90: Option<f64>,
     /// With [`Tone::ramps`] of two groups, draw a one-hue frame in both: each sample's
     /// tint and chroma pass read the second ramp where a channel of the stack is in the
-    /// frame's top `share`, else the first ([`Split`]). Absent: each sample's group goes
-    /// by its own hue.
+    /// frame's top `share`, else the first ([`Split`]); with [`Split::bands`], in any
+    /// number of ramps, a band of the channel's rank each. Absent: each sample's group
+    /// goes by its own hue.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub split: Option<Split>,
 }
@@ -215,19 +216,53 @@ pub struct Split {
     /// Absent: the sample's lightness after the tone curve.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub channel: Option<Source>,
-    /// The share of the frame's samples drawn in the second ramp, in `(0, 1)`.
+    /// The share of the frame's samples drawn in the second ramp, in `(0, 1)`; unread
+    /// with [`Split::bands`].
+    #[serde(default)]
     pub share: f64,
     /// Half the width in rank of the band over which a sample goes from one ramp to the
-    /// other, in `[0, 0.5]`.
+    /// other, in `[0, 0.5]`; with [`Split::bands`], held under half of either band at
+    /// each boundary.
     #[serde(default = "split_soft")]
     pub soft: f64,
-    /// Rank from the other end: the bottom `share` takes the second ramp.
+    /// Rank from the other end: the bottom `share` takes the second ramp (with
+    /// [`Split::bands`], the first band is the top).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub invert: bool,
+    /// Any number of ramps instead of two: the channel's rank cut into these bands in
+    /// order, lowest first, each drawn in its own ramp at its share of the frame (shares
+    /// read relative to their sum), a soft band at each boundary. A target of many hue
+    /// groups, a neutral one among them, takes each in a band of one structure (the far
+    /// ground, the near field, the filigree) rather than by its hue. Empty: the two-ramp
+    /// split of `share`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bands: Vec<Band>,
+}
+
+/// One band of a [`Split::bands`]: which of the tone's ramps it is drawn in, and its share.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Band {
+    /// The index of a ramp in [`Tone::ramps`].
+    pub ramp: usize,
+    /// The band's share of the frame's samples, positive (relative to the bands' sum).
+    pub share: f64,
 }
 
 fn split_soft() -> f64 {
     0.05
+}
+
+impl Split {
+    /// The ramp each band is drawn in, lowest rank first: the first two ramps for a
+    /// two-ramp split.
+    fn order(&self) -> Vec<usize> {
+        if self.bands.is_empty() {
+            vec![0, 1]
+        } else {
+            self.bands.iter().map(|band| band.ramp).collect()
+        }
+    }
 }
 
 /// How far [`Tone::p90`]'s remap may steepen the lightness between the median and the
@@ -1925,9 +1960,26 @@ impl Style {
                 self.name
             ));
         }
-        if !(split.share > 0.0 && split.share < 1.0) || !(0.0..=0.5).contains(&split.soft) {
+        let share_ok = if split.bands.is_empty() {
+            split.share > 0.0 && split.share < 1.0
+        } else {
+            true
+        };
+        if !share_ok || !(0.0..=0.5).contains(&split.soft) {
             return Err(format!(
                 "style '{}': a tone split's share is in (0, 1) and its soft in [0, 0.5]",
+                self.name
+            ));
+        }
+        if !split.bands.is_empty()
+            && (split.bands.len() < 2
+                || split.bands.iter().any(|band| {
+                    band.ramp >= ramps || !(band.share.is_finite() && band.share > 0.0)
+                }))
+        {
+            return Err(format!(
+                "style '{}': a tone split's bands are two or more, each a ramp of the tone's {ramps} \
+                 and a positive share",
                 self.name
             ));
         }
@@ -3009,8 +3061,9 @@ pub struct Measures {
     masks: Vec<Option<Stretch>>,
     tone: Option<Curve>,
     /// A tone [`Split`]'s band in its channel's (or the lightness's) rank keys: the
-    /// values at ranks `1 − share ∓ soft`.
-    split: Option<[f64; 2]>,
+    /// values at ranks `1 − share ∓ soft`; with [`Split::bands`], two such values for
+    /// each boundary between bands, lowest first.
+    split: Option<Vec<f64>>,
     /// Share of the measured frame's samples whose orbit never escaped.
     pub interior_fraction: f64,
 }
@@ -3148,13 +3201,20 @@ fn split_key(value: f64, split: &Split) -> f64 {
 }
 
 /// A [`Split`]'s band over a frame's values: the keys at ranks `1 − share − soft` and
-/// `1 − share + soft`, read on at most a million evenly strided values.
-fn split_band(values: impl Iterator<Item = f64>, len: usize, split: &Split) -> Option<[f64; 2]> {
+/// `1 − share + soft`, read on at most a million evenly strided values. With
+/// [`Split::bands`], the two keys either side of each boundary between bands (at the
+/// bands' running share of the *defined* values, so a frame's interior never fills a
+/// small band; an undefined sample sits wholly in the band its key's end reaches), the
+/// soft held under half of the narrower band beside it.
+fn split_band(values: impl Iterator<Item = f64>, len: usize, split: &Split) -> Option<Vec<f64>> {
     let stride = (len / 1_000_000).max(1);
     let mut keys: Vec<f64> = values
         .step_by(stride)
         .map(|v| split_key(v, split))
         .collect();
+    if !split.bands.is_empty() {
+        keys.retain(|key| key.is_finite());
+    }
     if keys.is_empty() {
         return None;
     }
@@ -3163,12 +3223,27 @@ fn split_band(values: impl Iterator<Item = f64>, len: usize, split: &Split) -> O
         let index = ((rank.clamp(0.0, 1.0) * last as f64).round() as usize).min(last);
         *keys.select_nth_unstable_by(index, f64::total_cmp).1
     };
-    let low = at(1.0 - split.share - split.soft);
-    let high = at(1.0 - split.share + split.soft);
-    Some([low, high])
+    if split.bands.is_empty() {
+        let low = at(1.0 - split.share - split.soft);
+        let high = at(1.0 - split.share + split.soft);
+        return Some(vec![low, high]);
+    }
+    let total: f64 = split.bands.iter().map(|band| band.share).sum();
+    let mut out = Vec::with_capacity(2 * (split.bands.len() - 1));
+    let mut running = 0.0;
+    for pair in split.bands.windows(2) {
+        running += pair[0].share / total;
+        let soft = split
+            .soft
+            .min(0.5 * pair[0].share / total)
+            .min(0.5 * pair[1].share / total);
+        out.push(at(running - soft));
+        out.push(at(running + soft));
+    }
+    Some(out)
 }
 
-/// How far into the second ramp a value sits against a [`Split`]'s band: 0 below it,
+/// How far into the second ramp a value sits against one boundary's band: 0 below it,
 /// 1 above, smoothstepped between (a step where the band has no width).
 fn split_side(value: f64, split: &Split, [low, high]: [f64; 2]) -> f64 {
     let key = split_key(value, split);
@@ -3177,6 +3252,15 @@ fn split_side(value: f64, split: &Split, [low, high]: [f64; 2]) -> f64 {
     }
     let s = ((key - low) / (high - low)).clamp(0.0, 1.0);
     s * s * (3.0 - 2.0 * s)
+}
+
+/// Where a value sits among a [`Split`]'s bands: 0 the first band's ramp, 1 the next,
+/// and so on, fractional inside a boundary's soft band ([`split_side`] summed over the
+/// boundaries); for a two-ramp split, its one side.
+fn split_position(value: f64, split: &Split, band: &[f64]) -> f64 {
+    band.chunks_exact(2)
+        .map(|pair| split_side(value, split, [pair[0], pair[1]]))
+        .sum()
 }
 
 /// The samples half: a pure function of one sample's channels and the measures, so a
@@ -3448,7 +3532,7 @@ fn measured_from(
                 measures.split =
                     split_band(toned.iter().map(|&rgb| lightness(rgb)), toned.len(), split);
             }
-            let sides = sides_of(tone, channels, &toned, measures.split);
+            let sides = sides_of(tone, channels, &toned, measures.split.as_deref());
             tinted(toned, tone, colormap, sides.as_deref())
         }
         None => linear,
@@ -3462,18 +3546,18 @@ fn sides_of(
     tone: &Tone,
     channels: &Channels,
     toned: &[[f64; 3]],
-    band: Option<[f64; 2]>,
+    band: Option<&[f64]>,
 ) -> Option<Vec<f64>> {
     let (split, band) = (tone.split.as_ref()?, band?);
     Some(match &split.channel {
         Some(channel) => channels
             .lane(channel.key())
             .par_iter()
-            .map(|&v| split_side(v as f64, split, band))
+            .map(|&v| split_position(v as f64, split, band))
             .collect(),
         None => toned
             .par_iter()
-            .map(|&rgb| split_side(lightness(rgb), split, band))
+            .map(|&rgb| split_position(lightness(rgb), split, band))
             .collect(),
     })
 }
@@ -3659,10 +3743,20 @@ impl Measures {
         out.extend_from_slice(&self.interior_fraction.to_le_bytes());
         // The light end's knots and a split's band follow only where a tone asked for
         // them, so the measures of every other stack are the bytes they always were.
+        // Two keys (a split of two ramps, or of two bands) are written under flag 1; more
+        // (three bands or over), flag 2, the count of its keys and then the keys.
         let high = self.tone.and_then(|curve| curve.high);
         if high.is_some() || self.split.is_some() {
-            for values in [high.map(|h| h.to_vec()), self.split.map(|s| s.to_vec())] {
-                out.push(values.is_some() as u8);
+            for (values, is_split) in [
+                (high.map(|h| h.to_vec()), false),
+                (self.split.clone(), true),
+            ] {
+                let banded = is_split && values.as_ref().is_some_and(|v| v.len() != 2);
+                out.push(if banded { 2 } else { values.is_some() as u8 });
+                if banded {
+                    let count = values.as_ref().map_or(0, Vec::len) as u64;
+                    out.extend_from_slice(&count.to_le_bytes());
+                }
                 for value in values.unwrap_or_default() {
                     out.extend_from_slice(&value.to_le_bytes());
                 }
@@ -3748,8 +3842,20 @@ impl Measures {
             if bytes.u8()? == 1 {
                 high = Some([bytes.f64()?, bytes.f64()?, bytes.f64()?]);
             }
-            if bytes.u8()? == 1 {
-                split = Some([bytes.f64()?, bytes.f64()?]);
+            match bytes.u8()? {
+                1 => split = Some(vec![bytes.f64()?, bytes.f64()?]),
+                2 => {
+                    let count = bytes.u64()? as usize;
+                    if count > 1 << 16 {
+                        return Err("measures: a split of too many bands".into());
+                    }
+                    let mut keys = Vec::with_capacity(count);
+                    for _ in 0..count {
+                        keys.push(bytes.f64()?);
+                    }
+                    split = Some(keys);
+                }
+                _ => {}
             }
         }
         if !bytes.rest.is_empty() {
@@ -3759,7 +3865,13 @@ impl Measures {
         if high.is_some() && !tone.as_ref().is_some_and(|tone| tone.p90.is_some()) {
             return Err("measures: a light end's knots do not fit the stack's tone".into());
         }
-        if split.is_some() && !tone.as_ref().is_some_and(|tone| tone.split.is_some()) {
+        let keys = |split: &Split| 2 * (split.order().len() - 1);
+        if split.as_ref().is_some_and(|band| {
+            !tone
+                .as_ref()
+                .and_then(|tone| tone.split.as_ref())
+                .is_some_and(|split| keys(split) == band.len())
+        }) {
             return Err("measures: a split's band does not fit the stack's tone".into());
         }
         Ok(Measures {
@@ -3820,7 +3932,7 @@ pub(crate) fn paint_window(
     let linear = match &style.tone {
         Some(tone) => {
             let toned = tone_applied(lift(linear, tone), measures.tone);
-            let sides = sides_of(tone, &channels, &toned, measures.split);
+            let sides = sides_of(tone, &channels, &toned, measures.split.as_deref());
             tinted(toned, tone, colormap, sides.as_deref())
         }
         None => linear,
@@ -4333,12 +4445,18 @@ impl TintRamp {
         best
     }
 
-    /// The first two groups' `a`, `b` at an OKLab lightness mixed by a [`Split`]'s side:
-    /// 0 the first group's, 1 the second's.
-    pub(crate) fn between(&self, lightness: f64, side: f64) -> [f64; 2] {
-        let first = Self::read(&self.groups[0], lightness);
-        let second = Self::read(&self.groups[1], lightness);
-        let side = side.clamp(0.0, 1.0);
+    /// The `a`, `b` at an OKLab lightness of a [`Split`]'s position among its bands
+    /// (`order`, each band's group): a whole position is that band's group, one between
+    /// two the mix of theirs. A two-ramp split's order is the first two groups, its
+    /// position its side (0 the first, 1 the second).
+    pub(crate) fn along(&self, lightness: f64, position: f64, order: &[usize]) -> [f64; 2] {
+        let last = order.len().saturating_sub(1);
+        let position = position.clamp(0.0, last as f64);
+        let index = (position.floor() as usize).min(last.saturating_sub(1));
+        let side = position - index as f64;
+        let group = |at: usize| &self.groups[order[at].min(self.groups.len() - 1)];
+        let first = Self::read(group(index), lightness);
+        let second = Self::read(group((index + 1).min(last)), lightness);
         [
             first[0] + (second[0] - first[0]) * side,
             first[1] + (second[1] - first[1]) * side,
@@ -4451,10 +4569,11 @@ fn in_gamut(l: f64, a: f64, b: f64) -> [f64; 3] {
 /// ([`Tone::ramps`]), else the map's; the samples as they are with neither, or both
 /// at 0.
 ///
-/// With a [`Split`]'s `sides` (one per sample, 0 the first ramp and 1 the second), both
-/// walk toward the two ramps' colour at the sample's lightness mixed by its side, and the
-/// chroma pass toward that mix's chroma, so a sample in the soft band between greys a
-/// little rather than taking a hue of neither.
+/// With a [`Split`]'s `sides` (one per sample, 0 the first ramp and 1 the second; with
+/// bands, a position among them, [`TintRamp::along`]), both walk toward the two ramps'
+/// colour at the sample's lightness mixed by its side, and the chroma pass toward that
+/// mix's chroma, so a sample in the soft band between greys a little rather than taking
+/// a hue of neither.
 fn tinted(
     linear: Vec<[f64; 3]>,
     tone: &Tone,
@@ -4472,13 +4591,14 @@ fn tinted(
         None => TintRamp::of(colormap),
     };
     if let Some(sides) = sides.filter(|_| ramp.groups.len() > 1) {
+        let order = tone.split.as_ref().map_or_else(|| vec![0, 1], Split::order);
         return linear
             .into_par_iter()
             .zip(sides.par_iter())
             .map(|(rgb, &side)| {
                 let rgb = rgb.map(|c| c.clamp(0.0, 1.0));
                 let lab = crate::colormap::linear_srgb_to_oklab(rgb);
-                let [ta, tb] = ramp.between(lab[0], side);
+                let [ta, tb] = ramp.along(lab[0], side, &order);
                 let rgb = amount.map_or(rgb, |amount| {
                     in_gamut(
                         lab[0],
@@ -5216,6 +5336,8 @@ mod tests {
         for split in [
             r#"{"channel": {"field": {"kind": "de"}}, "share": 0.3}"#,
             r#"{"share": 0.3, "soft": 0.1, "invert": true}"#,
+            r#"{"channel": {"field": {"kind": "de"}}, "bands": [{"ramp": 0, "share": 0.5},
+                {"ramp": 1, "share": 0.3}, {"ramp": 0, "share": 0.2}]}"#,
         ] {
             let style: Style = serde_json::from_str(&format!(
                 r#"{{"name": "x", "layers": [
@@ -5270,9 +5392,11 @@ mod tests {
             }
             assert!(Measures::from_bytes(&measured.to_bytes(), &plain).is_err());
             let bare = measure(&view, &family, 400, &plain, &map).unwrap();
+            // Bands write their count of keys before the keys: four here.
+            let split_bytes = if split.contains("bands") { 8 + 32 } else { 16 };
             assert_eq!(
                 bare.to_bytes().len(),
-                measured.to_bytes().len() - 1 - 24 - 1 - 16
+                measured.to_bytes().len() - 1 - 24 - 1 - split_bytes
             );
         }
     }
@@ -6138,6 +6262,7 @@ mod tests {
             share,
             soft,
             invert,
+            bands: Vec::new(),
         };
         // The top quarter of a channel's values takes the second ramp; inverted, the bottom.
         let values: Vec<f64> = (0..1000).map(|k| k as f64).collect();
@@ -6146,21 +6271,24 @@ mod tests {
             let band = split_band(values.iter().copied(), values.len(), &split).unwrap();
             let sides: Vec<f64> = values
                 .iter()
-                .map(|&v| split_side(v, &split, band))
+                .map(|&v| split_position(v, &split, &band))
                 .collect();
             let second = sides.iter().filter(|&&s| s >= 0.5).count();
             assert!((second as f64 / 1000.0 - 0.25).abs() < 0.01, "{second}");
             assert_eq!(sides[999] == 1.0, top);
             // An undefined value ranks below every defined one.
             assert_eq!(
-                split_side(f64::NAN, &split, band),
+                split_position(f64::NAN, &split, &band),
                 if invert { 1.0 } else { 0.0 }
             );
         }
         // A soft band goes from one ramp to the other in order.
         let soft = split(0.25, 0.1, false);
         let band = split_band(values.iter().copied(), values.len(), &soft).unwrap();
-        let sides: Vec<f64> = values.iter().map(|&v| split_side(v, &soft, band)).collect();
+        let sides: Vec<f64> = values
+            .iter()
+            .map(|&v| split_position(v, &soft, &band))
+            .collect();
         assert!(sides.windows(2).all(|w| w[1] >= w[0]));
         assert!(sides.iter().any(|&s| s > 0.1 && s < 0.9));
         // Tinted, a grey on side 0 takes the first ramp's hue and on side 1 the second's.
@@ -6223,6 +6351,103 @@ mod tests {
         ];
         for tone in refused {
             assert!(style(tone.clone()).is_err(), "{tone}");
+        }
+    }
+
+    #[test]
+    fn bands_send_each_share_to_its_own_ramp() {
+        use crate::colormap::{linear_srgb_to_oklab, oklab_to_linear_srgb};
+        let band = |ramp: usize, share: f64| Band { ramp, share };
+        let split = Split {
+            channel: None,
+            share: 0.0,
+            soft: 0.05,
+            invert: false,
+            bands: vec![band(2, 0.5), band(0, 0.3), band(1, 0.15), band(2, 0.05)],
+        };
+        // Each band holds its share of the rank, in order, the positions rising.
+        let values: Vec<f64> = (0..10_000).map(|k| k as f64).collect();
+        let keys = split_band(values.iter().copied(), values.len(), &split).unwrap();
+        assert_eq!(keys.len(), 6);
+        let positions: Vec<f64> = values
+            .iter()
+            .map(|&v| split_position(v, &split, &keys))
+            .collect();
+        assert!(positions.windows(2).all(|w| w[1] >= w[0]));
+        for (index, share) in [0.5, 0.3, 0.15, 0.05].into_iter().enumerate() {
+            let held = positions
+                .iter()
+                .filter(|&&p| (p - index as f64).abs() < 0.5)
+                .count();
+            assert!((held as f64 / 1e4 - share).abs() < 0.01, "{index} {held}");
+        }
+        // The narrow last band keeps its core: the soft is held under half of it.
+        assert_eq!(positions[9_999], 3.0);
+        assert_eq!(positions[9_990], 3.0);
+        // An interior (undefined values) larger than the first band does not fill it: the
+        // bands share the defined values, the interior sits wholly in the first band.
+        let small = Split {
+            bands: vec![band(1, 0.05), band(0, 0.95)],
+            ..split.clone()
+        };
+        let mixed: Vec<f64> = (0..10_000)
+            .map(|k| if k < 3_000 { f64::NAN } else { k as f64 })
+            .collect();
+        let keys = split_band(mixed.iter().copied(), mixed.len(), &small).unwrap();
+        assert_eq!(split_position(f64::NAN, &small, &keys), 0.0);
+        let first = mixed[3_000..]
+            .iter()
+            .filter(|&&v| split_position(v, &small, &keys) < 0.5)
+            .count();
+        assert!((first as f64 / 7e3 - 0.05).abs() < 0.01, "{first}");
+        // Tinted, a grey takes its band's ramp: a grey, a red, a blue.
+        let ramps = vec![
+            vec![[0.2, 0.12, 0.09], [0.8, 0.12, 0.09]],
+            vec![[0.2, -0.03, -0.1], [0.8, -0.03, -0.1]],
+            vec![[0.2, 0.002, 0.004], [0.8, 0.002, 0.004]],
+        ];
+        let tone = Tone {
+            median: 0.5,
+            p10: None,
+            log_density: None,
+            tint: Some(1.0),
+            tint_hues: None,
+            ramps: Some(ramps.clone()),
+            chroma: Some(1.0),
+            p90: None,
+            split: Some(split.clone()),
+        };
+        let lit = oklab_to_linear_srgb([0.55, 0.05, 0.05]);
+        let map = Colormap::from_stops(
+            "ramp",
+            crate::colormap::Kind::Sequential,
+            &[(0.0, [0, 0, 0]), (1.0, [255, 255, 255])],
+        )
+        .unwrap();
+        let out = tinted(vec![lit; 3], &tone, &map, Some(&[0.0, 1.0, 2.0]));
+        let lab: Vec<[f64; 3]> = out.iter().map(|&c| linear_srgb_to_oklab(c)).collect();
+        assert!(lab[0][1].hypot(lab[0][2]) < 0.01, "{:?}", lab[0]);
+        assert!(lab[1][1] > 0.1 && lab[1][2] > 0.07, "{:?}", lab[1]);
+        assert!(lab[2][1] < 0.0 && lab[2][2] < -0.08, "{:?}", lab[2]);
+        // Bands name ramps the tone has, two or more, each with a positive share.
+        let style = |bands: serde_json::Value| {
+            serde_json::from_value::<Style>(serde_json::json!({
+                "name": "x",
+                "layers": [{"kind": "palette", "channel": {"field": {"kind": "smooth"}}}],
+                "tone": {"median": 0.5, "ramps": ramps, "split": {"bands": bands}},
+            }))
+            .unwrap()
+            .validate()
+        };
+        assert!(
+            style(serde_json::json!([{"ramp": 0, "share": 1}, {"ramp": 2, "share": 3}])).is_ok()
+        );
+        for refused in [
+            serde_json::json!([{"ramp": 0, "share": 1}]),
+            serde_json::json!([{"ramp": 0, "share": 1}, {"ramp": 3, "share": 1}]),
+            serde_json::json!([{"ramp": 0, "share": 1}, {"ramp": 1, "share": 0}]),
+        ] {
+            assert!(style(refused.clone()).is_err(), "{refused}");
         }
     }
 

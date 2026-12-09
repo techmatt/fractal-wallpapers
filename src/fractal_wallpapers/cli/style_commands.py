@@ -903,6 +903,7 @@ def fit_target(args: argparse.Namespace) -> int:
             split=args.split,
             spirals=not args.allow_spirals,
             reaim=not args.no_reaim,
+            bands={"auto": palette_fit.BAND_KINDS, "none": ()}.get(args.bands, (args.bands,)),
         )
     except (styles.StyleError, RuntimeError) as refusal:
         print(refusal)
@@ -1261,6 +1262,15 @@ def add_commands(subcommands) -> None:
         "distance estimate (de: the far ground in the smaller hue; near: the set's near "
         "field in it), the smooth count, or lightness; auto (default): "
         f"{palette_fit.SPLIT_AUTO}",
+    )
+    fit.add_argument(
+        "--bands",
+        choices=("auto", "none", *palette_fit.BAND_KINDS),
+        default="auto",
+        help="how a target of many colours (a neutral group, or over two hues) is laid in "
+        "bands of /tone/split: auto (default) tries every way on calibration places and "
+        "keeps the closest (palette_fit.band_trials), or the recipe without bands; none: "
+        "no bands; or one way",
     )
     fit.add_argument(
         "--allow-spirals",
