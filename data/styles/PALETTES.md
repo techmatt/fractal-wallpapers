@@ -131,6 +131,9 @@ tone, the step bisected on two 12-draft calibrations to where the dark end reads
 (`--no-reaim` keeps the target's): light_shafts, flame_wisp_amber and _frost,
 feather_plumes and veil_star in 138's sweep. The step is interpolated linearly on a
 steep curve, so it can overshoot (light_shafts: aimed at 1, its 64 drafts read 2.5).
+In Cobalt Furnace (144) it lost the mid blue and the orange (30, 31 of 36 drafts);
+`--no-reaim` kept both but lost the near-black (28), the near-white missing either way. A split or banded target already has chroma 1.0
+and tint 0.9, so `--chroma 1 --tint 0.9` redraws the same drafts.
 **A hue left short** by a two-hue mode's
 recoloured map in over a third of drafts brings the split as for a one-hue mode (lace_holes in
 Cobalt Furnace: blue short in 41 of 64, none of 32 split). `--avoid` the
