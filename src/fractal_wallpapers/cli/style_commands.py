@@ -856,6 +856,30 @@ def keep_rates(args: argparse.Namespace) -> int:
     return 0
 
 
+def target_slots(args: argparse.Namespace) -> int:
+    """Print the target-palette pass's slot table, derived from its pickers and saved
+    choices (target_ledger.py); `--next N` proposes the next round's pairs."""
+    from pathlib import Path
+
+    from fractal_wallpapers import style_levels, target_ledger
+    from fractal_wallpapers.paths import under
+
+    pickers = Path(args.pickers) if args.pickers else under("pickers")
+    picks = Path(args.picks) if args.picks else style_levels.control_picks()
+    try:
+        ledger = target_ledger.read(pickers, picks)
+        for line in target_ledger.table(ledger):
+            print(line)
+        if args.next:
+            print(f"next round (seed {args.seed}):")
+            for mode, target in target_ledger.next_round(ledger, args.next, args.seed):
+                print(f"  {mode} in {target}")
+    except target_ledger.LedgerError as refusal:
+        print(refusal)
+        return 1
+    return 0
+
+
 def fit_target(args: argparse.Namespace) -> int:
     """Draw a mode in a target picture's colours through to scored drafts (palette_fit.py),
     or redraw chosen drafts from the folder's recipe."""
@@ -1143,6 +1167,7 @@ VERBS = {
     "match": match_colours,
     "fit": fit_target,
     "keep-rates": keep_rates,
+    "ledger": target_slots,
     "keep": keep_style,
     "delete": delete_style,
     "scout": scout_style,
@@ -1404,6 +1429,22 @@ def add_commands(subcommands) -> None:
     )
     rates.add_argument("choices", help="the picker's saved <name>.choices.json")
     rates.add_argument("sources", help="the sources file mapping each key to its sources")
+
+    ledger = verbs.add_parser(
+        "ledger",
+        help="the target-palette pass's mode x target slots (filled, tried, pending), "
+        "derived from the target_palette_* pickers and their saved choices "
+        "(target_ledger.py)",
+    )
+    ledger.add_argument("--pickers", help="the pickers folder (default: artifacts/pickers/)")
+    ledger.add_argument(
+        "--picks",
+        help="the saved choices folder (default: fractals-control/picks/ beside this checkout)",
+    )
+    ledger.add_argument(
+        "--next", type=int, default=0, metavar="N", help="also propose N pairs for a round"
+    )
+    ledger.add_argument("--seed", type=int, default=0, help="breaks --next's ties")
 
     keep = verbs.add_parser(
         "keep",

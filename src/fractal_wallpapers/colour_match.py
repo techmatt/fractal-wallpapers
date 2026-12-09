@@ -505,8 +505,20 @@ PALETTE_K = 8
 #: nearest and within this distance (dE76)...
 COLOUR_DE = 20.0
 #: ...and a target colour is missing from a drawing that gives it under this share of its
-#: own share of the target (a 3% accent needs 0.75% of the frame).
+#: own share of the target (a 3% accent needs 0.75% of the frame)...
 COLOUR_PRESENT = 0.25
+#: ...and draws under `NEAR_SHARE` of the pixels (or `NEAR_FRACTION` of its own share, a
+#: large colour) within `NEAR_DE` of it: a colour drawn thin but close is not missing
+#: (item 143: 142's co_frost__003, which Matt kept, drew council's 9% maroon at 0.23 of
+#: its share, 1% of its pixels within 6.9)...
+NEAR_DE = 10.0
+NEAR_SHARE = 0.01
+NEAR_FRACTION = 0.1
+#: ...and a drawing lacks the target's colours when those missing sum to this share of
+#: the target or more (`lacking`). Calibrated in item 143 on Matt's verdicts on 142's
+#: 1280 tiles: the rows he kept from lack at most 0.054 (F's 5% olive in netted_leaves,
+#: kept), paper_layers in commons ("several hues are missing") 0.155 on 5 of 8 tiles.
+MISSING_SHARE = 0.08
 
 
 def palette_colours(target: Path, k: int = PALETTE_K, seed: int = 142) -> list[dict[str, Any]]:
@@ -540,7 +552,13 @@ def palette_colours(target: Path, k: int = PALETTE_K, seed: int = 142) -> list[d
 def colour_cover(picture: Path, colours: list[dict[str, Any]]) -> list[float]:
     """Each target colour's (`palette_colours`) share of `picture`'s pixels, those whose
     nearest target colour it is within `COLOUR_DE`, over its share of the target: 1 is the
-    target's proportion, under `COLOUR_PRESENT` a colour the drawing is missing."""
+    target's proportion, under `COLOUR_PRESENT` a colour the drawing may be missing."""
+    return colour_reads(picture, colours)[0]
+
+
+def colour_reads(picture: Path, colours: list[dict[str, Any]]) -> tuple[list[float], list[float]]:
+    """`colour_cover` and, per target colour, the share of `picture`'s pixels within
+    `NEAR_DE` of it whatever colour is nearest (`missing_colours`' `near`), from one read."""
     import numpy as np
 
     lab = picture_lab(picture)
@@ -548,17 +566,31 @@ def colour_cover(picture: Path, colours: list[dict[str, Any]]) -> list[float]:
     d = np.sqrt(((lab[:, None] - centres[None]) ** 2).sum(-1))
     near, gap = d.argmin(1), d.min(1)
     counted = np.bincount(near[gap < COLOUR_DE], minlength=len(colours)) / len(lab)
-    return [round(float(counted[i]) / max(c["share"], 1e-9), 2) for i, c in enumerate(colours)]
+    cover = [round(float(counted[i]) / max(c["share"], 1e-9), 2) for i, c in enumerate(colours)]
+    close = [round(float((d[:, i] < NEAR_DE).mean()), 4) for i in range(len(colours))]
+    return cover, close
 
 
-def missing_colours(cover: list[float], colours: list[dict[str, Any]]) -> list[str]:
-    """The target colours `colour_cover` reads as missing (`COLOUR_PRESENT`), by hex; a
+def missing_colours(
+    cover: list[float], colours: list[dict[str, Any]], near: list[float] | None = None
+) -> list[str]:
+    """The target colours `colour_cover` reads as missing (`COLOUR_PRESENT`), by hex, and,
+    given `near` (`colour_reads`), with few pixels close to them (`NEAR_SHARE`); a
     colour under `SPLIT_SHARE` of the target is too small to count."""
+    near = near or [0.0] * len(colours)
     return [
         c["hex"]
-        for c, r in zip(colours, cover, strict=True)
-        if r < COLOUR_PRESENT and c["share"] >= SPLIT_SHARE
+        for c, r, n in zip(colours, cover, near, strict=True)
+        if r < COLOUR_PRESENT
+        and n < max(NEAR_SHARE, NEAR_FRACTION * c["share"])
+        and c["share"] >= SPLIT_SHARE
     ]
+
+
+def lacking(missing: list[str], colours: list[dict[str, Any]]) -> float:
+    """The target's share in the colours `missing_colours` names: at `MISSING_SHARE` or
+    more a drawing lacks the target's colours."""
+    return round(sum(c["share"] for c in colours if c["hex"] in missing), 3)
 
 
 def group_presence(picture: Path, target: Path) -> list[float]:

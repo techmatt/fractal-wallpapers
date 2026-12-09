@@ -36,8 +36,9 @@ one command per mode and target, every step `colour_match.py`'s:
    own tone and the target's first (`reaimed`).
 4. **Score** each draft (`colour_match.match`, plus `group_presence` and, per hue group,
    `group_scores`: share, lightness and chroma at each lightness, and each of the
-   target's eight colours' cover, `colour_match.colour_cover`) into `drafts.jsonl`; a
-   draft passes when every group is `colour_match.vivid` and no colour is missing, and
+   target's eight colours' cover, `colour_match.colour_reads`) into `drafts.jsonl`; a
+   draft (640x360 at the redraw's supersample, `STAGES`) passes when every group is
+   `colour_match.vivid` and the colours it misses are under `colour_match.MISSING_SHARE`, and
    the sheets lay passing drafts best-first, then the rest. The spiral probe also reads
    each draft itself (`spiral_drafts`): one it calls a spiral is captioned and laid
    after its kind.
@@ -59,10 +60,12 @@ import time
 from pathlib import Path
 from typing import Any
 
-#: Draw stages: resolution and supersample.
+#: Draw stages: resolution and supersample. Drafts and re-aims are read by the gates, so
+#: they supersample as the picker's redraw does (item 143): at ss1 a thin vivid line or a
+#: light end read whole that 1280 ss2 averages away (142's shadalu gold, 138's light ends).
 STAGES = {
-    "draft": ((640, 360), 1),
-    "reaim": ((640, 360), 1),
+    "draft": ((640, 360), 2),
+    "reaim": ((640, 360), 2),
     "redraw": ((1280, 720), 2),
     "final": ((2560, 1440), 3),
 }
@@ -725,9 +728,11 @@ def draw_one(job: tuple) -> dict[str, Any]:
     scored["vivid"] = colour_match.vivid(scored["groups"])
     scored["ends"] = colour_match.ends(output, target)
     if recipe.get("colours"):
-        cover = colour_match.colour_cover(output, recipe["colours"])
+        cover, near = colour_match.colour_reads(output, recipe["colours"])
         scored["cover_colours"] = cover
-        scored["missing"] = colour_match.missing_colours(cover, recipe["colours"])
+        scored["near_colours"] = near
+        scored["missing"] = colour_match.missing_colours(cover, recipe["colours"], near)
+        scored["lacking"] = colour_match.lacking(scored["missing"], recipe["colours"])
     return {
         **base,
         "status": "ok",
@@ -912,21 +917,25 @@ def mean_scores(results: list[dict[str, Any]]) -> dict[str, float]:
 
 
 def passing(match: dict[str, Any]) -> bool:
-    """A draft every gate passes: each hue vivid and present, both ends reached, and no
-    target colour missing (`colour_match.missing_colours`)."""
-    return bool(
-        match.get("vivid", True)
-        and match.get("ends", {}).get("ranged", True)
-        and not match.get("missing")
-    )
+    """A draft every gate passes: each hue vivid and present, both ends reached, and the
+    target colours it misses under `colour_match.MISSING_SHARE` of the target (a draft
+    scored before item 143, with no `lacking`, misses none)."""
+    from fractal_wallpapers import colour_match
+
+    if "lacking" in match:
+        whole = match["lacking"] < colour_match.MISSING_SHARE
+    else:
+        whole = not match.get("missing")
+    return bool(match.get("vivid", True) and match.get("ends", {}).get("ranged", True) and whole)
 
 
 def sheets(folder: Path, results: list[dict[str, Any]], per_sheet: int = 24) -> list[Path]:
-    """The drafts passing every gate (`passing`: `colour_match.vivid` and `ends`)
-    best-first (by score), then the rest, `per_sheet` to a sheet, each captioned (`c` the
-    least vivid group's chroma ratio, `DULL` a draft that fails it, `NO LIGHT` or
-    `NO DARK` one missing an end), a draft the spiral probe calls a spiral (`spiral_cut`)
-    captioned `SPIRAL` and laid after the others of its kind."""
+    """The drafts passing every gate (`passing`: `colour_match.vivid`, `ends` and the
+    colours missed) best-first (by score), then the rest, `per_sheet` to a sheet, each
+    captioned (`c` the least vivid group's chroma ratio, `DULL` a draft that fails it,
+    `NO LIGHT` or `NO DARK` one missing an end, `-<hex>` a colour missed, `MISSING` their
+    share at `colour_match.MISSING_SHARE` or more), a draft the spiral probe calls a spiral
+    (`spiral_cut`) captioned `SPIRAL` and laid after the others of its kind."""
     from fractal_wallpapers import colour_match, style_sheet
 
     cut = spiral_cut(results)
@@ -959,6 +968,7 @@ def sheets(folder: Path, results: list[dict[str, Any]], per_sheet: int = 24) -> 
             )
             + (" SPIRAL" if spiral(r) else "")
             + "".join(f" -{h}" for h in r["match"].get("missing", []))
+            + (" MISSING" if r["match"].get("lacking", 0.0) >= colour_match.MISSING_SHARE else "")
             for r in chunk
         ]
         pictures = [folder / r["stage"] / r["picture"] for r in chunk]

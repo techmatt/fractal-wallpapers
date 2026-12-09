@@ -311,6 +311,15 @@ def test_a_draft_passes_only_with_both_ends_and_every_hue():
     assert not palette_fit.passing({**vivid, "missing": ["#375b77"]})
     assert palette_fit.passing({**vivid, "missing": []})
     assert palette_fit.passing({})  # a row scored before either gate existed
+    # Since item 143 a draft fails on the share of the target it misses, not on any miss:
+    # one small colour (142's olive in netted_leaves, kept) passes, two (commons) fail.
+    assert palette_fit.passing({**vivid, "missing": ["#9d974a"], "lacking": 0.054})
+    assert not palette_fit.passing({**vivid, "missing": ["#848290", "#e4cc7c"], "lacking": 0.155})
+
+
+def test_drafts_are_read_at_the_redraws_supersample():
+    assert palette_fit.STAGES["draft"][1] == palette_fit.STAGES["redraw"][1]
+    assert palette_fit.STAGES["reaim"] == palette_fit.STAGES["draft"]
 
 
 def many_colours(path):

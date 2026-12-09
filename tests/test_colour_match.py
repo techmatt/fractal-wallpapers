@@ -223,6 +223,24 @@ def test_colour_groups_hold_neutrals_accents_and_a_vivid_hue_apart(tmp_path):
     assert not colour_match.missing_colours(colour_match.colour_cover(target, colours), colours)
     grey = ramp_picture(tmp_path / "grey.png", [(128, 128, 128), (236, 232, 230)])
     assert colour_match.missing_colours(colour_match.colour_cover(grey, colours), colours)
+    cover, near = colour_match.colour_reads(grey, colours)
+    missing = colour_match.missing_colours(cover, colours, near)
+    assert missing and colour_match.lacking(missing, colours) >= colour_match.MISSING_SHARE
+    # A colour drawn thin but close (a few pixels within `NEAR_DE`) is not missing.
+    thin = [1.0 if c["hex"] != missing[0] else 0.1 for c in colours]
+    close = [
+        max(colour_match.NEAR_SHARE, colour_match.NEAR_FRACTION * c["share"])
+        if c["hex"] == missing[0]
+        else 0.0
+        for c in colours
+    ]
+    assert missing[0] not in colour_match.missing_colours(thin, colours, close)
+    assert missing[0] in colour_match.missing_colours(thin, colours, [0.0] * len(colours))
+    # ...though a large colour needs its own share's `NEAR_FRACTION` close to be kept.
+    big = [{"hex": "#000000", "share": 0.4, "lab": [0.0, 0.0, 0.0]}]
+    assert colour_match.missing_colours([0.12], big, [0.015]) == ["#000000"]
+    assert colour_match.lacking(["#000000"], big) >= colour_match.MISSING_SHARE
+    assert not colour_match.missing_colours([0.12], big, [0.05])
     # A one-hue target is one group, as `hue_groups` reads it.
     ember = colour_match.colour_groups(
         colour_match.picture_lab(ramp_picture(tmp_path / "ember.png", EMBER))

@@ -87,7 +87,7 @@ set `/tone/median` and `/tone/p10` to the target's (`style match` prints them) a
 `/tone/tint` (`STACK.md`), and one `--correct <map> --write-map <dir> <drafts…>` pass
 moves the map by what drafts drawn in it show. An entry's values write only members the
 stack has, so a mode taking a tinted entry first gains `"tint": 0.0` in its `tone` (a
-tint of 0 draws as none). Draft at 640x360 ss1 over many locations (a second a
+tint of 0 draws as none). Draft at 640x360 ss2 over many locations (2 to 5 seconds a
 draft), score, then choose by eye: the tint and the picks are a person's.
 
 **`style fit <mode> <target> --out <dir> --seed N`** (`palette_fit.py`) runs all of it,
@@ -139,11 +139,13 @@ by 137 the published records held about 150 seats no earlier draft had used. A n
 twin is the same place (`palette_fit.same_place`: one family, within 200 widths and
 0.002, widths within 8x; 139's four frost_stipple tiles were neighbour minibrots), and a
 whole Julia set is one family across `c` within 2% of the frame's width.
-The gates read drafts at 640x360 ss1 and are optimistic: re-read them on each pick's
-1280 redraw (138: flame_veil_violet NO DARK on 3 of 4 picks, light_shafts NO LIGHT on 4).
+The gates read drafts at 640x360 ss2 (item 143): at ss1 they were optimistic, a thin
+accent or an end the 1280 ss2 redraw averaged away (138: light_shafts NO LIGHT on 4 picks).
 What stays a person's: the picks (colour scores barely rank composition) and a knob the
 mode's look leans on that a brighter ground washes out (soft_veils' `veils` and `wisps`,
-raised for Orchid Furnace with `--knob`). 200 to 300 drafts take 5 to 20 minutes a mode.
+raised for Orchid Furnace with `--knob`). At ss2 a pair of 28 to 48 drafts (8 to 12
+calibrating, 6- to 8-place probes) took 3 to 22 minutes in item 143 on 3 to 6 threads;
+feather_plumes, pour_cells and flame_wisp_spark ran slowest.
 The plan draws on every published seat, degree 6 included (30 of 720 drafts in item
 139): a picker shown for keeps leaves `multibrot6` and `julia:multibrot6` drafts out
 (`supply.partitions.NEVER_LABELLED`), since its choices become training data.
@@ -163,13 +165,18 @@ the distance estimate's rank with the darkest group nearest the set (`de_dark`) 
 lightest (`de_light`), with the largest group as the far ground (`de_share`), or the
 toned lightness (`lightness`); the lowest colour distance wins, two points added per
 target colour missing. A score that only averages misses a 3% accent, so every draft
-also reads the target's eight colours (`colour_cover`) and one lacking any colour of 2%
-or more is captioned with its hex and sheets after the passing ones. The first five
+also reads the target's eight colours (`colour_reads`): one of 2% or more drawn under a
+quarter of its share with under 1% of pixels within 10 of it is missing, captioned by
+hex, and a draft missing 8% of the target or more (`MISSING_SHARE`, item 143 on Matt's
+142 verdicts) sheets after the passing ones. The first five
 targets have no neutral group and at most two hues: they never reach any of this.
 A vivid group (a chroma split's vivid half) ramps at its own 75th chroma percentile,
 uncapped (`VIVID_QUANTILE`): at its median, shadalu's 4% dark gold (chroma 51 in a group
-of median 39) was missing from every draft of 240. Still short: thin vivid lines (gold
-filigree) the 1280 ss2 redraw averages away though the 640 ss1 drafts kept them.
+of median 39) was missing from every draft of 240.
+
+**`style ledger`** (`target_ledger.py`) prints the pass's mode x target slots, filled,
+tried or pending, derived from the `target_palette_*` pickers and their saved choices
+(Matt's exceptions in `NOT_KEEPS` and `REPLACES`); `--next N --seed S` proposes a round.
 
 **`style keep-rates <choices> <sources>`** (`picker_sources.py`) reads a blind picker that
 compares ways of choosing: its saved choices and a separate file naming each key's sources
