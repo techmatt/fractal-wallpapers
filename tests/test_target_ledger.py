@@ -127,9 +127,37 @@ def test_next_round_passes_a_shown_target_to_the_next_free_one(tmp_path):
         assert pair[0] == last and pair[1] in ("Cobalt Furnace", "council", "mardeline", "A")
 
 
-def test_cli_prints_the_table(store, capsys):
+def test_cli_prints_the_table(store, capsys, tmp_path):
     pickers, picks = store
-    assert main(["style", "ledger", "--pickers", str(pickers), "--picks", str(picks)]) == 0
+    finals = tmp_path / "finals"
+    args = ["style", "ledger", "--pickers", str(pickers), "--picks", str(picks)]
+    assert main([*args, "--finals", str(finals), "--undrawn"]) == 0
     out = capsys.readouterr().out
-    assert "grain_fans" in out and "K1" in out
+    assert "grain_fans" in out and "K1" in out and "K1d" not in out
     assert "outside the pass: storm_clouds in commons: filled" in out
+    assert "0 of 1 filled slots drawn full size (0 of 1 keeps)" in out
+    assert "grain_fans in Cobalt Furnace: target_palette_b x1_after" in out
+
+
+def test_a_logged_master_draws_its_slot(store, tmp_path):
+    finals = tmp_path / "finals"
+    (finals / "grain_fans").mkdir(parents=True)
+    row = {
+        "picture": "grain_fans__x1_after.png",
+        "style": "grain_fans",
+        "picker": "target_palette_b",
+        "key": "x1_after",
+        "target": "Cobalt Furnace",
+    }
+    stray = {**row, "key": "x2"}  # a master no keep names counts toward nothing
+    (finals / "grain_fans" / "renders.jsonl").write_text(
+        json.dumps(row) + "\n" + json.dumps(stray) + "\n", encoding="utf-8"
+    )
+    ledger = target_ledger.drawn(target_ledger.read(*store), finals)
+    assert ledger["slots"][("grain_fans", "Cobalt Furnace")]["drawn"] == [
+        ("target_palette_b", "x1_after")
+    ]
+    assert target_ledger.undrawn(ledger) == []
+    lines = target_ledger.table(ledger)
+    assert any(line.startswith("grain_fans") and "K1d" in line for line in lines)
+    assert "1 of 1 filled slots drawn full size (1 of 1 keeps)" in lines

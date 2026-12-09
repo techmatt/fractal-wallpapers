@@ -861,15 +861,21 @@ def target_slots(args: argparse.Namespace) -> int:
     choices (target_ledger.py); `--next N` proposes the next round's pairs."""
     from pathlib import Path
 
-    from fractal_wallpapers import style_levels, target_ledger
+    from fractal_wallpapers import style_levels, target_finals, target_ledger
     from fractal_wallpapers.paths import under
 
     pickers = Path(args.pickers) if args.pickers else under("pickers")
     picks = Path(args.picks) if args.picks else style_levels.control_picks()
+    finals = Path(args.finals) if args.finals else target_finals.root()
     try:
-        ledger = target_ledger.read(pickers, picks)
+        ledger = target_ledger.drawn(target_ledger.read(pickers, picks), finals)
         for line in target_ledger.table(ledger):
             print(line)
+        if args.undrawn:
+            left = target_ledger.undrawn(ledger)
+            print(f"keeps with no master ({len(left)}):")
+            for mode, target, picker, key in left:
+                print(f"  {mode} in {target}: {picker} {key}")
         if args.next:
             print(f"next round (seed {args.seed}):")
             for mode, target in target_ledger.next_round(ledger, args.next, args.seed):
@@ -878,6 +884,39 @@ def target_slots(args: argparse.Namespace) -> int:
         print(refusal)
         return 1
     return 0
+
+
+def draw_finals(args: argparse.Namespace) -> int:
+    """Draw the target-palette picks a manifest names as full-size masters, each logged
+    beside it (target_finals.py)."""
+    import datetime
+    from pathlib import Path
+
+    from fractal_wallpapers import target_finals
+
+    until = None
+    if args.until:
+        try:
+            text = args.until.replace(" ", "").lower()
+            clock = datetime.datetime.strptime(text, "%I:%M%p").time()
+        except ValueError:
+            print(f"--until takes a 12-hour clock time today (11:40am); got '{args.until}'")
+            return 1
+        stamp = datetime.datetime.combine(datetime.date.today(), clock)
+        if stamp <= datetime.datetime.now():
+            print(f"--until {args.until} is already past")
+            return 1
+        until = stamp.timestamp()
+    try:
+        picks = target_finals.read_manifest(Path(args.manifest))
+    except target_finals.FinalsError as refusal:
+        print(refusal)
+        return 1
+    out = Path(args.out) if args.out else target_finals.root()
+    outcomes = target_finals.run(picks, out, until, log=lambda line: print(line, flush=True))
+    counts = {s: sum(o["status"] == s for o in outcomes) for s in ("ok", "skipped", "failed")}
+    print(f"drawn {counts['ok']}, skipped {counts['skipped']}, failed {counts['failed']}")
+    return 1 if counts["failed"] else 0
 
 
 def fit_target(args: argparse.Namespace) -> int:
@@ -1168,6 +1207,7 @@ VERBS = {
     "fit": fit_target,
     "keep-rates": keep_rates,
     "ledger": target_slots,
+    "finals": draw_finals,
     "keep": keep_style,
     "delete": delete_style,
     "scout": scout_style,
@@ -1445,6 +1485,35 @@ def add_commands(subcommands) -> None:
         "--next", type=int, default=0, metavar="N", help="also propose N pairs for a round"
     )
     ledger.add_argument("--seed", type=int, default=0, help="breaks --next's ties")
+    ledger.add_argument(
+        "--finals",
+        help="the target-palette masters' folder a drawn slot is read from (default: "
+        "fractal-drive-sync/final-wallpapers/target-palettes/ beside this checkout)",
+    )
+    ledger.add_argument(
+        "--undrawn", action="store_true", help="also list every kept pick with no master"
+    )
+
+    finals = verbs.add_parser(
+        "finals",
+        help="draw target-palette picks as 2560x1440 ss3 masters from their fit folders' "
+        "recipes, each logged in its mode folder's renders.jsonl (target_finals.py)",
+    )
+    finals.add_argument(
+        "manifest",
+        help='JSONL, a row per pick: {"picker", "key", "mode", "target", "folder", "id"} '
+        "(optional estimate_seconds); picks already logged are skipped",
+    )
+    finals.add_argument(
+        "--out",
+        help="the masters' folder (default: fractal-drive-sync/final-wallpapers/"
+        "target-palettes/ beside this checkout)",
+    )
+    finals.add_argument(
+        "--until",
+        help="a local 12-hour clock time (11:40am): a pick whose estimate would end past "
+        "it is not started, and one running is killed at it",
+    )
 
     keep = verbs.add_parser(
         "keep",

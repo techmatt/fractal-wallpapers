@@ -10,6 +10,10 @@ stays below (2026-12-09). A **slot** is one mode in one target, and it is:
 - **pending**: shown in a picker whose choices are not saved yet;
 - empty otherwise.
 
+A filled slot is also **drawn** when a full-size master of one of its keeps is logged
+under `target_finals.root()` (`drawn`; `style finals` draws them): its cell reads
+`K<n>d`, and `undrawn` lists every keep still owing a master.
+
 The ledger is derived, never hand-kept: every `target_palette_*` picker's manifest
 (`artifacts/pickers/<name>/manifest.json`) and its saved choices
 (`<control>/picks/<name>.choices.json`, `style_levels.control_picks`). A row names its
@@ -167,6 +171,32 @@ def read(root: Path, picks: Path) -> dict[str, Any]:
     return {"slots": slots, "unread": unread}
 
 
+def drawn(ledger: dict[str, Any], finals: Path) -> dict[str, Any]:
+    """The ledger with each slot's `drawn` keeps, `(picker, key)`, read from the masters'
+    logs under `finals` (`target_finals.logged`): a master counts toward the slot whose
+    keeps name its picker and key."""
+    from fractal_wallpapers.target_finals import logged
+
+    rows = logged(finals) if finals.is_dir() else []
+    masters = {(r.get("picker"), r.get("key")) for r in rows}
+    for entry in ledger["slots"].values():
+        entry["drawn"] = [k for k in entry["keeps"] if k in masters]
+    return ledger
+
+
+def undrawn(ledger: dict[str, Any]) -> list[tuple[str, str, str, str]]:
+    """Every keep in a pass slot with no master, `(mode, target, picker, key)`, in
+    `MODES` then `TARGETS` order (`drawn` read first)."""
+    out = []
+    for mode in MODES:
+        for target in TARGETS:
+            entry = ledger["slots"].get((mode, target)) or {}
+            have = set(entry.get("drawn") or [])
+            keeps = entry.get("keeps", [])
+            out.extend((mode, target, p, k) for p, k in keeps if (p, k) not in have)
+    return out
+
+
 def state(entry: dict[str, list] | None) -> str:
     """A slot's state: filled, pending, tried or empty (in that precedence)."""
     if not entry:
@@ -188,13 +218,15 @@ def counts(ledger: dict[str, Any]) -> dict[str, dict[str, int]]:
 
 def table(ledger: dict[str, Any]) -> list[str]:
     """The slot table: a line per mode of `MODES`, a column per target of `TARGETS`
-    (`K<n>` filled with n keeps, `p` pending, `t` tried, `.` empty), then filled and
-    filled + pending per mode, and filled per target."""
+    (`K<n>` filled with n keeps, `d` after it once a master is drawn (`drawn`), `p`
+    pending, `t` tried, `.` empty), then filled and filled + pending per mode, and filled
+    per target."""
     width = max(len(m) for m in MODES)
     heads = [t if len(t) <= 6 else t.split()[0][:6] for t in TARGETS]
     lines = [f"{'mode':<{width}} " + " ".join(f"{h:>6}" for h in heads) + "  filled  +pend"]
     per_mode = counts(ledger)
     per_target = dict.fromkeys(TARGETS, 0)
+    slots_drawn = keeps = keeps_drawn = 0
     for mode in MODES:
         cells = []
         for target in TARGETS:
@@ -203,6 +235,12 @@ def table(ledger: dict[str, Any]) -> list[str]:
             cell = {"filled": f"K{len(entry['keeps'])}" if entry else "", "pending": "p"}.get(
                 s, {"tried": "t", "empty": "."}.get(s, "?")
             )
+            if s == "filled" and entry.get("drawn"):
+                cell += "d"
+                slots_drawn += 1
+            if s == "filled":
+                keeps += len(entry["keeps"])
+                keeps_drawn += len(entry.get("drawn") or [])
             if s == "filled" and entry["pending"]:
                 cell += "+p"
             per_target[target] += s == "filled"
@@ -213,6 +251,10 @@ def table(ledger: dict[str, Any]) -> list[str]:
     lines.append(f"{'filled':<{width}} " + " ".join(f"{per_target[t]:>6}" for t in TARGETS))
     full = sum(min(c["filled"], PER_MODE) for c in per_mode.values())
     lines.append(f"{full} of {PER_MODE * len(MODES)} slots filled toward the goal")
+    filled = sum(c["filled"] for c in per_mode.values())
+    lines.append(
+        f"{slots_drawn} of {filled} filled slots drawn full size ({keeps_drawn} of {keeps} keeps)"
+    )
     outside = sorted(
         f"{m} in {t}: {state(e)}"
         for (m, t), e in ledger["slots"].items()

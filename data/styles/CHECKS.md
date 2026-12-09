@@ -83,3 +83,14 @@ sharing the mode folders (a row's `round` names it, none meaning the first); a b
 moves a round's picked finals and their rows to `fractal-drive-sync/final-wallpapers/`,
 where that round's page still shows them: a full-size JPG of each at the top (quality 95,
 4:4:4, about 2 MB), the PNG masters in `png/`. Writing 47 JPGs took about 45 seconds.
+
+**Target-palette finals** (146): `style finals <manifest> --until 11:35am` draws each
+kept target-palette pick from its fit folder's recipe and plan (never re-fitted) at
+2560x1440 ss3 into `fractal-drive-sync/final-wallpapers/target-palettes/<mode>/`, a
+`renders.jsonl` row per master naming its target, picker and key, its map copied
+beside it; a pick already logged is skipped, so a re-run resumes, and `style ledger`
+marks a slot with a master `K<n>d` (`--undrawn` lists the keeps still owed). The
+manifest (`target_finals.py`'s docstring) says which fit folder each key lives in; the
+item's `REDRAW.md` does, for each picker. 146's 40 masters took 0.56 to 1.09x their
+estimate (the tile's 1280 ss2 redraw seconds x9.9; median 0.93) on three engines of two
+threads, 1.2 to 2.2x while confined to three cores beside another item: 6.7 engine hours.
