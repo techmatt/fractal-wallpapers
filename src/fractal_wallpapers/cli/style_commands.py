@@ -913,7 +913,9 @@ def draw_finals(args: argparse.Namespace) -> int:
         print(refusal)
         return 1
     out = Path(args.out) if args.out else target_finals.root()
-    outcomes = target_finals.run(picks, out, until, log=lambda line: print(line, flush=True))
+    outcomes = target_finals.run(
+        picks, out, until, log=lambda line: print(line, flush=True), workers=args.workers
+    )
     counts = {s: sum(o["status"] == s for o in outcomes) for s in ("ok", "skipped", "failed")}
     print(f"drawn {counts['ok']}, skipped {counts['skipped']}, failed {counts['failed']}")
     return 1 if counts["failed"] else 0
@@ -1513,6 +1515,12 @@ def add_commands(subcommands) -> None:
         "--until",
         help="a local 12-hour clock time (11:40am): a pick whose estimate would end past "
         "it is not started, and one running is killed at it",
+    )
+    finals.add_argument(
+        "--workers",
+        type=int,
+        help="engines at once (default and most: the render pool's three); 1 or 2 when "
+        "another item shares the box, since the pool cannot shrink once running",
     )
 
     keep = verbs.add_parser(

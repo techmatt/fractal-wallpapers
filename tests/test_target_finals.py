@@ -45,4 +45,4 @@ def test_a_logged_pick_is_not_drawn_again(tmp_path):
         json.dumps(row) + "\n", encoding="utf-8"
     )
     assert target_finals.logged(tmp_path) == [row]
-    assert target_finals.run([PICK], tmp_path, log=lambda _: None) == []
+    assert target_finals.run([PICK], tmp_path, log=lambda _: None, workers=1) == []

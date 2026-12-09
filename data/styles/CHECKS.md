@@ -88,7 +88,8 @@ where that round's page still shows them: a full-size JPG of each at the top (qu
 kept target-palette pick from its fit folder's recipe and plan (never re-fitted) at
 2560x1440 ss3 into `fractal-drive-sync/final-wallpapers/target-palettes/<mode>/`, a
 `renders.jsonl` row per master naming its target, picker and key, its map copied
-beside it; a pick already logged is skipped, so a re-run resumes, and `style ledger`
+beside it; a pick already logged is skipped, so a re-run resumes (`--workers 1|2` beside
+another item: a live pool never shrinks), and `style ledger`
 marks a slot with a master `K<n>d` (`--undrawn` lists the keeps still owed). The
 manifest (`target_finals.py`'s docstring) says which fit folder each key lives in; the
 item's `REDRAW.md` does, for each picker. 146's 40 masters took 0.56 to 1.09x their

@@ -191,18 +191,23 @@ def run(
     out_root: Path,
     until: float | None = None,
     log=print,
+    workers: int | None = None,
 ) -> list[dict[str, Any]]:
     """Draw every pick not yet logged under `out_root`, in manifest order, on the engine's
-    pool (`engine.POOL_WORKERS` engines of `palette_fit.ENGINE_THREADS` threads), each
-    row appended to its mode's log as it lands. Returns every pick's outcome."""
+    pool (`workers` engines, at most and by default `engine.POOL_WORKERS`, of
+    `palette_fit.ENGINE_THREADS` threads), each row appended to its mode's log as it lands.
+    Returns every pick's outcome. The pool's size is fixed for the run: a box short of
+    threads is met by a smaller `workers` at launch (146 could only mask a live one)."""
     from fractal_wallpapers import engine, palette_fit
+
+    workers = min(workers or engine.POOL_WORKERS, engine.POOL_WORKERS)
 
     done = {(r.get("picker"), r.get("key")) for r in logged(out_root)}
     todo = [p for p in picks if (p["picker"], p["key"]) not in done]
     log(f"{len(picks) - len(todo)} of {len(picks)} picks already drawn; {len(todo)} to draw")
     os.environ.setdefault(engine.THREADS_ENV, str(palette_fit.ENGINE_THREADS))
     outcomes = []
-    with concurrent.futures.ProcessPoolExecutor(engine.POOL_WORKERS) as pool:
+    with concurrent.futures.ProcessPoolExecutor(workers) as pool:
         futures = {pool.submit(draw_one, (p, out_root, until)): p for p in todo}
         for n, future in enumerate(concurrent.futures.as_completed(futures), 1):
             try:
