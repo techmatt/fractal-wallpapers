@@ -94,9 +94,10 @@ def test_a_kept_key_naming_no_pair_refuses(store):
 
 def test_next_round_takes_the_emptiest_modes_and_never_repeats_a_pair(store):
     ledger = target_ledger.read(*store)
-    pairs = target_ledger.next_round(ledger, 9, seed=1)
-    assert len(pairs) == 9
-    assert len({m for m, _ in pairs}) == 9
+    n = len(target_ledger.TARGETS)  # (one pair per working target)
+    pairs = target_ledger.next_round(ledger, n, seed=1)
+    assert len(pairs) == n
+    assert len({m for m, _ in pairs}) == n
     assert all(m in target_ledger.MODES and t in target_ledger.TARGETS for m, t in pairs)
     # each target once before any twice
     targets = [t for _, t in pairs]
@@ -105,10 +106,10 @@ def test_next_round_takes_the_emptiest_modes_and_never_repeats_a_pair(store):
     assert not shown & set(pairs)
     # the modes with something already (grain_fans filled, veil_star pending) come last
     assert "grain_fans" not in {m for m, _ in pairs}
-    assert target_ledger.next_round(ledger, 9, seed=1) == pairs
+    assert target_ledger.next_round(ledger, n, seed=1) == pairs
     # whatever the seed (an early version could give one target twice and another none)
     for seed in range(20):
-        targets = [t for _, t in target_ledger.next_round(ledger, 9, seed)]
+        targets = [t for _, t in target_ledger.next_round(ledger, n, seed)]
         assert sorted(targets) == sorted(target_ledger.TARGETS)
 
 
@@ -128,7 +129,8 @@ def test_next_round_passes_a_shown_target_to_the_next_free_one(tmp_path):
     ledger = {"slots": slots, "unread": []}
     for seed in range(8):
         (pair,) = target_ledger.next_round(ledger, 1, seed)
-        assert pair[0] == last and pair[1] in ("Cobalt Furnace", "council", "mardeline", "A")
+        assert pair[0] == last
+        assert pair[1] in ("Cobalt Furnace", "council", "mardeline", "A", "gold")
 
 
 def test_next_round_skips_unsuited_pairs_and_ranks_empty_modes_last():
@@ -155,9 +157,10 @@ def test_a_mode_with_no_target_left_is_passed_over_never_refused():
     # the round still comes out, each target at most once, and says what it passed over.
     kept = {"keeps": [("p", "k")], "tried": [], "pending": []}
     slots = {("light_shafts", t): kept for t in ("Verdigris Foam", "Cobalt Furnace", "mardeline")}
+    slots[("light_shafts", "gold")] = {"keeps": [], "tried": ["p"], "pending": []}
     others = [m for m in target_ledger.MODES if m != "light_shafts"]
     for i, m in enumerate(others):
-        half = target_ledger.TARGETS[:4] if i % 2 else target_ledger.TARGETS[5:]
+        half = target_ledger.TARGETS[:4] if i % 2 else target_ledger.TARGETS[5:9]
         slots.update({(m, t): kept for t in half})
     ledger = {"slots": slots, "unread": []}
     for seed in range(8):

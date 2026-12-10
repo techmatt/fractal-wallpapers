@@ -67,6 +67,7 @@ TARGETS = (
     "F",
     "mardeline",
     "A",
+    "gold",  # (Matt, 2026-12-10)
 )
 #: ...and the targets tried that stay out of the pass.
 OTHER_TARGETS = ("commons", "shadalu")
@@ -88,8 +89,8 @@ REPLACES = {
 #: Pairs `next_round` never proposes, as clearly unsuited, `(mode, target)` to why: in a
 #: one-hue target light_shafts draws flat two-tone lace with no beams (`data/styles/PALETTES.md`'s
 #: **A mode in a target picture's colours**), and item 144 left it out of the light grounds
-#: of council, F and A as washing its beams out. (Verdigris Foam reads one-hue too, but
-#: light_shafts drew a keep there.)
+#: of council, F and A as washing its beams out, and item 151 gold's for the same reason.
+#: (Verdigris Foam reads one-hue too, but light_shafts drew a keep there.)
 UNSUITED = {
     ("light_shafts", "Midnight Cobalt"): "one-hue target: no beams, 0 of 26 drafts passed (143)",
     ("light_shafts", "Orchid Furnace"): "one-hue target: no beams, 1 of 71 drafts passed (145)",
@@ -97,6 +98,7 @@ UNSUITED = {
     ("light_shafts", "council"): "light ground washes out the beams (144)",
     ("light_shafts", "F"): "light ground washes out the beams (144)",
     ("light_shafts", "A"): "light ground washes out the beams (144)",
+    ("light_shafts", "gold"): "light ground (`style tones` median 0.66) washes out the beams (151)",
 }
 
 _PAIR = re.compile(r"^(?P<mode>[a-z][a-z0-9_]*)(?: \([^)]*\))? in (?P<target>.+)$")
@@ -327,7 +329,7 @@ def next_round(
 
     modes.sort(key=rank)
     order = sorted(TARGETS, key=lambda t: (filled[t], rng.random()))
-    # Each target is used at most as often as `n` needs (once for a round of nine): an early
+    # Each target is used at most as often as `n` needs (once for one pair a target): an early
     # version allowed one more copy and, in item 148, gave F twice and Orchid Furnace none.
     caps = dict.fromkeys(order, -(-n // len(order)))
     free = {m: [t for t in order if (m, t) not in seen] for m in modes}
