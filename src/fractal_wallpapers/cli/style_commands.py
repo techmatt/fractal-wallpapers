@@ -877,9 +877,19 @@ def target_slots(args: argparse.Namespace) -> int:
             for mode, target, picker, key in left:
                 print(f"  {mode} in {target}: {picker} {key}")
         if args.next:
+            passed: list[str] = []
+            pairs = target_ledger.next_round(ledger, args.next, args.seed, passed)
             print(f"next round (seed {args.seed}):")
-            for mode, target in target_ledger.next_round(ledger, args.next, args.seed):
+            for mode, target in pairs:
                 print(f"  {mode} in {target}")
+            for mode in passed:
+                print(
+                    f"  passed over: {mode}, no target left for it (each suited one shown, "
+                    "or taken by the modes before it)"
+                )
+            print("never proposed, as unsuited:")
+            for (mode, target), why in target_ledger.UNSUITED.items():
+                print(f"  {mode} in {target}: {why}")
     except target_ledger.LedgerError as refusal:
         print(refusal)
         return 1

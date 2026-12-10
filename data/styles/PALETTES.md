@@ -133,9 +133,8 @@ feather_plumes and veil_star in 138's sweep. The step is interpolated linearly o
 steep curve, so it can overshoot (light_shafts: aimed at 1, its 64 drafts read 2.5).
 In Cobalt Furnace (144) it lost the mid blue and the orange (30, 31 of 36 drafts);
 `--no-reaim` kept both but lost the near-black (28), the near-white missing either way.
-In a one-hue target (Midnight Cobalt in 143, Orchid Furnace in 145) light_shafts draws
-flat two-tone lace with no beams, re-aimed or not (Orchid: 1 of 71 drafts passed): skip
-the pair. feather_plumes re-aimed in Coral Flame (145) drew 6 of its 16 best drafts as
+In a one-hue target (Midnight Cobalt 143, Orchid Furnace 145, Coral Flame 148) light_shafts
+draws flat two-tone lace with no beams, re-aimed or not: skip it (`target_ledger.UNSUITED`). feather_plumes re-aimed in Coral Flame (145) drew 6 of its 16 best drafts as
 plain veil with no set; `--no-reaim` scored better (mean 18.4 against 22.8), most drafts still
 short of a red or gold (the best two only of the dark end). A split or banded target already has chroma 1.0
 and tint 0.9, so `--chroma 1 --tint 0.9` redraws the same drafts.

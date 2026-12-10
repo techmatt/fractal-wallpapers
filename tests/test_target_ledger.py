@@ -106,6 +106,10 @@ def test_next_round_takes_the_emptiest_modes_and_never_repeats_a_pair(store):
     # the modes with something already (grain_fans filled, veil_star pending) come last
     assert "grain_fans" not in {m for m, _ in pairs}
     assert target_ledger.next_round(ledger, 9, seed=1) == pairs
+    # whatever the seed (an early version could give one target twice and another none)
+    for seed in range(20):
+        targets = [t for _, t in target_ledger.next_round(ledger, 9, seed)]
+        assert sorted(targets) == sorted(target_ledger.TARGETS)
 
 
 def test_next_round_passes_a_shown_target_to_the_next_free_one(tmp_path):
@@ -125,6 +129,59 @@ def test_next_round_passes_a_shown_target_to_the_next_free_one(tmp_path):
     for seed in range(8):
         (pair,) = target_ledger.next_round(ledger, 1, seed)
         assert pair[0] == last and pair[1] in ("Cobalt Furnace", "council", "mardeline", "A")
+
+
+def test_next_round_skips_unsuited_pairs_and_ranks_empty_modes_last():
+    slots = {
+        (m, "Coral Flame"): {"keeps": [("p", "k")], "tried": [], "pending": []}
+        for m in target_ledger.MODES
+    }
+    # light_shafts at 0 with nothing shown comes first, never in an unsuited target
+    del slots[("light_shafts", "Coral Flame")]
+    ledger = {"slots": slots, "unread": []}
+    for seed in range(8):
+        pairs = target_ledger.next_round(ledger, 9, seed)
+        assert pairs[0][0] == "light_shafts"
+        assert not set(pairs) & set(target_ledger.UNSUITED)
+    # tried and empty, it ranks below every mode that is filling, though it has fewer
+    slots[("light_shafts", "Coral Flame")] = {"keeps": [], "tried": ["p"], "pending": []}
+    for seed in range(8):
+        pairs = target_ledger.next_round(ledger, 9, seed)
+        assert "light_shafts" not in {m for m, _ in pairs}
+
+
+def test_a_mode_with_no_target_left_is_passed_over_never_refused():
+    # light_shafts: every target unsuited or shown, yet it ranks first (nothing kept);
+    # the round still comes out, each target at most once, and says what it passed over.
+    kept = {"keeps": [("p", "k")], "tried": [], "pending": []}
+    slots = {("light_shafts", t): kept for t in ("Verdigris Foam", "Cobalt Furnace", "mardeline")}
+    others = [m for m in target_ledger.MODES if m != "light_shafts"]
+    for i, m in enumerate(others):
+        half = target_ledger.TARGETS[:4] if i % 2 else target_ledger.TARGETS[5:]
+        slots.update({(m, t): kept for t in half})
+    ledger = {"slots": slots, "unread": []}
+    for seed in range(8):
+        passed: list[str] = []
+        pairs = target_ledger.next_round(ledger, 9, seed, passed)
+        assert passed == ["light_shafts"]
+        assert pairs and "light_shafts" not in {m for m, _ in pairs}
+        targets = [t for _, t in pairs]
+        assert len(set(targets)) == len(targets)
+    # a round too big for its targets comes out short rather than repeating one
+    few = {
+        (m, t): {"keeps": [], "tried": ["p"], "pending": []}
+        for m in target_ledger.MODES
+        for t in target_ledger.TARGETS[1:]
+    }
+    passed = []
+    pairs = target_ledger.next_round({"slots": few, "unread": []}, 9, 0, passed)
+    assert pairs and len(pairs) == 1 and pairs[0][1] == target_ledger.TARGETS[0]
+    assert len(passed) == len(target_ledger.MODES) - 1  # (the one target taken)
+    # past nine, every target once before any twice
+    for seed in range(4):
+        pairs = target_ledger.next_round({"slots": {}, "unread": []}, 12, seed)
+        uses = [sum(t == u for _, u in pairs) for t in target_ledger.TARGETS]
+        assert len(pairs) == 12 and min(uses) == 1 and max(uses) == 2
 
 
 def test_cli_prints_the_table(store, capsys, tmp_path):

@@ -85,6 +85,20 @@ REPLACES = {
     ("target_palette_levers_r1", "cf__030_after"): ("target_palette_coral_r1", "cf__030"),
 }
 
+#: Pairs `next_round` never proposes, as clearly unsuited, `(mode, target)` to why: in a
+#: one-hue target light_shafts draws flat two-tone lace with no beams (`data/styles/PALETTES.md`'s
+#: **A mode in a target picture's colours**), and item 144 left it out of the light grounds
+#: of council, F and A as washing its beams out. (Verdigris Foam reads one-hue too, but
+#: light_shafts drew a keep there.)
+UNSUITED = {
+    ("light_shafts", "Midnight Cobalt"): "one-hue target: no beams, 0 of 26 drafts passed (143)",
+    ("light_shafts", "Orchid Furnace"): "one-hue target: no beams, 1 of 71 drafts passed (145)",
+    ("light_shafts", "Coral Flame"): "one-hue target: no beams, 0 of 36 drafts passed (148)",
+    ("light_shafts", "council"): "light ground washes out the beams (144)",
+    ("light_shafts", "F"): "light ground washes out the beams (144)",
+    ("light_shafts", "A"): "light ground washes out the beams (144)",
+}
+
 _PAIR = re.compile(r"^(?P<mode>[a-z][a-z0-9_]*)(?: \([^)]*\))? in (?P<target>.+)$")
 
 
@@ -267,38 +281,72 @@ def table(ledger: dict[str, Any]) -> list[str]:
     return lines
 
 
-def next_round(ledger: dict[str, Any], n: int, seed: int) -> list[tuple[str, str]]:
-    """`n` pairs for the next round: the modes with the fewest filled + pending slots
+def _matchable(modes: list[str], caps: dict[str, int], free: dict[str, list[str]]) -> bool:
+    """Whether every one of `modes` can take a target of its `free` list, no target taken
+    more than its `caps` (augmenting paths over the targets' copies)."""
+    holder: dict[tuple[str, int], str] = {}
+
+    def take(mode: str, seen: set) -> bool:
+        for t in free[mode]:
+            for k in range(caps[t]):
+                if (t, k) in seen:
+                    continue
+                seen.add((t, k))
+                if (t, k) not in holder or take(holder[(t, k)], seen):
+                    holder[(t, k)] = mode
+                    return True
+        return False
+
+    return all(take(m, set()) for m in modes)
+
+
+def next_round(
+    ledger: dict[str, Any], n: int, seed: int, passed: list[str] | None = None
+) -> list[tuple[str, str]]:
+    """Up to `n` pairs for the next round: the modes with the fewest filled + pending slots
     (ties broken by `seed`), none already filled to `PER_MODE`, each given a target in turn (the
-    least-filled targets first, each once before any twice), never a pair shown before."""
+    least-filled targets first), never a pair shown before nor one `UNSUITED`, and no target
+    twice before every target once (as many times as `n` needs). A mode whose tried pairs
+    all came up empty ranks below every mode that is filling (Matt, 2026-12-10; item 148).
+    A mode no target is left for, alongside the modes before it, is passed over and named
+    in `passed`, so a round may come out short, never refused."""
     rng = random.Random(seed)
     per_mode = counts(ledger)
-    seen = {pair for pair, e in ledger["slots"].items() if state(e) != "empty"}
+    seen = {pair for pair, e in ledger["slots"].items() if state(e) != "empty"} | set(UNSUITED)
     filled = {t: 0 for t in TARGETS}
     for (m, t), e in ledger["slots"].items():
         if t in filled and m in MODES and state(e) == "filled":
             filled[t] += 1
     modes = [m for m in MODES if per_mode[m]["filled"] < PER_MODE]
     rng.shuffle(modes)
-    modes.sort(key=lambda m: per_mode[m]["filled"] + per_mode[m]["pending"])
+
+    def rank(m: str) -> tuple[bool, int]:
+        c = per_mode[m]
+        empty = c["tried"] > 0 and c["filled"] == 0 and c["pending"] == 0
+        return empty, c["filled"] + c["pending"]
+
+    modes.sort(key=rank)
     order = sorted(TARGETS, key=lambda t: (filled[t], rng.random()))
-    # (every target, repeated as often as `n` could need: a pair shown before passes to
-    # the next target in order, never refused while a free one is left)
-    targets = order * (n // len(order) + 1)
-    chosen = modes[:n]
+    # Each target is used at most as often as `n` needs (once for a round of nine): an early
+    # version allowed one more copy and, in item 148, gave F twice and Orchid Furnace none.
+    caps = dict.fromkeys(order, -(-n // len(order)))
+    free = {m: [t for t in order if (m, t) not in seen] for m in modes}
+    chosen: list[str] = []
+    for m in modes:
+        if len(chosen) == n:
+            break
+        if _matchable([*chosen, m], caps, free):
+            chosen.append(m)
+        elif passed is not None:
+            passed.append(m)
+    # Each chosen mode in turn takes the least-used target, first in order, that leaves the
+    # rest placeable.
     out: list[tuple[str, str]] = []
-
-    def place(i: int, left: list[str]) -> bool:
-        if i == len(chosen):
-            return True
-        for j, target in enumerate(left):
-            if (chosen[i], target) not in seen:
-                out.append((chosen[i], target))
-                if place(i + 1, left[:j] + left[j + 1 :]):
-                    return True
-                out.pop()
-        return False
-
-    if not place(0, targets):
-        raise LedgerError("no assignment of targets avoids every pair shown before")
+    for i, m in enumerate(chosen):
+        used = {t: sum(t == u for _, u in out) for t in order}
+        for t in sorted(free[m], key=lambda t: used[t]):  # (stable: order breaks ties)
+            if caps[t] and _matchable(chosen[i + 1 :], {**caps, t: caps[t] - 1}, free):
+                caps[t] -= 1
+                out.append((m, t))
+                break
     return out
