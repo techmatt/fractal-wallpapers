@@ -111,3 +111,7 @@ against the picks already made (dropping its drafts at their places), and sweep 
 pick with `palette_fit.same_place` before redrawing. Unshown seats are
 running out: at 153's launch 438 of the 4,649 published seats were unshown, 107 of them
 degree 6, so a quarter of each plan (50 of 192 places) was degree 6, which no picker shows.
+At 154's launch 352 were unshown, still 107 of them degree 6: 90 of its 233 rendered drafts
+(39%) were degree 6, and 22 more, in nine of ten pairs, sat at earlier rows' picks; picking
+rows in run order against the picks so far left no repeat to sweep. Four rows got five tiles
+or fewer.
