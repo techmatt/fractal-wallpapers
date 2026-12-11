@@ -984,6 +984,7 @@ def fit_target(args: argparse.Namespace) -> int:
             spirals=not args.allow_spirals,
             reaim=not args.no_reaim,
             bands={"auto": palette_fit.BAND_KINDS, "none": ()}.get(args.bands, (args.bands,)),
+            cycle=args.cycle,
         )
     except (styles.StyleError, RuntimeError) as refusal:
         print(refusal)
@@ -1300,17 +1301,24 @@ def add_commands(subcommands) -> None:
     )
     fit.add_argument("mode", nargs="?", help="a style name `style list` prints")
     fit.add_argument("target", nargs="?", help="the target picture")
-    fit.add_argument("--out", required=True, help="the run's folder (plan, maps, drafts)")
-    fit.add_argument("--drafts", type=int, default=120, help="locations to draft (default 120)")
-    fit.add_argument("--seed", type=int, help="the plan's base seed (not for --redraw)")
-    fit.add_argument(
+    fit_places = fit.add_argument_group("the run and its places")
+    fit_colours = fit.add_argument_group("the target's colours")
+    fit_calibration = fit.add_argument_group("calibration")
+    fit_stack = fit.add_argument_group("the mode's stack")
+    fit_again = fit.add_argument_group("drawing kept places again")
+    fit_places.add_argument("--out", required=True, help="the run's folder (plan, maps, drafts)")
+    fit_places.add_argument(
+        "--drafts", type=int, default=120, help="locations to draft (default 120)"
+    )
+    fit_places.add_argument("--seed", type=int, help="the plan's base seed (not for --redraw)")
+    fit_places.add_argument(
         "--avoid",
         action="append",
         metavar="JSONL",
         help="locations never to reuse: any JSONL of locations or rows carrying one "
         "(another run's plan.jsonl, a renders.jsonl); repeatable",
     )
-    fit.add_argument(
+    fit_colours.add_argument(
         "--map",
         choices=("auto", "picture", "recolour"),
         default="auto",
@@ -1318,25 +1326,25 @@ def add_commands(subcommands) -> None:
         "mode's own map in the target's colours at each stop's lightness; auto (default): "
         "recolour, with tint_hues, when target and map both have two hues, else picture",
     )
-    fit.add_argument(
+    fit_colours.add_argument(
         "--no-accents", action="store_true", help="leave the stack's fixed rgb paints as they are"
     )
-    fit.add_argument(
+    fit_colours.add_argument(
         "--tint", type=float, help="/tone/tint (default 0.45; 0.7 for a target of two hues)"
     )
-    fit.add_argument(
+    fit_colours.add_argument(
         "--chroma",
         type=float,
         help="/tone/chroma with the target's own /tone/ramps (default 1.0 for a target of two "
         "hues, else none; 0: none)",
     )
-    fit.add_argument(
+    fit_colours.add_argument(
         "--no-highlights",
         action="store_true",
         help="leave the light end as the tone's median and p10 put it (default: /tone/p90 "
         "is the target's, so a mode's lights reach the target's)",
     )
-    fit.add_argument(
+    fit_colours.add_argument(
         "--split",
         choices=("auto", *palette_fit.SPLITS),
         default="auto",
@@ -1345,7 +1353,7 @@ def add_commands(subcommands) -> None:
         "field in it), the smooth count, or lightness; auto (default): "
         f"{palette_fit.SPLIT_AUTO}",
     )
-    fit.add_argument(
+    fit_colours.add_argument(
         "--bands",
         choices=("auto", "none", *palette_fit.BAND_KINDS),
         default="auto",
@@ -1354,34 +1362,43 @@ def add_commands(subcommands) -> None:
         "keeps the closest (palette_fit.band_trials), or the recipe without bands; none: "
         "no bands; or one way",
     )
-    fit.add_argument(
+    fit_colours.add_argument(
+        "--cycle",
+        action="store_true",
+        help="the target's colours ride the escape bands (palette_fit.cycled): bands of "
+        "the smooth count's rank, turn after turn through the target's colours, in place "
+        "of --split and --bands (off by default; a target of two hues or more)",
+    )
+    fit_places.add_argument(
         "--allow-spirals",
         action="store_true",
         help="plan as item 137 did: only a record's seats over palette_fit.MAX_P_SPIRAL "
         "skipped (default: every seat weighed away from spirals, an unscored one read by "
         "the spiral probe)",
     )
-    fit.add_argument(
+    fit_calibration.add_argument(
         "--no-reaim",
         action="store_true",
         help="keep the target's median and p10 even when most calibration drafts miss its "
         "dark end (default: such a mode is drawn between its own tone and the target's, "
         "palette_fit.reaimed)",
     )
-    fit.add_argument(
+    fit_calibration.add_argument(
         "--calibrate", type=int, default=24, help="drafts the map correction reads (0: none)"
     )
-    fit.add_argument("--gain", type=float, default=0.6, help="the correction's gain")
-    fit.add_argument("--set", action="append", metavar="/POINTER=VALUE", help="extra stack sets")
-    fit.add_argument(
+    fit_calibration.add_argument("--gain", type=float, default=0.6, help="the correction's gain")
+    fit_stack.add_argument(
+        "--set", action="append", metavar="/POINTER=VALUE", help="extra stack sets"
+    )
+    fit_stack.add_argument(
         "--knob", action="append", metavar="NAME=VALUE", help="turn a public knob; repeatable"
     )
-    fit.add_argument(
+    fit_again.add_argument(
         "--redraw",
         metavar="IDS",
         help="redraw these plan ids (comma-separated, whole as in plan.jsonl: <folder>__NNN)",
     )
-    fit.add_argument(
+    fit_again.add_argument(
         "--stage", choices=("redraw", "final"), default="redraw", help="--redraw's stage"
     )
 

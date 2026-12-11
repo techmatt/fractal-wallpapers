@@ -127,6 +127,24 @@ unshown, still 107 of them degree 6: 110 of its 187 rendered drafts (59%) were d
 and `palette_fit.plan` found only 28 unused places for copper_webs' 32 drafts, the full
 pass's first plan to come up short (`RuntimeError`): the next round asks for 16 a pair.
 
+**When the unshown seats run out** (158): 176 published seats were unshown, 107 of them
+degree 6, and 43 of the other 69 carried the spiral flag (`p_spiral` 1), several twice
+(one place in two records): 19 usable. A fresh place is then a `palette_fit.nudged`
+neighbour, 1.1 to 1.6 widths off a place Matt kept (the masters' and the accepted
+wallpapers' `renders.jsonl`) or off a low-spiral published seat, checked by
+`palette_fit.same_place` against every shown tile and the pool itself. About half of such
+a pool is plain far field (bands, no set): draft the pool once in a fast mode
+(paper_layers, 139 drafts in four minutes on three engines), keep the framed half by eye,
+and draft the slow modes only there. A seat with a fifth of its frame interior takes 85 to
+140 s a 640x360 ss2 draft where the rest take 3 to 8.
+
+**The target's colours on the escape bands** (`style fit --cycle`, `palette_fit.cycled`;
+158, off by default): bands of the smooth count's rank, turn after turn through the
+target's colours, in place of the split's one patch per colour (Matt on 144's and 145's
+patches: "childish", "forced"). It reads on a mode that draws the smooth count's bands
+(frost_stipple in Cobalt Furnace and in A); on a cloud of several views (soft_veils) the
+bands blur back into patches, and on bronze_packing the discs hide them.
+
 **A draft can panic in the tone solve** (155): two of storm_clouds' drafts in gold died
 with `min > max ... min = 1.0, max = 0.999`. `tone_of` in `engine/src/style.rs` clamps a
 re-aimed `p90` to `[median + 0.01, 0.999]` after the re-aimed median may reach 0.99, an

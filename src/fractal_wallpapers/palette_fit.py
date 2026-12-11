@@ -27,7 +27,9 @@ one command per mode and target, every step `colour_match.py`'s:
    between the target's hues by the frame's own structure (`split_spec`, item 137).
    A target of many colours (`colour_match.colour_groups`: a neutral group, or more hues
    than two) is drawn in bands instead, each group's own ramp in a band of the frame's
-   structure at the group's share (`banded`, `band_spec`; item 142).
+   structure at the group's share (`banded`, `band_spec`; item 142). `cycle` (off by
+   default; item 158) lays the target's colours along the escape bands instead, turn
+   after turn through them (`cycled`): no patch per colour.
 3. **Calibrate**: draft the first `calibrate` locations, correct the map once from them
    (`colour_match.corrected_map`), and draft every location in the corrected map. A
    target of many colours first tries each way of banding on the first `BAND_PROBE`
@@ -133,6 +135,15 @@ BAND_PROBE = 12
 #: What one missing target colour (`colour_match.missing_colours`) costs a way of
 #: banding, in colour-distance units (`band_value`).
 MISSING_COST = 2.0
+#: `cycled` (`--cycle`, off by default; item 158): the target's colours ride the escape
+#: bands, each turn through the groups a run of bands of the smooth count's rank, as a
+#: classic fractal palette cycles with depth, in place of one patch per colour cut from
+#: the distance estimate (Matt on 144's and 145's patches: "childish", "forced"). About
+#: `CYCLE_BANDS` bands in all, never under two turns; `CYCLE_SOFT` either side of each
+#: boundary keeps a band's edge a contour line, not a blur (the engine holds it under
+#: half the narrower band, so a group under 6% of a turn's rank is soft throughout).
+CYCLE_BANDS = 8
+CYCLE_SOFT = 0.03
 #: The highest light end a recipe asks for: the engine's `p90` lies inside (median, 1).
 P90_CEILING = 0.995
 #: A mode whose calibration drafts miss the target's dark end (`colour_match.ENDS`) in
@@ -623,6 +634,41 @@ def banded(recipe: dict[str, Any], kind: str, tint: float | None = None) -> dict
     return {**recipe, "sets": sets, "split": f"bands:{kind}"}
 
 
+def cycled(recipe: dict[str, Any], tint: float | None = None) -> dict[str, Any]:
+    """`recipe` with the target's colours cycling along the escape bands (`CYCLE_BANDS`):
+    `/tone/split` cut into bands of the smooth count's rank, turn after turn through the
+    target's groups, each at its share of a turn. A target of many colours cycles its
+    `colour_groups` (their ramps as `banded` lays them), any other target of two hues its
+    hue groups (`colour_match.tone_ramps`); a target of one hue has nothing to cycle
+    (a `RuntimeError`, the refusal `style fit` prints). The chroma pass at `CHROMA` and
+    the tint at `TINT_SPLIT` unless given, as `banded` sets them."""
+    from fractal_wallpapers import colour_match
+
+    target = Path(recipe["target"])
+    sets = dict(recipe["sets"])
+    if recipe.get("many"):
+        groups = recipe["colour_groups"]
+        sets["/tone/ramps"] = colour_match.group_ramps(target, groups)
+    else:
+        groups = colour_match.hue_groups(colour_match.picture_lab(target))
+        sets["/tone/ramps"] = colour_match.tone_ramps(target)
+    if len(groups) < 2 or len(sets["/tone/ramps"]) != len(groups):
+        raise RuntimeError("a target of one hue has no colours to cycle (--cycle)")
+    turns = max(2, round(CYCLE_BANDS / len(groups)))
+    total = sum(g["share"] for g in groups)
+    each = total * turns
+    turn = [{"ramp": i, "share": round(g["share"] / each, 4)} for i, g in enumerate(groups)]
+    sets.pop("/tone/tint_hues", None)
+    sets["/tone/split"] = {
+        "channel": {"field": {"kind": "smooth"}},
+        "soft": CYCLE_SOFT,
+        "bands": turn * turns,
+    }
+    sets["/tone/chroma"] = CHROMA
+    sets["/tone/tint"] = TINT_SPLIT if tint is None else tint
+    return {**recipe, "sets": sets, "split": "cycle"}
+
+
 def band_value(drafts: list[dict[str, Any]]) -> float:
     """How well drafts read as their target, for choosing a way of banding: the mean of
     each draft's colour distance plus `MISSING_COST` for each target colour it misses."""
@@ -998,11 +1044,14 @@ def run(
     spirals: bool = True,
     reaim: bool = True,
     bands: tuple[str, ...] = BAND_KINDS,
+    cycle: bool = False,
     log=print,
 ) -> dict[str, Any]:
     """Steps 1 to 4 into `folder`; the finished recipe and the drafts' mean scores. A
     target of many colours tries each way of banding in `bands` (`band_trials`; none:
-    the recipe without bands); `split` "none" turns bands off with the split."""
+    the recipe without bands); `split` "none" turns bands off with the split. With
+    `cycle` the target's colours ride the escape bands instead (`cycled`): no way of
+    banding is tried and no split is added."""
     from fractal_wallpapers import locations, styles
 
     folder.mkdir(parents=True, exist_ok=True)
@@ -1028,6 +1077,8 @@ def run(
         highlights=highlights,
         split=split,
     )
+    if cycle:
+        recipe = cycled(recipe, tint)
     # A set or knob that names nothing refuses here, before any draft is drawn.
     styles.spec_of(
         locations.one_location(rows[0]["location"], rows[0]["id"], drawing=True),
@@ -1044,11 +1095,11 @@ def run(
         log("no calibration draft was drawn: the map stays uncorrected")
     elif calibrate:
         reading = first
-        if split != "none":
+        if split != "none" and not cycle:
             recipe, reading = band_trials(folder, rows, recipe, first, bands, tint, log)
         if reaim:
             recipe = reaim_search(folder, rows, recipe, styles.load(mode), reading, log)
-        if split != "none":
+        if split != "none" and not cycle:
             kind = SPLIT_AUTO if split == "auto" else split
             recipe = resplit(recipe, reading, kind) or recipe
         recipe = corrected(folder, recipe, reading, gain)

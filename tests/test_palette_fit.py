@@ -370,6 +370,14 @@ def test_the_first_targets_two_hues_bring_no_bands(tmp_path):
     )
     assert not recipe["many"]
     assert palette_fit.band_trials(tmp_path, [], recipe, ["first"]) == (recipe, ["first"])
+    # Cycled, the two hues take turns along the smooth count: four turns, eight bands.
+    split = palette_fit.cycled(recipe)["sets"]["/tone/split"]
+    assert [b["ramp"] for b in split["bands"]] == [0, 1] * 4
+    assert split["channel"] == {"field": {"kind": "smooth"}}
+    assert abs(sum(b["share"] for b in split["bands"]) - 1) < 0.01
+    # The tint is the split's unless one is given, as `banded`'s is.
+    assert palette_fit.cycled(recipe)["sets"]["/tone/tint"] == palette_fit.TINT_SPLIT
+    assert palette_fit.cycled(recipe, 0.5)["sets"]["/tone/tint"] == 0.5
     # A grey target is one neutral group: nothing to band between.
     grey = tmp_path / "grey.png"
     ramp = np.linspace(10, 240, 160).astype(np.uint8)
@@ -378,6 +386,36 @@ def test_the_first_targets_two_hues_bring_no_bands(tmp_path):
         tmp_path / "grey", "grain_fans", grey, map_kind="auto", accents=True, tint=None
     )
     assert len(recipe["colour_groups"]) == 1 and not recipe["many"]
+
+
+def test_a_cycled_target_of_many_colours_turns_through_every_group(tmp_path):
+    picture = many_colours(tmp_path / "many.png")
+    recipe = palette_fit.make_recipe(
+        tmp_path / "run", "dew_bloom", picture, map_kind="auto", accents=True, tint=None
+    )
+    trial = palette_fit.cycled(recipe)
+    bands = trial["sets"]["/tone/split"]["bands"]
+    assert [b["ramp"] for b in bands] == [0, 1, 2, 3] * 2
+    assert len(trial["sets"]["/tone/ramps"]) == 4 and trial["split"] == "cycle"
+    # Each group keeps its share of the target, spread over the turns.
+    groups = recipe["colour_groups"]
+    total = sum(g["share"] for g in groups)
+    for i, group in enumerate(groups):
+        drawn = sum(b["share"] for b in bands if b["ramp"] == i)
+        assert abs(drawn - group["share"] / total) < 0.01
+
+
+def test_a_target_of_one_hue_has_nothing_to_cycle(tmp_path):
+    picture = tmp_path / "blue.png"
+    image = np.zeros((90, 160, 3), np.uint8)
+    for i, colour in enumerate([(2, 35, 87), (37, 104, 187), (120, 160, 220)]):
+        image[30 * i : 30 * (i + 1)] = colour
+    Image.fromarray(image).save(picture)
+    recipe = palette_fit.make_recipe(
+        tmp_path / "one", "dew_bloom", picture, map_kind="auto", accents=True, tint=None
+    )
+    with pytest.raises(RuntimeError, match="one hue"):
+        palette_fit.cycled(recipe)
 
 
 def test_banding_takes_the_closest_way_missing_colours_costing(tmp_path, monkeypatch):
