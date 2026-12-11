@@ -103,3 +103,11 @@ Find the driver by its command line (`Get-CimInstance Win32_Process`), kill its 
 clear the half-written pair folders before relaunching. Killing the driver first is
 enough (152, twice): its launcher then writes its done line and exits on its own, so
 that line alone never proves a round finished.
+
+**A fit round's places** (153): each pair's plan avoids the places shown before, not the
+other pairs' plans, so a round's rows draw the same seats: picked without seeing the
+other rows' picks, 13 of 153's 74 tiles shared a place across rows. Choose each row
+against the picks already made (dropping its drafts at their places), and sweep every
+pick with `palette_fit.same_place` before redrawing. Unshown seats are
+running out: at 153's launch 438 of the 4,649 published seats were unshown, 107 of them
+degree 6, so a quarter of each plan (50 of 192 places) was degree 6, which no picker shows.
