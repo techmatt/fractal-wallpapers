@@ -95,3 +95,9 @@ manifest (`target_finals.py`'s docstring) says which fit folder each key lives i
 item's `REDRAW.md` does, for each picker. 146's 40 masters took 0.56 to 1.09x their
 estimate (the tile's 1280 ss2 redraw seconds x9.9; median 0.93) on three engines of two
 threads, 1.2 to 2.2x while confined to three cores beside another item: 6.7 engine hours.
+
+**Stopping a fit round between pairs** (149): `taskkill /T` on a round's bash launcher
+can leave its Python driver alive (seen once, its parent pid not the launcher's), each
+later pair then failing with `BrokenProcessPool` into the same fit folders as a relaunch.
+Find the driver by its command line (`Get-CimInstance Win32_Process`), kill its tree, and
+clear the half-written pair folders before relaunching.
