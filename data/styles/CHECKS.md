@@ -100,4 +100,6 @@ threads, 1.2 to 2.2x while confined to three cores beside another item: 6.7 engi
 can leave its Python driver alive (seen once, its parent pid not the launcher's), each
 later pair then failing with `BrokenProcessPool` into the same fit folders as a relaunch.
 Find the driver by its command line (`Get-CimInstance Win32_Process`), kill its tree, and
-clear the half-written pair folders before relaunching.
+clear the half-written pair folders before relaunching. Killing the driver first is
+enough (152, twice): its launcher then writes its done line and exits on its own, so
+that line alone never proves a round finished.
