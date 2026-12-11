@@ -115,7 +115,10 @@ At 154's launch 352 were unshown, still 107 of them degree 6: 90 of its 233 rend
 (39%) were degree 6, and 22 more, in nine of ten pairs, sat at earlier rows' picks; picking
 rows in run order against the picks so far left no repeat to sweep. Four rows got five tiles
 or fewer. At 155's launch 274 were unshown, still 107 of them degree 6: half its 262 rendered
-drafts (130) were degree 6, and six rows got five tiles or fewer.
+drafts (130) were degree 6, and six rows got five tiles or fewer. At 156's launch 216 were
+unshown, still 107 of them degree 6: 110 of its 187 rendered drafts (59%) were degree 6,
+and `palette_fit.plan` found only 28 unused places for copper_webs' 32 drafts, the first
+plan to come up short (`RuntimeError`), so a round now asks for 16 drafts a pair.
 
 **A draft can panic in the tone solve** (155): two of storm_clouds' drafts in gold died
 with `min > max ... min = 1.0, max = 0.999`. `tone_of` in `engine/src/style.rs` clamps a
