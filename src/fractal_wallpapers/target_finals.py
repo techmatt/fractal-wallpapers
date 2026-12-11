@@ -2,26 +2,39 @@
 
 A pick in a `target_palette_*` picker is a plan id in a `style fit` folder (its
 `recipe.json`, `plan.jsonl` and `maps/`). Its master is that id drawn again from the
-folder's own recipe, never re-fitted, at the accepted wallpapers' size and supersample
-(`palette_fit.STAGES["final"]`, 2560x1440 ss3), into
+folder's own recipe, never re-fitted, at the accepted wallpapers' size (2560x1440) into
+one flat folder,
 
-    fractal-drive-sync/final-wallpapers/target-palettes/<mode>/<mode>__<key>.png
+    fractal-drive-sync/target-palette-finals/<mode>__<target>__<key>.png
 
-(`picture_name`), beside that mode's render log (`renders.jsonl`), one row per master
-in the accepted wallpapers' row form (`style_picker.log_row`) plus what the pick was:
+(`picture_name`; a target's spaces read `_`), so the folder sorts by mode, beside its
+render log (`renders.jsonl`), one row per master in the accepted wallpapers' row form
+(`style_picker.log_row`) plus what the pick was and how it was drawn:
 
     {..., "target": "<TARGETS name>", "picker": "<picker>", "key": "<picker key>",
      "draft": "<plan id>", "plan": "<fit folder>/plan.jsonl", "knobs": {...},
-     "sets": {...}, "colormap_file": "maps/<picture stem>/<map>.json", "match": {...}}
+     "sets": {...}, "colormap_file": "maps/<picture stem>/<map>.json", "match": {...},
+     "spp": 9, "probe_seconds": 12.3, "estimate_seconds": 640}
+
+**Samples per pixel** (Matt, 2026-12-11, item 157): ss3 (9 spp) is the ideal, and no
+master takes more than about `BUDGET` of wall clock. Each pick is first drawn as a probe
+(`PROBE`, 1280x720 at one sample), its seconds scaled by the samples a master draws and
+by `PROBE_RATIO` into an estimate per supersample (`estimate`); the master is drawn at
+the highest supersample whose estimate fits the budget (`choose`). A master that still
+runs past `OVERRUN` budgets is killed and drawn one supersample lower (the row's
+`overran` and `overran_seconds`; its `wall_seconds` is the drawing kept); one at a single
+sample draws to the fit's own bound, however long. A manifest row may fix its own
+`supersample`, never stepped down.
 
 The map is copied beside the master (`maps/<picture stem>/`), so a master redraws
-without the fit folder. `target_ledger.drawn` reads these logs: a slot with a master
-is drawn.
+without the fit folder. `target_ledger.drawn` reads these logs: a slot with a master is
+drawn. (146 drew into `final-wallpapers/target-palettes/<mode>/`, one log per mode
+folder; `logged` still reads that layout.)
 
 The batch is a **manifest** (JSONL), one row per pick, `{"picker", "key", "mode",
-"target", "folder", "id"}` (an optional `estimate_seconds`); which fit folder a picker's
-key lives in is the item's to say, never this module's. A pick already logged is
-skipped, so a re-run finishes what a killed one left. `until` (a time.time() stamp)
+"target", "folder", "id"}` (optional `estimate_seconds`, `supersample`); which fit folder
+a picker's key lives in is the item's to say, never this module's. A pick already logged
+is skipped, so a re-run finishes what a killed one left. `until` (a time.time() stamp)
 bounds the run: a pick whose estimate would end past it is not started, and one running
 is killed at it (`engine.deadline`).
 """
@@ -32,14 +45,29 @@ import concurrent.futures
 import json
 import os
 import shutil
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
 
-#: The masters' folder in `fractal-drive-sync/final-wallpapers/`, one subfolder per mode.
-ROOT_NAME = "target-palettes"
-#: Each mode folder's render log.
+#: The masters' folder in `fractal-drive-sync/`, flat.
+ROOT_NAME = "target-palette-finals"
+#: The render log, in the masters' folder.
 LOG_NAME = "renders.jsonl"
+#: A master's size.
+SIZE = (2560, 1440)
+#: The supersamples a master may take, best first (ss3 is 9 spp, Matt's ideal).
+SUPERSAMPLES = (3, 2, 1)
+#: The most wall clock a master should take (Matt, 2026-12-11: about 20 minutes).
+BUDGET = 1200.0
+#: A master still drawing at this many budgets is killed and drawn one supersample lower.
+OVERRUN = 1.25
+#: The probe each estimate scales from: size and supersample.
+PROBE = ((1280, 720), 1)
+#: A master's seconds over its probe's, per sample drawn: 0.95 to 1.17 (median 1.02) over
+#: item 157's eleven masters, each probed in the same run (`data/styles/CHECKS.md`'s
+#: **Target-palette finals**); near the top of that range, so an estimate errs long.
+PROBE_RATIO = 1.1
 #: A pick with no estimate is assumed to take this long (seconds) when checking `until`.
 DEFAULT_ESTIMATE = 900.0
 #: The keys a manifest row must carry.
@@ -51,26 +79,42 @@ class FinalsError(ValueError):
 
 
 def root() -> Path:
-    """`fractal-drive-sync/final-wallpapers/target-palettes/` beside this checkout."""
+    """`fractal-drive-sync/target-palette-finals/` beside this checkout."""
     from fractal_wallpapers.paths import drive_sync
-    from fractal_wallpapers.style_wallpapers import KEPT_NAME
 
-    return drive_sync() / KEPT_NAME / ROOT_NAME
+    return drive_sync() / ROOT_NAME
 
 
 def picture_name(row: dict[str, Any]) -> str:
-    """A pick's master's file name: `<mode>__<key>.png`, or `<key>.png` for a key that
-    already leads with its mode (138's `<mode>__NNN`)."""
-    key = row["key"]
-    return f"{key}.png" if key.startswith(f"{row['mode']}__") else f"{row['mode']}__{key}.png"
+    """A pick's master's file name: `<mode>__<target>__<key>.png`, the target's spaces
+    read `_`."""
+    target = row["target"].replace(" ", "_")
+    return f"{row['mode']}__{target}__{row['key']}.png"
+
+
+def estimate(probe_seconds: float, supersample: int) -> float:
+    """A master's seconds at `supersample`, from its probe's (`PROBE`, `PROBE_RATIO`)."""
+    (pw, ph), pss = PROBE
+    samples = SIZE[0] * SIZE[1] * supersample**2 / (pw * ph * pss**2)
+    return probe_seconds * samples * PROBE_RATIO
+
+
+def choose(probe_seconds: float, budget: float) -> int:
+    """The highest of `SUPERSAMPLES` whose estimate fits `budget`, else the lowest."""
+    for ss in SUPERSAMPLES:
+        if estimate(probe_seconds, ss) <= budget:
+            return ss
+    return SUPERSAMPLES[-1]
 
 
 def logged(folder: Path) -> list[dict[str, Any]]:
-    """Every master row under `folder` (a `root()`), mode folders in name order."""
+    """Every master row in `folder` (a `root()`): its own log, then any mode folders' (146's
+    layout) in name order."""
     rows = []
-    for log in sorted(folder.glob(f"*/{LOG_NAME}")):
-        with log.open(encoding="utf-8") as lines:
-            rows.extend(json.loads(line) for line in lines if line.strip())
+    for log in [folder / LOG_NAME, *sorted(folder.glob(f"*/{LOG_NAME}"))]:
+        if log.is_file():
+            with log.open(encoding="utf-8") as lines:
+                rows.extend(json.loads(line) for line in lines if line.strip())
     return rows
 
 
@@ -82,6 +126,8 @@ def read_manifest(path: Path) -> list[dict[str, Any]]:
         missing = [k for k in FIELDS if not row.get(k)]
         if missing:
             raise FinalsError(f"{path}:{n}: no {', '.join(missing)}")
+        if row.get("supersample") not in (None, *SUPERSAMPLES):
+            raise FinalsError(f"{path}:{n}: supersample {row['supersample']} not in {SUPERSAMPLES}")
         name = picture_name(row)
         if name in seen:
             raise FinalsError(f"{path}:{n}: {name} twice")
@@ -90,28 +136,48 @@ def read_manifest(path: Path) -> list[dict[str, Any]]:
 
 
 def draw_one(job: tuple) -> dict[str, Any]:
-    """One pick drawn at the final stage into its mode folder: its log row, or a row with
-    `status` `skipped` (its estimate ends past `until`) or `failed`."""
-    pick, out_root, until = job
+    """One pick drawn into the masters' folder: its log row, or a row with `status`
+    `skipped` (its estimate ends past `until`) or `failed`. `job` is `(pick, out_root,
+    until, budget)`, `budget` None for ss3 with no probe."""
+    pick, out_root, until, budget = job
     base = {"picker": pick["picker"], "key": pick["key"], "mode": pick["mode"]}
-    estimate = float(pick.get("estimate_seconds") or DEFAULT_ESTIMATE)
+    unknown = DEFAULT_ESTIMATE if budget is None else budget * OVERRUN
+    guess = float(pick.get("estimate_seconds") or unknown)
     left = None if until is None else until - time.time()
-    if left is not None and estimate > left:
-        return {**base, "status": "skipped", "why": f"estimate {estimate:.0f}s, {left:.0f}s left"}
-    output = out_root / pick["mode"] / picture_name(pick)
-    maps = out_root / pick["mode"] / "maps" / output.stem
+    if left is not None and guess > left:
+        return {**base, "status": "skipped", "why": f"estimate {guess:.0f}s, {left:.0f}s left"}
+    output = out_root / picture_name(pick)
+    maps = out_root / "maps" / output.stem
     try:
-        return {**base, "status": "ok", "row": _drawn(pick, out_root, left)}
+        return {**base, "status": "ok", "row": _drawn(pick, out_root, until, budget)}
     except Exception as refusal:  # one pick's failure never costs the batch its log
         output.unlink(missing_ok=True)
         shutil.rmtree(maps, ignore_errors=True)
         return {**base, "status": "failed", "why": f"{type(refusal).__name__}: {refusal}"[-300:]}
 
 
-def _drawn(pick: dict[str, Any], out_root: Path, left: float | None) -> dict[str, Any]:
-    """Draw one pick (`draw_one`), returning its log row; any failure raises."""
-    from fractal_wallpapers import colour_match, engine, locations, palette_fit, styles
-    from fractal_wallpapers.style_picker import log_row
+def _bound(seconds: float, until: float | None) -> float:
+    """`seconds`, shortened to what `until` leaves."""
+    return seconds if until is None else min(seconds, until - time.time())
+
+
+def probe(pick: dict[str, Any], out_root: Path, until: float | None = None) -> float:
+    """A pick's probe (`PROBE`) drawn in a scratch folder under `out_root`: its seconds."""
+    from fractal_wallpapers import engine, palette_fit
+
+    spec_at, _ = _prepared(pick, out_root)
+    with tempfile.TemporaryDirectory(dir=out_root, prefix=".probe-") as scratch:
+        started = time.perf_counter()
+        with engine.deadline(_bound(palette_fit.DEADLINES["redraw"], until)):
+            engine.render_report(spec_at(Path(scratch) / picture_name(pick), *PROBE))
+        return round(time.perf_counter() - started, 1)
+
+
+def _prepared(pick: dict[str, Any], out_root: Path) -> tuple[Any, dict[str, Any]]:
+    """A pick's fit folder read and its map copied beside its master: a function drawing a
+    spec at `(path, size, supersample)`, and what the log row needs (`folder`, `recipe`,
+    `planned`, `maps`, `source_map`)."""
+    from fractal_wallpapers import locations, styles
 
     folder = Path(pick["folder"])
     recipe = json.loads((folder / "recipe.json").read_text(encoding="utf-8"))
@@ -124,47 +190,95 @@ def _drawn(pick: dict[str, Any], out_root: Path, left: float | None) -> dict[str
     if recipe["mode"] != pick["mode"] or pick["id"] not in plan:
         raise FinalsError("mode or plan id does not match the folder")
     planned = plan[pick["id"]]
-    (width, height), supersample = palette_fit.STAGES["final"]
-    mode_dir = out_root / pick["mode"]
-    output = mode_dir / picture_name(pick)
-    maps = mode_dir / "maps" / output.stem
+    output = out_root / picture_name(pick)
+    maps = out_root / "maps" / output.stem
     source_map = folder / "maps" / f"{recipe['colormap']}.json"
     if not source_map.is_file():  # (a library map of the same name would draw otherwise)
         raise FinalsError(f"no map {source_map}")
     maps.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source_map, maps / source_map.name)
-    started = time.perf_counter()
-    # (the fit's own bound on a final, shortened to what `until` leaves)
-    bound = palette_fit.DEADLINES["final"]
     document = styles.load(recipe["mode"])
-    record = locations.one_location(planned["location"], pick["id"], drawing=True)
-    record["render"] = {
-        **record["render"],
-        "resolution": [width, height],
-        "supersample": supersample,
+
+    def spec_at(path: Path, size: tuple[int, int], supersample: int) -> dict[str, Any]:
+        record = locations.one_location(planned["location"], pick["id"], drawing=True)
+        record["render"] = {
+            **record["render"],
+            "resolution": list(size),
+            "supersample": supersample,
+        }
+        return styles.spec_of(
+            record,
+            document,
+            path,
+            colormap=recipe["colormap"],
+            knobs=recipe.get("knobs") or None,
+            folder=maps,
+            sets=list(recipe["sets"].items()) or None,
+        )
+
+    facts = {
+        "folder": folder,
+        "recipe": recipe,
+        "planned": planned,
+        "maps": maps,
+        "source_map": source_map,
     }
-    spec = styles.spec_of(
-        record,
-        document,
-        output,
-        colormap=recipe["colormap"],
-        knobs=recipe.get("knobs") or None,
-        folder=maps,
-        sets=list(recipe["sets"].items()) or None,
-    )
-    with engine.deadline(bound if left is None else min(bound, left)):
-        report = engine.render_report(spec)
+    return spec_at, facts
+
+
+def _drawn(
+    pick: dict[str, Any], out_root: Path, until: float | None, budget: float | None
+) -> dict[str, Any]:
+    """Draw one pick (`draw_one`): probe, choose a supersample, draw; its log row. Any
+    failure raises."""
+    from fractal_wallpapers import colour_match, engine, palette_fit
+    from fractal_wallpapers.style_picker import log_row
+
+    drawn: dict[str, Any] = {}
+    fixed = pick.get("supersample")
+    supersample = fixed
+    if supersample is None and budget is not None:
+        drawn["probe_seconds"] = probe(pick, out_root, until)
+        supersample = choose(drawn["probe_seconds"], budget)
+        drawn["estimate_seconds"] = round(estimate(drawn["probe_seconds"], supersample))
+    supersample = supersample or SUPERSAMPLES[0]
+    spec_at, facts = _prepared(pick, out_root)
+    folder, recipe, planned = facts["folder"], facts["recipe"], facts["planned"]
+    maps, source_map = facts["maps"], facts["source_map"]
+    output = out_root / picture_name(pick)
+    final = palette_fit.DEADLINES["final"]
+    while True:
+        spec = spec_at(output, SIZE, supersample)
+        started = time.perf_counter()
+        # Only a step-down has an overrun: a fixed supersample, or the lowest, draws to the
+        # fit's own bound (a pick slow even at one sample is drawn, never failed each run).
+        steps = budget is not None and fixed is None and supersample != SUPERSAMPLES[-1]
+        limit = min(final, budget * OVERRUN) if steps else final
+        try:
+            with engine.deadline(_bound(limit, until)):
+                report = engine.render_report(spec)
+            break
+        except engine.EngineTimeout:
+            # (a bound `until` set is the run's end, not this master's overrun)
+            ran_out = until is not None and until - time.time() < 1
+            if not steps or ran_out:
+                raise
+            drawn.setdefault("overran", []).append(supersample)
+            drawn["overran_seconds"] = round(
+                drawn.get("overran_seconds", 0) + time.perf_counter() - started, 1
+            )
+            supersample -= 1
     row = log_row(
         output,
         planned["location"],
         recipe["mode"],
         recipe["colormap"],
-        [width, height],
+        list(SIZE),
         supersample,
         spec["style"],
         name=pick["id"],
         report=report,
-        colormap_file=(maps / source_map.name).relative_to(mode_dir).as_posix(),
+        colormap_file=(maps / source_map.name).relative_to(out_root).as_posix(),
     )
     row.update(
         {
@@ -175,6 +289,8 @@ def _drawn(pick: dict[str, Any], out_root: Path, left: float | None) -> dict[str
             "plan": (folder / "plan.jsonl").as_posix(),
             "knobs": recipe.get("knobs") or {},
             "sets": recipe.get("sets") or {},
+            "spp": supersample**2,
+            **drawn,
             "wall_seconds": round(time.perf_counter() - started, 1),
         }
     )
@@ -192,10 +308,12 @@ def run(
     until: float | None = None,
     log=print,
     workers: int | None = None,
+    budget: float | None = BUDGET,
 ) -> list[dict[str, Any]]:
-    """Draw every pick not yet logged under `out_root`, in manifest order, on the engine's
+    """Draw every pick not yet logged in `out_root`, in manifest order, on the engine's
     pool (`workers` engines, at most and by default `engine.POOL_WORKERS`, of
-    `palette_fit.ENGINE_THREADS` threads), each row appended to its mode's log as it lands.
+    `palette_fit.ENGINE_THREADS` threads), each row appended to the log as it lands.
+    `budget` seconds bounds each master (module docstring; None draws ss3 unprobed).
     Returns every pick's outcome. The pool's size is fixed for the run: a box short of
     threads is met by a smaller `workers` at launch (146 could only mask a live one)."""
     from fractal_wallpapers import engine, palette_fit
@@ -205,10 +323,13 @@ def run(
     done = {(r.get("picker"), r.get("key")) for r in logged(out_root)}
     todo = [p for p in picks if (p["picker"], p["key"]) not in done]
     log(f"{len(picks) - len(todo)} of {len(picks)} picks already drawn; {len(todo)} to draw")
+    if not todo:
+        return []
+    out_root.mkdir(parents=True, exist_ok=True)
     os.environ.setdefault(engine.THREADS_ENV, str(palette_fit.ENGINE_THREADS))
     outcomes = []
     with concurrent.futures.ProcessPoolExecutor(workers) as pool:
-        futures = {pool.submit(draw_one, (p, out_root, until)): p for p in todo}
+        futures = {pool.submit(draw_one, (p, out_root, until, budget)): p for p in todo}
         for n, future in enumerate(concurrent.futures.as_completed(futures), 1):
             try:
                 outcome = future.result()
@@ -219,11 +340,13 @@ def run(
             outcomes.append(outcome)
             if outcome["status"] == "ok":
                 row = outcome["row"]
-                with (out_root / outcome["mode"] / LOG_NAME).open(
-                    "a", encoding="utf-8", newline="\n"
-                ) as out:
+                with (out_root / LOG_NAME).open("a", encoding="utf-8", newline="\n") as out:
                     out.write(json.dumps(row) + "\n")
-                what = f"{row['wall_seconds']:.0f}s score={(row.get('match') or {}).get('score')}"
+                what = (
+                    f"{row['spp']} spp {row['wall_seconds']:.0f}s (probe "
+                    f"{row.get('probe_seconds')}s, est {row.get('estimate_seconds')}s) "
+                    f"score={(row.get('match') or {}).get('score')}"
+                )
             else:
                 what = outcome.get("why", "")
             log(

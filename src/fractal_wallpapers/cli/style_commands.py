@@ -924,7 +924,12 @@ def draw_finals(args: argparse.Namespace) -> int:
         return 1
     out = Path(args.out) if args.out else target_finals.root()
     outcomes = target_finals.run(
-        picks, out, until, log=lambda line: print(line, flush=True), workers=args.workers
+        picks,
+        out,
+        until,
+        log=lambda line: print(line, flush=True),
+        workers=args.workers,
+        budget=args.budget_minutes * 60 or None,
     )
     counts = {s: sum(o["status"] == s for o in outcomes) for s in ("ok", "skipped", "failed")}
     print(f"drawn {counts['ok']}, skipped {counts['skipped']}, failed {counts['failed']}")
@@ -1500,7 +1505,7 @@ def add_commands(subcommands) -> None:
     ledger.add_argument(
         "--finals",
         help="the target-palette masters' folder a drawn slot is read from (default: "
-        "fractal-drive-sync/final-wallpapers/target-palettes/ beside this checkout)",
+        "fractal-drive-sync/target-palette-finals/ beside this checkout)",
     )
     ledger.add_argument(
         "--undrawn", action="store_true", help="also list every kept pick with no master"
@@ -1508,18 +1513,26 @@ def add_commands(subcommands) -> None:
 
     finals = verbs.add_parser(
         "finals",
-        help="draw target-palette picks as 2560x1440 ss3 masters from their fit folders' "
-        "recipes, each logged in its mode folder's renders.jsonl (target_finals.py)",
+        help="draw target-palette picks as 2560x1440 masters from their fit folders' "
+        "recipes, at the most samples up to ss3 a probe says fit the budget, each logged in "
+        "the folder's renders.jsonl (target_finals.py)",
     )
     finals.add_argument(
         "manifest",
         help='JSONL, a row per pick: {"picker", "key", "mode", "target", "folder", "id"} '
-        "(optional estimate_seconds); picks already logged are skipped",
+        "(optional estimate_seconds, supersample); picks already logged are skipped",
     )
     finals.add_argument(
         "--out",
-        help="the masters' folder (default: fractal-drive-sync/final-wallpapers/"
-        "target-palettes/ beside this checkout)",
+        help="the masters' folder (default: fractal-drive-sync/target-palette-finals/ "
+        "beside this checkout)",
+    )
+    finals.add_argument(
+        "--budget-minutes",
+        type=float,
+        default=20.0,
+        help="the wall clock a master should take (default 20, Matt's): each pick's probe "
+        "picks the highest supersample up to ss3 whose estimate fits; 0 draws ss3 unprobed",
     )
     finals.add_argument(
         "--until",
