@@ -114,4 +114,11 @@ degree 6, so a quarter of each plan (50 of 192 places) was degree 6, which no pi
 At 154's launch 352 were unshown, still 107 of them degree 6: 90 of its 233 rendered drafts
 (39%) were degree 6, and 22 more, in nine of ten pairs, sat at earlier rows' picks; picking
 rows in run order against the picks so far left no repeat to sweep. Four rows got five tiles
-or fewer.
+or fewer. At 155's launch 274 were unshown, still 107 of them degree 6: half its 262 rendered
+drafts (130) were degree 6, and six rows got five tiles or fewer.
+
+**A draft can panic in the tone solve** (155): two of storm_clouds' drafts in gold died
+with `min > max ... min = 1.0, max = 0.999`. `tone_of` in `engine/src/style.rs` clamps a
+re-aimed `p90` to `[median + 0.01, 0.999]` after the re-aimed median may reach 0.99, an
+empty range. The draft is recorded `failed` and the round goes on; the fix is an engine
+item (its parity is owed).
