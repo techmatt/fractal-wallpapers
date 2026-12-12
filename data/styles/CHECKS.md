@@ -102,7 +102,17 @@ own probe's per-sample rate (median 1.02) on three engines of two threads; 146's
 probed afresh in 157, 1.06 to 1.47x (median 1.22) on a quiet box and 1.5 to 3.0x when
 confined to three cores, so a probe and its master belong in one run. 146's forty ss3
 masters were copied in from `final-wallpapers/target-palettes/` (their rows'
-`adopted_from`); the ledger reads only the flat folder.
+`adopted_from`); the ledger reads only the flat folder. A shared box lowers the spp the
+probe picks: in 161, all 10 of 135 masters drawn below ss3 had run while other items held
+the threads. Re-probed one at a time afterwards, 4 rose a step (probes 1.2 to 3.0x faster),
+6 held. A redraw moves the png, `maps/<stem>/` and log row aside. Re-run unfixed on a
+shared box, only 2 of the 4 drew higher, because the in-run probe under-picked again. The
+other 2 took a manifest row with a fixed `supersample`, estimated from their own masters'
+wall clock. A fixed supersample is never stepped down: it draws to the fit's own bound.
+To go from three engines to two, 157's `pause_queue.py` starves the queue by hiding the
+queued picks' fit folders, and the run then relaunches with `--workers 2`. Most masters in
+flight finish. A pick between its probe and its draw re-reads its folder, so it fails
+unlogged and draws on the relaunch.
 
 **Stopping a fit round between pairs** (149): `taskkill /T` on a round's bash launcher
 can leave its Python driver alive (seen once, its parent pid not the launcher's), each
