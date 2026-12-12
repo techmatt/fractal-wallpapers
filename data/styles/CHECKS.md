@@ -166,3 +166,10 @@ with `min > max ... min = 1.0, max = 0.999`. `tone_of` in `engine/src/style.rs` 
 re-aimed `p90` to `[median + 0.01, 0.999]` after the re-aimed median may reach 0.99, an
 empty range. The draft is recorded `failed` and the round goes on; the fix is an engine
 item (its parity is owed).
+
+**The re-palette pass** (164, `repalette.py`'s docstring): `style redo-list` prints the
+redo list and its counts, derived at each launch; `--next N` plans a round. `style
+repalette repalette_r<N> --fit-root <dir>` draws it, a fit folder per scene and palette
+whose plan is the scene's own location alone (calibrated on it, about 70 s a pair at three
+at once), then writes the picker; a re-run reuses `round.json` and every drawn pair. The
+palettes' pictures sit in `fractal-drive-sync/repalette-targets/`.

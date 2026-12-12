@@ -867,6 +867,95 @@ def keep_clashes(args: argparse.Namespace) -> int:
     return 0
 
 
+def _redo_inputs(args: argparse.Namespace):
+    from pathlib import Path
+
+    from fractal_wallpapers import repalette, style_levels, target_finals
+    from fractal_wallpapers.paths import under
+
+    pickers = Path(args.pickers) if args.pickers else under("pickers")
+    picks = Path(args.picks) if args.picks else style_levels.control_picks()
+    finals = Path(args.finals) if args.finals else target_finals.root()
+    listed = repalette.redo_list(finals, pickers / repalette.FAVORITES, picks, pickers)
+    return pickers, finals, listed
+
+
+def redo_list(args: argparse.Namespace) -> int:
+    """Print the re-palette pass's redo list and its counts, derived from the masters, the
+    favourites picker's saved choices and the redo pickers (repalette.py); `--next N`
+    proposes the next round."""
+    from fractal_wallpapers import repalette
+
+    pickers, _finals, listed = _redo_inputs(args)
+    c = listed["counts"]
+    print(
+        f"redo list: {c['total']} scenes ({c['over-picked']} over-picked, {c['over-cap']} "
+        f"over-cap, {c['unkept']} unkept); {c['pending']} pending, {c['shown']} shown, "
+        f"{c['done']} done"
+    )
+    if not args.brief:
+        for n, r in enumerate(listed["rows"], 1):
+            repeat = f" repeat {r['repeat']:.2f}" if "repeat" in r else ""
+            drawn = f" drawn in {', '.join(r['palettes'])}" if r["palettes"] else ""
+            kept = f" kept {', '.join(r['kept'])}" if r["kept"] else ""
+            print(
+                f"{n:3d} {r['state']:7s} {r['reason']:11s} {r['id']} ({r['palette']})"
+                f"{repeat}{drawn}{kept}"
+            )
+    if args.next:
+        use = repalette.palette_use(pickers)
+        names = [p[0] for p in repalette.PALETTES]
+        planned = repalette.plan_round(listed["rows"], use, tuple(names), n=args.next)
+        print(f"next round ({len(planned)} scenes):")
+        for r in planned:
+            print(f"  {r['id']}: {', '.join(r['new'])}")
+    return 0
+
+
+def repalette_round(args: argparse.Namespace) -> int:
+    """Draw the next re-palette round and write its picker (repalette.py)."""
+    import json
+    from pathlib import Path
+
+    from fractal_wallpapers import repalette
+
+    pickers, finals, listed = _redo_inputs(args)
+    fit_root = Path(args.fit_root)
+    fit_root.mkdir(parents=True, exist_ok=True)
+    saved = fit_root / "round.json"
+    if saved.is_file():  # (a re-run draws what the first planned, never a new plan)
+        held = json.loads(saved.read_text(encoding="utf-8"))
+        if held.get("name") != args.name:
+            print(
+                f"{saved} plans {held.get('name')!r}, not {args.name!r}: "
+                "a new round takes a new --fit-root"
+            )
+            return 2
+        planned = held["scenes"]
+    else:
+        if (pickers / args.name / "manifest.json").is_file():
+            print(f"{args.name} already has a picker: a new round takes a new name")
+            return 2
+        use = repalette.palette_use(pickers)
+        names = tuple(p[0] for p in repalette.PALETTES)
+        planned = repalette.plan_round(listed["rows"], use, names, n=args.scenes)
+        held = {"name": args.name, "scenes": planned}
+        saved.write_text(json.dumps(held, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(f"{len(planned)} scenes, {sum(len(r['new']) for r in planned)} pairs", flush=True)
+    if args.plan_only:
+        return 0
+    results = repalette.draw_round(
+        planned, fit_root, args.workers, log=lambda line: print(line, flush=True)
+    )
+    names = {p[0]: p[1] for p in repalette.PALETTES}
+    path = repalette.build_picker(args.name, planned, results, pickers / args.name, finals, names)
+    failed = [r for r in results if r["status"] != "ok"]
+    print(f"picker {path}: {len(results) - len(failed)} drawn, {len(failed)} failed")
+    for r in failed:
+        print(f"  {r['id']} in {r['map']}: {r.get('why')}")
+    return 0
+
+
 def target_slots(args: argparse.Namespace) -> int:
     """Print the target-palette pass's slot table, derived from its pickers and saved
     choices (target_ledger.py); `--next N` proposes the next round's pairs."""
@@ -1236,6 +1325,8 @@ VERBS = {
     "fit": fit_target,
     "keep-rates": keep_rates,
     "keep-clashes": keep_clashes,
+    "redo-list": redo_list,
+    "repalette": repalette_round,
     "ledger": target_slots,
     "finals": draw_finals,
     "keep": keep_style,
@@ -1523,6 +1614,50 @@ def add_commands(subcommands) -> None:
     )
     clash.add_argument("choices", help="the picker's saved <name>.choices.json")
     clash.add_argument("sources", help="the sources file giving each key its group")
+
+    def redo_sources(parser) -> None:
+        parser.add_argument("--pickers", help="the pickers folder (default: artifacts/pickers/)")
+        parser.add_argument(
+            "--picks",
+            help="the saved choices folder (default: fractals-control/picks/ beside this checkout)",
+        )
+        parser.add_argument(
+            "--finals",
+            help="the target-palette masters' folder (default: fractal-drive-sync/"
+            "target-palette-finals/ beside this checkout)",
+        )
+
+    redo = verbs.add_parser(
+        "redo-list",
+        help="the re-palette pass's redo list (over-picked, over-cap and unkept masters) "
+        "with its counts and each scene's state, derived from the favourites picker's "
+        "saved choices and the redo pickers (repalette.py)",
+    )
+    redo_sources(redo)
+    redo.add_argument("--brief", action="store_true", help="print the counts line alone")
+    redo.add_argument(
+        "--next", type=int, default=0, metavar="N", help="also plan a round of N scenes"
+    )
+
+    again = verbs.add_parser(
+        "repalette",
+        help="draw the redo list's next pending scenes, each in new palettes through the "
+        "target-palette fit at its own location, and write the round's picker "
+        "(repalette.py)",
+    )
+    again.add_argument("name", help="the round's picker name (repalette_r<N>)")
+    again.add_argument(
+        "--fit-root", required=True, help="the round's fit folders (one per scene and palette)"
+    )
+    again.add_argument("--scenes", type=int, default=20, help="scenes the round takes")
+    again.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help="pairs drawn at once, one engine each (default and most: the render pool's three)",
+    )
+    again.add_argument("--plan-only", action="store_true", help="write the round's plan and stop")
+    redo_sources(again)
 
     ledger = verbs.add_parser(
         "ledger",
