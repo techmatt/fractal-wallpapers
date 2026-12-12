@@ -1549,7 +1549,8 @@ def add_commands(subcommands) -> None:
         type=float,
         default=20.0,
         help="the wall clock a master should take (default 20, Matt's): each pick's probe "
-        "picks the highest supersample up to ss3 whose estimate fits; 0 draws ss3 unprobed",
+        "picks the highest supersample up to ss3 whose estimate fits (10%% over allowed, "
+        "target_finals.SLACK); 0 draws ss3 unprobed",
     )
     finals.add_argument(
         "--until",

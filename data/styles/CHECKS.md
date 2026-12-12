@@ -95,7 +95,8 @@ owed). The manifest (`target_finals.py`'s docstring) says which fit folder each 
 in; the item's `REDRAW.md` does, for each picker (157's `build_manifest.py` resolves every
 picker through chunk 11). Samples per pixel (Matt, 157): ss3 is the ideal and a master
 gets about 20 minutes (`--budget-minutes`): a 1280x720 one-sample probe, x36 per ss3
-and x1.1 (`PROBE_RATIO`), picks the highest supersample that fits, and one still drawing
+and x1.1 (`PROBE_RATIO`), picks the highest supersample that fits with 10% over allowed
+(`SLACK`, Matt, 159), and one still drawing
 at 25 minutes is redrawn a step lower. 157's eleven masters took 0.95 to 1.17x their
 own probe's per-sample rate (median 1.02) on three engines of two threads; 146's,
 probed afresh in 157, 1.06 to 1.47x (median 1.22) on a quiet box and 1.5 to 3.0x when
@@ -136,7 +137,9 @@ wallpapers' `renders.jsonl`) or off a low-spiral published seat, checked by
 a pool is plain far field (bands, no set): draft the pool once in a fast mode
 (paper_layers, 139 drafts in four minutes on three engines), keep the framed half by eye,
 and draft the slow modes only there. A seat with a fifth of its frame interior takes 85 to
-140 s a 640x360 ss2 draft where the rest take 3 to 8.
+140 s a 640x360 ss2 draft where the rest take 3 to 8. 158's pool kept 73 framed seats;
+159 seeded its two plans (`plan.jsonl` written before `style fit` runs, the fit filling the
+rest) with the 30 still unshown, so the next round drafts a fresh pool.
 
 **The target's colours on the escape bands** (`style fit --cycle`, `palette_fit.cycled`;
 158, off by default): bands of the smooth count's rank, turn after turn through the

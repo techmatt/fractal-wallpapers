@@ -20,7 +20,8 @@ render log (`renders.jsonl`), one row per master in the accepted wallpapers' row
 master takes more than about `BUDGET` of wall clock. Each pick is first drawn as a probe
 (`PROBE`, 1280x720 at one sample), its seconds scaled by the samples a master draws and
 by `PROBE_RATIO` into an estimate per supersample (`estimate`); the master is drawn at
-the highest supersample whose estimate fits the budget (`choose`). A master that still
+the highest supersample whose estimate fits the budget, `SLACK` over it allowed (Matt,
+item 159: the 20 minutes is approximate, ~10% over is fine) (`choose`). A master that still
 runs past `OVERRUN` budgets is killed and drawn one supersample lower (the row's
 `overran` and `overran_seconds`; its `wall_seconds` is the drawing kept); one at a single
 sample draws to the fit's own bound, however long. A manifest row may fix its own
@@ -60,6 +61,9 @@ SIZE = (2560, 1440)
 SUPERSAMPLES = (3, 2, 1)
 #: The most wall clock a master should take (Matt, 2026-12-11: about 20 minutes).
 BUDGET = 1200.0
+#: How far over the budget an estimate may run and still choose its supersample (Matt,
+#: 2026-12-11, item 159: "a small overrun is fine", ~10%); ss3 at a 32 s probe (21 min) fits.
+SLACK = 1.1
 #: A master still drawing at this many budgets is killed and drawn one supersample lower.
 OVERRUN = 1.25
 #: The probe each estimate scales from: size and supersample.
@@ -87,9 +91,12 @@ def root() -> Path:
 
 def picture_name(row: dict[str, Any]) -> str:
     """A pick's master's file name: `<mode>__<target>__<key>.png`, the target's spaces
-    read `_`."""
+    read `_`; a mode given as a draft style file (`<dir>/<name>.json`) reads its stem."""
     target = row["target"].replace(" ", "_")
-    return f"{row['mode']}__{target}__{row['key']}.png"
+    mode = row["mode"]
+    if mode.endswith(".json"):
+        mode = Path(mode).stem
+    return f"{mode}__{target}__{row['key']}.png"
 
 
 def estimate(probe_seconds: float, supersample: int) -> float:
@@ -100,9 +107,10 @@ def estimate(probe_seconds: float, supersample: int) -> float:
 
 
 def choose(probe_seconds: float, budget: float) -> int:
-    """The highest of `SUPERSAMPLES` whose estimate fits `budget`, else the lowest."""
+    """The highest of `SUPERSAMPLES` whose estimate fits `budget` (`SLACK` over allowed),
+    else the lowest."""
     for ss in SUPERSAMPLES:
-        if estimate(probe_seconds, ss) <= budget:
+        if estimate(probe_seconds, ss) <= budget * SLACK:
             return ss
     return SUPERSAMPLES[-1]
 

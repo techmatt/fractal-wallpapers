@@ -25,6 +25,9 @@ def _manifest(tmp_path, rows):
 
 def test_a_master_is_named_mode_then_target_then_key():
     assert target_finals.picture_name(PICK) == "grain_fans__Cobalt_Furnace__x1.png"
+    # (a draft style file's mode reads its stem, so the folder stays flat)
+    drafted = {**PICK, "mode": "out/item/modes/plume_wash.json"}
+    assert target_finals.picture_name(drafted) == "plume_wash__Cobalt_Furnace__x1.png"
 
 
 def test_a_manifest_row_needs_every_field_and_a_picture_of_its_own(tmp_path):
@@ -39,9 +42,10 @@ def test_a_manifest_row_needs_every_field_and_a_picture_of_its_own(tmp_path):
 
 def test_the_supersample_is_the_highest_whose_estimate_fits_the_budget():
     budget = target_finals.BUDGET
-    # (probe seconds at which ss3, then ss2, stop fitting)
-    edge3 = budget / target_finals.estimate(1.0, 3)
-    edge2 = budget / target_finals.estimate(1.0, 2)
+    # (probe seconds at which ss3, then ss2, stop fitting, `SLACK` over the budget allowed)
+    edge3 = budget * target_finals.SLACK / target_finals.estimate(1.0, 3)
+    edge2 = budget * target_finals.SLACK / target_finals.estimate(1.0, 2)
+    assert target_finals.choose(budget / target_finals.estimate(1.0, 3) * 1.05, budget) == 3
     assert target_finals.choose(edge3 * 0.99, budget) == 3
     assert target_finals.choose(edge3 * 1.01, budget) == 2
     assert target_finals.choose(edge2 * 1.01, budget) == 1
