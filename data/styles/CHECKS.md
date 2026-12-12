@@ -107,7 +107,10 @@ masters were copied in from `final-wallpapers/target-palettes/` (their rows'
 **Stopping a fit round between pairs** (149): `taskkill /T` on a round's bash launcher
 can leave its Python driver alive (seen once, its parent pid not the launcher's), each
 later pair then failing with `BrokenProcessPool` into the same fit folders as a relaunch.
-Find the driver by its command line (`Get-CimInstance Win32_Process`), kill its tree, and
+Find the driver by its command line (`Get-CimInstance Win32_Process`), kill its tree
+(Git Bash `taskkill //F //T //PID <driver>`; `Stop-Process` on the driver alone leaves its
+pool workers and their engines running, and a `Get-CimInstance` tree walk can outlast a
+60 s call, 151), and
 clear the half-written pair folders before relaunching. Killing the driver first is
 enough (152, twice): its launcher then writes its done line and exits on its own, so
 that line alone never proves a round finished.
