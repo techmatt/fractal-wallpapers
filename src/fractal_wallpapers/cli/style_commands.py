@@ -856,6 +856,17 @@ def keep_rates(args: argparse.Namespace) -> int:
     return 0
 
 
+def keep_clashes(args: argparse.Namespace) -> int:
+    """List rows where two kept keys share a group, a picker's `on_pick` (picker_sources.py)."""
+    from pathlib import Path
+
+    from fractal_wallpapers import picker_sources
+
+    for line in picker_sources.clash_report(Path(args.choices), Path(args.sources)):
+        print(line)
+    return 0
+
+
 def target_slots(args: argparse.Namespace) -> int:
     """Print the target-palette pass's slot table, derived from its pickers and saved
     choices (target_ledger.py); `--next N` proposes the next round's pairs."""
@@ -1224,6 +1235,7 @@ VERBS = {
     "match": match_colours,
     "fit": fit_target,
     "keep-rates": keep_rates,
+    "keep-clashes": keep_clashes,
     "ledger": target_slots,
     "finals": draw_finals,
     "keep": keep_style,
@@ -1503,6 +1515,14 @@ def add_commands(subcommands) -> None:
     )
     rates.add_argument("choices", help="the picker's saved <name>.choices.json")
     rates.add_argument("sources", help="the sources file mapping each key to its sources")
+
+    clash = verbs.add_parser(
+        "keep-clashes",
+        help="rows of a picker's saved choices keeping two keys of one group (one palette, "
+        "say), from the file giving each key its group (picker_sources.py)",
+    )
+    clash.add_argument("choices", help="the picker's saved <name>.choices.json")
+    clash.add_argument("sources", help="the sources file giving each key its group")
 
     ledger = verbs.add_parser(
         "ledger",

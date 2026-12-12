@@ -70,3 +70,40 @@ def test_bands_follow_the_probe_reading():
         "mixed",
         "spiral",
     ]
+
+
+GROUPS = {
+    "name": "groups_test",
+    "tiles": [
+        {"row": "a", "key": "k1", "group": "gold"},
+        {"row": "a", "key": "k2", "group": "gold"},
+        {"row": "a", "key": "k3", "group": "teal"},
+        {"row": "b", "key": "k4", "group": "gold"},
+        {"row": "c", "key": "k5", "group": "gold"},
+    ],
+}
+
+
+def test_keep_clashes_names_only_a_group_kept_twice_in_one_row(tmp_path, capsys):
+    choices = {
+        "name": "groups_test",
+        "rows": [
+            {"id": "a", "keys": ["k1", "k2", "k3"]},
+            {"id": "b", "keys": ["k4"]},
+            {"id": "c", "keys": ["k5"]},
+        ],
+    }
+    assert picker_sources.clashes(choices, GROUPS) == {"a": {"gold": ["k1", "k2"]}}
+    paths = tmp_path / "c.json", tmp_path / "g.json"
+    for path, body in zip(paths, (choices, GROUPS), strict=True):
+        path.write_text(json.dumps(body), encoding="utf-8")
+    assert main(["style", "keep-clashes", *map(str, paths)]) == 0
+    assert "  a: gold: k1, k2" in capsys.readouterr().out
+    choices["rows"][0]["keys"] = ["k1", "k3"]
+    paths[0].write_text(json.dumps(choices), encoding="utf-8")
+    assert main(["style", "keep-clashes", *map(str, paths)]) == 0
+    assert "4 kept: no row keeps two of one group" in capsys.readouterr().out
+    choices["rows"][1]["keys"] = ["k4", "other"]
+    paths[0].write_text(json.dumps(choices), encoding="utf-8")
+    assert main(["style", "keep-clashes", *map(str, paths)]) == 0
+    assert "with no group (unchecked): ['b/other']" in capsys.readouterr().out

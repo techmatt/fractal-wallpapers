@@ -12,7 +12,12 @@ its tiles kept over its tiles shown, and the sources' counts may sum past the ro
 `spiral_band` is the tile's spiral dominance as the file names it (a call by eye, such as
 none, detail or dominant); a tile without one is banded from `spiral`, the spiral probe's
 reading of the shown picture (`SPIRAL_BANDS`). The saved choices are conductor's
-`<name>.choices.json`: a row's kept keys under `rows[].keys`, every row listed."""
+`<name>.choices.json`: a row's kept keys under `rows[].keys`, every row listed.
+
+A picker that keeps at most one tile per group in a row (one render per palette, say)
+gives each tile a `group` instead of `sources`; `style keep-clashes` is its `on_pick`,
+listing every row where two kept keys share a group, since the picker itself cannot
+limit picks."""
 
 from __future__ import annotations
 
@@ -101,4 +106,45 @@ def report(choices_path: Path, sources_path: Path) -> list[str]:
     missing = sorted({t["row"] for t in sources["tiles"]} - set(kept_keys(choices)))
     if missing:
         lines += ["", f"rows the choices do not list, read as nothing kept: {missing}"]
+    return lines
+
+
+def clashes(choices: dict[str, Any], sources: dict[str, Any]) -> dict[str, dict[str, list[str]]]:
+    """{row: {group: [kept keys]}} for every group holding two or more of a row's keeps."""
+    group_of = {(t["row"], t["key"]): t["group"] for t in sources["tiles"] if "group" in t}
+    out: dict[str, dict[str, list[str]]] = {}
+    for row, keys in sorted(kept_keys(choices).items()):
+        by_group: dict[str, list[str]] = {}
+        for key in sorted(keys):
+            if (row, key) in group_of:
+                by_group.setdefault(group_of[row, key], []).append(key)
+        shared = {g: ks for g, ks in sorted(by_group.items()) if len(ks) > 1}
+        if shared:
+            out[row] = shared
+    return out
+
+
+def clash_report(choices_path: Path, sources_path: Path) -> list[str]:
+    choices = json.loads(Path(choices_path).read_text(encoding="utf-8"))
+    sources = json.loads(Path(sources_path).read_text(encoding="utf-8"))
+    if choices.get("name") and sources.get("name") and choices["name"] != sources["name"]:
+        raise ValueError(f"choices are {choices['name']!r}, sources {sources['name']!r}")
+    found = clashes(choices, sources)
+    kept = sum(len(keys) for keys in kept_keys(choices).values())
+    grouped = {(t["row"], t["key"]) for t in sources["tiles"] if "group" in t}
+    stray = sorted(
+        f"{row}/{key}"
+        for row, keys in kept_keys(choices).items()
+        for key in keys
+        if (row, key) not in grouped
+    )
+    if not found:
+        lines = [f"{kept} kept: no row keeps two of one group"]
+    else:
+        lines = [f"{kept} kept; {len(found)} row(s) keep two of one group:"]
+    for row, shared in found.items():
+        for group, keys in shared.items():
+            lines.append(f"  {row}: {group}: {', '.join(keys)}")
+    if stray:
+        lines.append(f"kept keys with no group (unchecked): {stray}")
     return lines
