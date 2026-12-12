@@ -97,7 +97,7 @@ picker through chunk 11). Samples per pixel (Matt, 157): ss3 is the ideal and a 
 gets about 20 minutes (`--budget-minutes`): a 1280x720 one-sample probe, x36 per ss3
 and x1.1 (`PROBE_RATIO`), picks the highest supersample that fits with 10% over allowed
 (`SLACK`, Matt, 159), and one still drawing
-at 25 minutes is redrawn a step lower. 157's eleven masters took 0.95 to 1.17x their
+at 27.5 minutes (1.25 of the slack budget) is redrawn a step lower. 157's eleven masters took 0.95 to 1.17x their
 own probe's per-sample rate (median 1.02) on three engines of two threads; 146's,
 probed afresh in 157, 1.06 to 1.47x (median 1.22) on a quiet box and 1.5 to 3.0x when
 confined to three cores, so a probe and its master belong in one run. 146's forty ss3

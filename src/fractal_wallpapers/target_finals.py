@@ -22,7 +22,7 @@ master takes more than about `BUDGET` of wall clock. Each pick is first drawn as
 by `PROBE_RATIO` into an estimate per supersample (`estimate`); the master is drawn at
 the highest supersample whose estimate fits the budget, `SLACK` over it allowed (Matt,
 item 159: the 20 minutes is approximate, ~10% over is fine) (`choose`). A master that still
-runs past `OVERRUN` budgets is killed and drawn one supersample lower (the row's
+runs past `OVERRUN` slack budgets is killed and drawn one supersample lower (the row's
 `overran` and `overran_seconds`; its `wall_seconds` is the drawing kept); one at a single
 sample draws to the fit's own bound, however long. A manifest row may fix its own
 `supersample`, never stepped down.
@@ -64,7 +64,8 @@ BUDGET = 1200.0
 #: How far over the budget an estimate may run and still choose its supersample (Matt,
 #: 2026-12-11, item 159: "a small overrun is fine", ~10%); ss3 at a 32 s probe (21 min) fits.
 SLACK = 1.1
-#: A master still drawing at this many budgets is killed and drawn one supersample lower.
+#: A master still drawing at this many slack budgets (`BUDGET` x `SLACK`) is killed and
+#: drawn one supersample lower, so the margin past an estimate that chose stays 25%.
 OVERRUN = 1.25
 #: The probe each estimate scales from: size and supersample.
 PROBE = ((1280, 720), 1)
@@ -149,7 +150,7 @@ def draw_one(job: tuple) -> dict[str, Any]:
     until, budget)`, `budget` None for ss3 with no probe."""
     pick, out_root, until, budget = job
     base = {"picker": pick["picker"], "key": pick["key"], "mode": pick["mode"]}
-    unknown = DEFAULT_ESTIMATE if budget is None else budget * OVERRUN
+    unknown = DEFAULT_ESTIMATE if budget is None else budget * SLACK * OVERRUN
     guess = float(pick.get("estimate_seconds") or unknown)
     left = None if until is None else until - time.time()
     if left is not None and guess > left:
@@ -261,7 +262,7 @@ def _drawn(
         # Only a step-down has an overrun: a fixed supersample, or the lowest, draws to the
         # fit's own bound (a pick slow even at one sample is drawn, never failed each run).
         steps = budget is not None and fixed is None and supersample != SUPERSAMPLES[-1]
-        limit = min(final, budget * OVERRUN) if steps else final
+        limit = min(final, budget * SLACK * OVERRUN) if steps else final
         try:
             with engine.deadline(_bound(limit, until)):
                 report = engine.render_report(spec)
