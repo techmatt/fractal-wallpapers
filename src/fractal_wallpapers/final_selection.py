@@ -16,9 +16,8 @@ hand-kept**, from three inputs:
 **A scene's acceptable options** (`scenes`): a scene the re-palette pass redid (a saved
 pick) has the original when the pick keeps it (tier `better`) and every new palette kept
 (`better` alone, `okay` beside a kept original); a scene never redone has its original
-when the favourites kept it. A scene with no option (unkept, or redone with nothing kept,
-or redone with new palettes alone for a kept original's place) is not accepted, or has
-only those new palettes.
+when the favourites kept it. A scene redone with new palettes alone has just those; one
+unkept and never redone, or redone with nothing kept, has no option and is not accepted.
 
 **The choice** (`assign`): one option per scene, by an exact integer program
 (`scipy.optimize.milp`) solved lexicographically, each stage held at its optimum while
@@ -175,7 +174,7 @@ def scenes(
             seen: set[str] = set()
             for p in picks:
                 for tier in TIERS:
-                    for o in p["better" if tier == "better" else "okay"]:
+                    for o in p[tier]:
                         if o["map"] in seen:
                             continue
                         seen.add(o["map"])
