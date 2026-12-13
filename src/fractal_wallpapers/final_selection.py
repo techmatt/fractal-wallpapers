@@ -24,11 +24,11 @@ only those new palettes.
 (`scipy.optimize.milp`) solved lexicographically, each stage held at its optimum while
 the next is minimized:
 
-1. the most crowded colour **neighbourhood**'s count: a palette's neighbourhood is itself
+1. the most-used palette's count (the amendment's first words);
+2. the most crowded colour **neighbourhood**'s count: a palette's neighbourhood is itself
    and every palette whose rendered frames read within `CLOSE` of it (`palette_looks`,
    `distances`, `neighbours`), so alike palettes count against each other;
-2. the neighbourhoods' spread, as the sum of their squared counts;
-3. and 4. the same for single palettes;
+3. the neighbourhoods' spread, as the sum of their squared counts, then 4. the palettes';
 5. the `okay` options chosen, then 6. the non-original ones (better over okay and the
    original over an equal alternative only where the spread is no worse);
 7. the earlier option in the scene's list (a fixed order, so the result is unique).
@@ -164,8 +164,10 @@ def scenes(
         picks = redone.get(sid)
         if picks:
             # (a scene saved in two pickers: the later names the original's fate, and every
-            # new palette either kept stays, its first tier standing)
-            if picks[-1]["original"]:
+            # new palette either kept stays, its first tier standing; an okay second whose
+            # original the later pick dropped is a better, as a new palette alone is)
+            kept_original = bool(picks[-1]["original"])
+            if kept_original:
                 options.append(
                     {**base, "kind": "original", "tier": picks[-1]["original"]}
                     | {"target": m["target"], "selected_by": picks[-1]["picker"], "master": m}
@@ -178,7 +180,8 @@ def scenes(
                             continue
                         seen.add(o["map"])
                         options.append(
-                            {**base, "kind": "repalette", "tier": tier}
+                            {**base, "kind": "repalette"}
+                            | {"tier": tier if kept_original else "better"}
                             | {"target": names.get(o["map"], o["map"]), "map": o["map"]}
                             | {"selected_by": p["picker"], "folder": o["folder"]}
                             | {"id": o["plan_id"]}
@@ -225,9 +228,9 @@ def neighbours(
 
 #: The stages `assign` minimizes, in order (module docstring).
 STAGES = (
+    "most-used palette",
     "most crowded colour neighbourhood",
     "neighbourhood spread",
-    "most-used palette",
     "palette spread",
     "okay seconds",
     "non-originals",
@@ -247,9 +250,9 @@ def score(chosen: list[dict[str, Any]], near: dict[str, frozenset[str]], order: 
     fam = loads(chosen, near)
     pal = Counter(o["target"] for o in chosen)
     return (
+        max(pal.values(), default=0),
         max(fam.values(), default=0),
         sum(n * n for n in fam.values()),
-        max(pal.values(), default=0),
         sum(n * n for n in pal.values()),
         sum(o["tier"] == "okay" for o in chosen),
         sum(o["kind"] != "original" for o in chosen),
@@ -311,13 +314,13 @@ def assign(all_scenes: list[dict[str, Any]], near: dict[str, frozenset[str]]) ->
     for stage in range(len(STAGES)):
         c = np.zeros(nv)
         if stage == 0:
-            c[index[("Mf", None, 0)]] = 1
+            c[index[("Mp", None, 0)]] = 1
         elif stage == 1:
+            c[index[("Mf", None, 0)]] = 1
+        elif stage == 2:
             for g in fams:
                 for k in range(1, cap_f[g] + 1):
                     c[index[("f", g, k)]] = 2 * k - 1
-        elif stage == 2:
-            c[index[("Mp", None, 0)]] = 1
         elif stage == 3:
             for p in palettes:
                 for k in range(1, cap_p[p] + 1):
@@ -375,14 +378,14 @@ def explain(
             trial = picked[:s] + [o] + picked[s + 1 :]
             value = score(trial, near, chosen[:s] + [i] + chosen[s + 1 :])
             stage = next(n for n, (a, b) in enumerate(zip(value, base, strict=True)) if a != b)
-            if stage < 2:
+            if stage in (1, 2):
                 after = loads(trial, near)
                 # (the neighbourhood it crowds most: the largest count the swap raises)
                 g = max((p for p in after if after[p] > before[p]), key=lambda p: (after[p], p))
                 parts.append(
                     f"{o['target']} would lift {g}'s neighbourhood to {after[g]} ({STAGES[stage]})"
                 )
-            elif stage < 4:
+            elif stage in (0, 3):
                 parts.append(
                     f"{o['target']} would lift {o['target']} to {pal[o['target']] + 1} "
                     f"({STAGES[stage]})"
@@ -476,13 +479,17 @@ def distances(looks: dict[str, Any]) -> dict[tuple[str, str], float]:
 
 
 def copies(master: dict[str, Any]) -> bool:
-    """Whether an original master is already at the spp 161's rule gives it: ss3, or its
-    own drawing's wall clock, scaled to the next supersample up, past the slack budget."""
-    from fractal_wallpapers.target_finals import BUDGET, SLACK, SUPERSAMPLES
+    """Whether an original master is already at the spp 161's rule gives it: ss3; or what
+    its own probe chose (`target_finals.choose`), or one stepped down from an overrun;
+    with no probe logged, its drawing's wall clock, scaled to the next supersample up,
+    past the slack budget."""
+    from fractal_wallpapers.target_finals import BUDGET, SLACK, SUPERSAMPLES, choose
 
     ss = int(master["supersample"])
-    if ss == SUPERSAMPLES[0]:
+    if ss == SUPERSAMPLES[0] or master.get("overran"):
         return True
+    if master.get("probe_seconds"):
+        return choose(master["probe_seconds"], BUDGET) <= ss
     wall = master.get("wall_seconds")
     if not wall:
         return False
@@ -586,7 +593,10 @@ def alternate_row(entry: dict[str, Any], finals: Path) -> dict[str, Any]:
         full = _read_json(recipe)
         keep = ("mode", "target", "colormap", "map", "split", "knobs", "sets")
         row["recipe"] = {k: full[k] for k in keep if k in full}
-        row["recipe"]["colormap_file"] = (folder / "maps" / f"{full['colormap']}.json").as_posix()
+        if full.get("colormap"):
+            row["recipe"]["colormap_file"] = (
+                folder / "maps" / f"{full['colormap']}.json"
+            ).as_posix()
     for planned in _read_jsonl(folder / "plan.jsonl"):
         if planned.get("id") == entry["id"]:
             row["location"] = planned["location"]

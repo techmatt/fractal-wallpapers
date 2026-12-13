@@ -68,6 +68,15 @@ def test_each_scene_offers_what_the_parked_rule_keeps():
     assert fs.file_name(all_scenes[1]["options"][0]) == "m__Map_A__redone.png"
 
 
+def test_an_okay_second_whose_original_a_later_pick_dropped_is_a_better():
+    redone = {"m__k": [_pick("r1", True, okay=["B"]), _pick("r2", False, better=["C"])]}
+    (scene,) = fs.scenes([_master("k", "T")], {}, redone, "f", {})
+    assert [(o["target"], o["tier"]) for o in scene["options"]] == [
+        ("B", "better"),
+        ("C", "better"),
+    ]
+
+
 def test_a_redo_pick_for_a_scene_no_master_logs_refuses():
     with pytest.raises(fs.SelectionError, match="no master logs"):
         fs.scenes([], {}, {"m__ghost": [_pick("r1", True)]}, "f", {})
@@ -92,7 +101,7 @@ def test_the_choice_lowers_the_most_used_palette_then_spreads_the_rest():
     assert chosen == [0, 0, 0, 1, 2]
     why = fs.explain(all_scenes, chosen, near)
     assert why[0] == "its only acceptable option"
-    assert "T would lift T's neighbourhood to 4" in why[3]
+    assert "T would lift T to 4 (most-used palette)" in why[3]
 
 
 def test_alike_palettes_crowd_each_other_but_never_by_a_chain():
@@ -128,6 +137,11 @@ def test_an_original_is_copied_only_at_the_spp_the_budget_gives_it():
     # (one that drew in 400 s would fit ss3 at 900 s: it is redrawn from its fit folder)
     low = _master("a", "T", ss=2, wall=400.0)
     assert not fs.copies(low)
+    # (with a probe logged, the probe decides, as it did when the master was drawn: 34 s
+    # chose ss2, however fast the drawing then ran; an overrun's step-down stands)
+    assert fs.copies(low | {"probe_seconds": 34.1})
+    assert not fs.copies(low | {"probe_seconds": 20.0})
+    assert fs.copies(low | {"probe_seconds": 20.0, "overran": [3]})
     row = fs.draw_row(
         {"kind": "original", "tier": "better", "selected_by": "f", "scene": "m__a"}
         | {"master": low}

@@ -21,7 +21,9 @@ dependencies = ["mpmath>=1.3"]
 # The suite and the linter, plus SciPy for one guard: `curate rank-key`'s IRLS is
 # hand-written because `sklearn` is not in this project's dependency set, and a
 # hand-written fit has to be checked against something that was not
-# (`tests/test_rank_key.py`). Nothing this package ships imports SciPy.
+# (`tests/test_rank_key.py`). One command reaches SciPy, at call time: `style
+# final-selection`'s assignment (`final_selection.assign`, `scipy.optimize.milp`), so
+# it runs on `dev` (`cli.EXTRA_FOR` names it).
 #
 # `numpy` and `pillow` are here because **the suite does not run without them**,
 # which is a different question from what the package needs: a module importing one
