@@ -127,6 +127,25 @@ def test_a_palette_with_cap_better_picks_is_drawn_no_more():
     assert planned[0]["new"] == ["p1", "p2"]
 
 
+def test_a_held_round_swaps_out_a_palette_capped_since_its_plan():
+    held = [
+        {"id": "s", "palette": "T", "palettes": ["p3"], "new": ["p0", "p1"]},
+        {"id": "t", "palette": "T", "palettes": [], "new": ["p1", "p2"]},
+    ]
+    names = ("p0", "p1", "p2", "p3", "p4")
+    capped = frozenset({"p0"})
+    planned, swaps = repalette.swap_capped(held, {"p2": 1}, names, capped=capped)
+    # (s already tried p3, so p4 replaces p0; t holds nothing capped and is untouched)
+    assert planned[0]["new"] == ["p4", "p1"] and planned[1]["new"] == ["p1", "p2"]
+    assert swaps == [("s", "p0", "p4")]
+    # (a swap counts as a draw made: the next swap takes the next least used)
+    two = [dict(held[0], palettes=[]), dict(held[1], new=["p0", "p1"])]
+    planned, swaps = repalette.swap_capped(two, {}, names, capped=capped)
+    assert [s[2] for s in swaps] == ["p2", "p3"]
+    with pytest.raises(repalette.RedoError):
+        repalette.swap_capped(held[:1], {}, ("p0", "p1", "p3"), capped=capped)
+
+
 def test_a_round_favours_the_less_picked_of_equally_used_palettes():
     rows = [{"id": "s", "mode": "m", "palette": "T", "state": "pending", "palettes": []}]
     names = ("p0", "p1", "p2")

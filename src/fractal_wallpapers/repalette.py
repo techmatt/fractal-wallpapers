@@ -41,7 +41,10 @@ least-used across every redo round first, a use being a draw or a saved pick
 (`palette_use`; ties by the less-picked, then a palette this round has not given the
 same mode, then popularity), and draws each pair through `style fit`'s target path
 (`palette_fit.run`) at the scene's own location: one planned place, calibrated on
-itself, redrawn at 1280x720 ss2.
+itself, redrawn at 1280x720 ss2. A round's plan is held in its fit root (`round.json`);
+a re-run draws it again, reusing every drawn pair, and swaps out a palette capped since
+the plan (`swap_capped`: an earlier round's picker saved while this one drew, 167) until
+the round's own picker is saved.
 """
 
 from __future__ import annotations
@@ -507,6 +510,46 @@ def capped_palettes(draws: dict[str, dict[str, int]], cap: int = CAP) -> frozens
     return frozenset(p for p, c in draws.items() if c.get("better", 0) >= cap)
 
 
+def swap_capped(
+    planned: list[dict[str, Any]],
+    use: dict[str, int],
+    palettes: tuple[str, ...],
+    picked: dict[str, int] | None = None,
+    capped: frozenset[str] = frozenset(),
+) -> tuple[list[dict[str, Any]], list[tuple[str, str, str]]]:
+    """A held round's plan short of the palettes capped since it was planned (a picker
+    saved while the round drew, 167): each capped palette in a scene's `new` is replaced
+    by one `plan_round` would give it now (never tried, nor in `new`, nor capped, nor near
+    its own target; least used first, `use` counting the swaps as made). The new plan and
+    the swaps made, `(scene id, capped map, its replacement)`."""
+    use = dict(use)
+    picked = picked or {}
+    swaps: list[tuple[str, str, str]] = []
+    out = []
+    for r in planned:
+        new = list(r["new"])
+        for i, p in enumerate(new):
+            if p not in capped:
+                continue
+            free = [
+                q
+                for q in palettes
+                if q not in r["palettes"]
+                and q not in new
+                and q not in capped
+                and q != r["palette"]
+                and r["palette"] not in NEAR_TARGETS.get(q, ())
+            ]
+            if not free:
+                raise RedoError(f"{r['id']}: no uncapped palette left to replace {p}")
+            q = min(free, key=lambda q: (use.get(q, 0), picked.get(q, 0), palettes.index(q)))
+            new[i] = q
+            use[q] = use.get(q, 0) + 1
+            swaps.append((r["id"], p, q))
+        out.append({**r, "new": new})
+    return out, swaps
+
+
 def plan_next(rows: list[dict[str, Any]], root: Path, picks: Path, n: int = SCENES):
     """`plan_round` over the `PALETTES` short of the capped ones (`capped_palettes`), its
     use and picks read from the redo pickers."""
@@ -515,6 +558,17 @@ def plan_next(rows: list[dict[str, Any]], root: Path, picks: Path, n: int = SCEN
     names = tuple(p[0] for p in PALETTES)
     capped = capped_palettes(draws)
     return plan_round(rows, palette_use(root, picks), names, n=n, picked=picked, capped=capped)
+
+
+def replan_held(planned: list[dict[str, Any]], root: Path, picks: Path):
+    """`swap_capped` over a held round's plan, use and caps read from the redo pickers
+    now."""
+    draws = palette_draws(root, picks)
+    picked = {p: c["picked"] for p, c in draws.items()}
+    names = tuple(p[0] for p in PALETTES)
+    return swap_capped(
+        planned, palette_use(root, picks), names, picked=picked, capped=capped_palettes(draws)
+    )
 
 
 def use_table(root: Path, picks: Path) -> list[str]:

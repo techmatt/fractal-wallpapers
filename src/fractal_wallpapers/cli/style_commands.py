@@ -942,6 +942,16 @@ def repalette_round(args: argparse.Namespace) -> int:
             )
             return 2
         planned = held["scenes"]
+        if not (picks / f"{args.name}.choices.json").is_file():
+            # (a palette capped since the plan, by a picker saved while this round drew, is
+            # swapped out: a capped palette is never drawn, 167)
+            planned, swaps = repalette.replan_held(planned, pickers, picks)
+            for sid, gone, now in swaps:
+                print(f"  {sid}: {gone} is capped, drawn in {now} instead")
+            if swaps:
+                held = {"name": args.name, "scenes": planned}
+                text = json.dumps(held, indent=1) + "\n"
+                saved.write_text(text, encoding="utf-8", newline="\n")
     else:
         if (pickers / args.name / "manifest.json").is_file():
             print(f"{args.name} already has a picker: a new round takes a new name")
@@ -1659,7 +1669,10 @@ def add_commands(subcommands) -> None:
     )
     again.add_argument("name", help="the round's picker name (repalette_r<N>)")
     again.add_argument(
-        "--fit-root", required=True, help="the round's fit folders (one per scene and palette)"
+        "--fit-root",
+        required=True,
+        help="the round's fit folders (one per scene and palette); a re-run on one draws "
+        "its held plan, a palette capped since swapped out until the round's picker is saved",
     )
     again.add_argument("--scenes", type=int, default=20, help="scenes the round takes")
     again.add_argument(
