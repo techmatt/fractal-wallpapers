@@ -178,3 +178,13 @@ palettes' pictures sit in `fractal-drive-sync/repalette-targets/`. A saved pick 
 `original` plus a new palette keeps the original as the better and the new one as an okay
 second, a new palette alone is the better; any finals manifest reads picks through it. A
 palette with `CAP` picks as the better is drawn no more (message 7198, from 167 on).
+
+**The final selection** (168, `final_selection.py`'s docstring): `style final-selection`
+reads each accepted scene's options (kept original, every kept new palette) from the
+favourites and the saved redo picks (`read_pick`). It picks one per scene by a staged
+`milp` for palette spread, alike palettes counted together (rendered-frame hues; target
+pictures misread it). Files go to `fractal-drive-sync/final-selection/`, with
+`renders.jsonl` (`tier`, `selected_by`, `why`) and `alternates.jsonl` (the rest, with
+recipes). Originals at their spp are copied; new palettes are drawn as in `style finals`.
+`--plan-only` prints the choice and why; `--prune` drops files no longer chosen. 168:
+134 scenes of 160 options; the most crowded neighbourhood fell from 29 to 20.

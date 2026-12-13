@@ -1056,6 +1056,82 @@ def draw_finals(args: argparse.Namespace) -> int:
     return 1 if counts["failed"] else 0
 
 
+def final_selection(args: argparse.Namespace) -> int:
+    """Copy and draw Matt's final selection into one folder, each file's tier logged
+    (final_selection.py)."""
+    from collections import Counter
+    from pathlib import Path
+
+    from fractal_wallpapers import final_selection as fs
+    from fractal_wallpapers import style_levels, target_finals
+    from fractal_wallpapers.paths import under
+
+    pickers = Path(args.pickers) if args.pickers else under("pickers")
+    picks = Path(args.picks) if args.picks else style_levels.control_picks()
+    finals = Path(args.finals) if args.finals else target_finals.root()
+    out = Path(args.out) if args.out else fs.root()
+    try:
+        scenes, chosen, near, dist = fs.derive(finals, pickers, picks, out)
+    except fs.SelectionError as refusal:
+        print(refusal)
+        return 1
+    every = [o for s in scenes for o in s["options"]]
+    print(f"{len(scenes)} accepted scenes, {len(every)} acceptable options")
+    alike = sorted((d, a, b) for (a, b), d in dist.items() if a < b and d < fs.CLOSE)
+    print(
+        f"alike (rendered hues under {fs.CLOSE}): " + ", ".join(f"{a}~{b} {d}" for d, a, b in alike)
+    )
+    print("every pick:")
+    for line in fs.spread(every, near):
+        print(line)
+    print("the selection:")
+    for line in fs.spread(chosen, near):
+        print(line)
+    kinds = Counter((e["kind"], e["tier"]) for e in chosen)
+    print("chosen: " + ", ".join(f"{k} {t} {n}" for (k, t), n in sorted(kinds.items())))
+    for s, e in zip(scenes, chosen, strict=True):
+        if len(s["options"]) > 1:
+            others = ", ".join(f"{o['target']} ({o['tier']})" for o in s["options"])
+            print(f"  {s['scene']}: chose {e['target']} of {others}; {e['why']}")
+    if args.prune and not args.plan_only:
+        for name in fs.prune(chosen, out):
+            print(f"  pruned {name}")
+    to_copy, to_draw = fs.plan(chosen, out)
+    try:
+        manifest = [fs.draw_row(e) for e in to_draw]
+    except fs.SelectionError as refusal:
+        print(refusal)
+        return 1
+    print(f"to copy {len(to_copy)}, to draw {len(to_draw)}", flush=True)
+    for e in to_draw:
+        print(f"  draw {fs.file_name(e)} ({e['kind']}, {e['tier']}, {e['selected_by']})")
+    if args.plan_only:
+        return 0
+    alternates = [
+        fs.alternate_row(o, finals)
+        for s, e in zip(scenes, chosen, strict=True)
+        for o in s["options"]
+        if fs.file_name(o) != fs.file_name(e)
+    ]
+    print(f"{len(alternates)} alternates in {fs.write_alternates(alternates, out)}")
+    for e in to_copy:
+        fs.copy_original(e, finals, out)
+    print(f"copied {len(to_copy)}", flush=True)
+    failed = 0
+    if manifest:
+        outcomes = target_finals.run(
+            manifest,
+            out,
+            log=lambda line: print(line, flush=True),
+            workers=args.workers,
+            budget=args.budget_minutes * 60 or None,
+        )
+        failed = sum(o["status"] == "failed" for o in outcomes)
+    for line in fs.summary(chosen, out):
+        print(line)
+    return 1 if failed else 0
+
+
 def fit_target(args: argparse.Namespace) -> int:
     """Draw a mode in a target picture's colours through to scored drafts (palette_fit.py),
     or redraw chosen drafts from the folder's recipe."""
@@ -1349,6 +1425,7 @@ VERBS = {
     "repalette": repalette_round,
     "ledger": target_slots,
     "finals": draw_finals,
+    "final-selection": final_selection,
     "keep": keep_style,
     "delete": delete_style,
     "scout": scout_style,
@@ -1706,6 +1783,42 @@ def add_commands(subcommands) -> None:
     )
     ledger.add_argument(
         "--undrawn", action="store_true", help="also list every kept pick with no master"
+    )
+
+    selection = verbs.add_parser(
+        "final-selection",
+        help="Matt's final selection (favourites keeps and re-palette picks, each with its "
+        "tier) at 2560x1440 in fractal-drive-sync/final-selection/: masters already at their "
+        "spp copied, the rest drawn from their fit folders (final_selection.py)",
+    )
+    redo_sources(selection)
+    selection.add_argument(
+        "--out",
+        help="the selection's folder (default: fractal-drive-sync/final-selection/ beside "
+        "this checkout)",
+    )
+    selection.add_argument(
+        "--budget-minutes",
+        type=float,
+        default=20.0,
+        help="the wall clock a drawn file should take (default 20, as style finals)",
+    )
+    selection.add_argument(
+        "--workers",
+        type=int,
+        help="engines at once (default and most: the render pool's three); 2 when another "
+        "item shares the box",
+    )
+    selection.add_argument(
+        "--plan-only",
+        action="store_true",
+        help="print the choice per scene and what a run would copy and draw, then stop",
+    )
+    selection.add_argument(
+        "--prune",
+        action="store_true",
+        help="drop each logged file no longer chosen (png, map folder, log row) before "
+        "drawing; without it they are listed",
     )
 
     finals = verbs.add_parser(

@@ -34,10 +34,11 @@ folder; `logged` still reads that layout.)
 
 The batch is a **manifest** (JSONL), one row per pick, `{"picker", "key", "mode",
 "target", "folder", "id"}` (optional `estimate_seconds`, `supersample`); which fit folder
-a picker's key lives in is the item's to say, never this module's. A pick already logged
-is skipped, so a re-run finishes what a killed one left. `until` (a time.time() stamp)
-bounds the run: a pick whose estimate would end past it is not started, and one running
-is killed at it (`engine.deadline`).
+a picker's key lives in is the item's to say, never this module's; an optional `log` dict
+is merged into the pick's log row (`final_selection.py`'s tier). A pick (picker, key and
+target) already logged is skipped, so a re-run finishes what a killed one left. `until`
+(a time.time() stamp) bounds the run: a pick whose estimate would end past it is not
+started, and one running is killed at it (`engine.deadline`).
 """
 
 from __future__ import annotations
@@ -301,6 +302,7 @@ def _drawn(
             "spp": supersample**2,
             **drawn,
             "wall_seconds": round(time.perf_counter() - started, 1),
+            **(pick.get("log") or {}),
         }
     )
     if "seed" in planned:
@@ -329,8 +331,10 @@ def run(
 
     workers = min(workers or engine.POOL_WORKERS, engine.POOL_WORKERS)
 
-    done = {(r.get("picker"), r.get("key")) for r in logged(out_root)}
-    todo = [p for p in picks if (p["picker"], p["key"]) not in done]
+    # (a pick is its picker, key and target: one re-palette scene kept in two palettes is
+    # two picks of one picker and key)
+    done = {(r.get("picker"), r.get("key"), r.get("target")) for r in logged(out_root)}
+    todo = [p for p in picks if (p["picker"], p["key"], p["target"]) not in done]
     log(f"{len(picks) - len(todo)} of {len(picks)} picks already drawn; {len(todo)} to draw")
     if not todo:
         return []

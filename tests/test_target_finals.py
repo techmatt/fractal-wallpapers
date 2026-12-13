@@ -61,7 +61,9 @@ def test_a_pick_whose_estimate_ends_past_the_bound_is_not_started(tmp_path):
 
 
 def test_a_logged_pick_is_not_drawn_again_in_either_layout(tmp_path):
+    # (a pick is its picker, key and target: one re-palette scene kept in two palettes is two)
     row = {"picture": "grain_fans__Cobalt_Furnace__x1.png", "picker": "target_palette_a"}
+    row["target"] = "Cobalt Furnace"
     (tmp_path / target_finals.LOG_NAME).write_text(
         json.dumps({**row, "key": "x1"}) + "\n", encoding="utf-8"
     )
