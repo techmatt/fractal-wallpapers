@@ -32,8 +32,9 @@ to is one of Matt's wallpapers in that map (`target_picture`).
 
 **A round** (`plan_round`) takes the first pending scenes, gives each `PER_SCENE`
 palettes it has not been drawn in and that sit clear of its own target (`NEAR_OWN`),
-the least-used across every redo round first (ties by popularity, then a palette this
-round has not given the same mode), and draws each pair
+the least-used across every redo round first, a use being a draw or a saved pick
+(`palette_use`; ties by the less-picked, then a palette this round has not given the
+same mode, then popularity), and draws each pair
 through `style fit`'s target path (`palette_fit.run`) at the scene's own location: one
 planned place, calibrated on itself, redrawn at 1280x720 ss2.
 """
@@ -345,21 +346,32 @@ def redo_list(
         "over-picked": len(picked),
         "over-cap": len(capped),
         "unkept": len(unkept),
-        "pending": sum(r["state"] == "pending" for r in rows),
+        # (a scene in an unsaved picker counts as pending, Matt, 165: `shown` says how many
+        # of them are; a round still never redraws one before its picker is saved)
+        "pending": sum(r["state"] in ("pending", "shown") for r in rows),
         "shown": sum(r["state"] == "shown" for r in rows),
         "done": sum(r["state"] == "done" for r in rows),
     }
     return {"rows": rows, "counts": counts}
 
 
-def palette_use(root: Path) -> dict[str, int]:
-    """How many scenes every redo picker drew in each map."""
-    use: dict[str, int] = {}
-    for folder in sorted(root.glob(f"{PREFIX}*/scenes.json")):
-        for row in _read_json(folder)["rows"]:
-            for option in row["options"]:
-                use[option["map"]] = use.get(option["map"], 0) + 1
-    return use
+def palette_draws(root: Path, picks: Path) -> dict[str, dict[str, int]]:
+    """Each map's `{"drawn", "picked"}`: how many scenes every redo picker drew in it, and
+    how many of those Matt kept in a saved picker's choices."""
+    out: dict[str, dict[str, int]] = {}
+    for entry in redo_state(root, picks).values():
+        for p in entry["palettes"]:
+            out.setdefault(p, {"drawn": 0, "picked": 0})["drawn"] += 1
+        for p in entry["kept"]:
+            out.setdefault(p, {"drawn": 0, "picked": 0})["picked"] += 1
+    return out
+
+
+def palette_use(root: Path, picks: Path) -> dict[str, int]:
+    """Each map's use, what a round spreads: its draws plus its picks, so a palette Matt
+    keeps often is drawn less (Matt, 2026-12-12, 165: picks count toward use, not only
+    draws)."""
+    return {p: n["drawn"] + n["picked"] for p, n in palette_draws(root, picks).items()}
 
 
 def plan_round(
@@ -368,13 +380,15 @@ def plan_round(
     palettes: tuple[str, ...],
     n: int = SCENES,
     per: int = PER_SCENE,
+    picked: dict[str, int] | None = None,
 ) -> list[dict[str, Any]]:
     """The next round: the first `n` pending scenes, each given `per` of `palettes` it
     was never drawn in (nor its own target, nor one `NEAR_TARGETS` puts near it), the
-    least used so far first (`use`, this
-    round's picks counted as made), ties by a palette this round has not given the same
-    mode, then by `palettes`' order."""
+    least used so far first (`use`, draws plus saved picks, this round's draws counted as
+    made), ties by the less-picked (`picked`), then a palette this round has not given the
+    same mode, then by `palettes`' order."""
     use = dict(use)
+    picked = picked or {}
     given: dict[str, set[str]] = {}
     out = []
     for r in [r for r in rows if r["state"] == "pending"][:n]:
@@ -387,12 +401,40 @@ def plan_round(
         if len(free) < per:
             raise RedoError(f"{r['id']}: only {len(free)} palettes left to try")
         mode_had = given.setdefault(r["mode"], set())
-        chosen = sorted(free, key=lambda p: (use.get(p, 0), p in mode_had, palettes.index(p)))[:per]
+        chosen = sorted(
+            free,
+            key=lambda p: (use.get(p, 0), picked.get(p, 0), p in mode_had, palettes.index(p)),
+        )[:per]
         for p in chosen:
             use[p] = use.get(p, 0) + 1
             mode_had.add(p)
         out.append({**r, "new": chosen})
     return out
+
+
+def plan_next(rows: list[dict[str, Any]], root: Path, picks: Path, n: int = SCENES):
+    """`plan_round` over the `PALETTES`, its use and picks read from the redo pickers."""
+    picked = {p: c["picked"] for p, c in palette_draws(root, picks).items()}
+    names = tuple(p[0] for p in PALETTES)
+    return plan_round(rows, palette_use(root, picks), names, n=n, picked=picked)
+
+
+def use_table(root: Path, picks: Path) -> list[str]:
+    """The palettes' use as printable lines: each `PALETTES` map's draws and saved picks
+    across every redo picker, most used first."""
+    draws = palette_draws(root, picks)
+    lines = ["palette use (drawn, picked; use = drawn + picked):"]
+    order = sorted(
+        PALETTES,
+        key=lambda p: (
+            -(draws.get(p[0], {}).get("drawn", 0) + draws.get(p[0], {}).get("picked", 0)),
+            p[1],
+        ),
+    )
+    for m, name, _ in order:
+        c = draws.get(m, {"drawn": 0, "picked": 0})
+        lines.append(f"  {name:20s} drawn {c['drawn']:2d}  picked {c['picked']:2d}  ({m})")
+    return lines
 
 
 def fit_one(job: tuple) -> dict[str, Any]:

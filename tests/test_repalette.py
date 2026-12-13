@@ -87,4 +87,16 @@ def test_state_reads_drawn_and_kept_palettes_from_the_redo_pickers(tmp_path):
     (picks / "repalette_r1.choices.json").write_text(json.dumps(choices), encoding="utf-8")
     done = repalette.redo_state(tmp_path, picks)
     assert done["s"]["state"] == "done" and done["s"]["kept"] == ["B"]
-    assert repalette.palette_use(tmp_path) == {"A": 1, "B": 1}
+    # (a saved pick counts toward use beside the draw)
+    assert repalette.palette_use(tmp_path, picks) == {"A": 1, "B": 2}
+    assert repalette.palette_draws(tmp_path, picks)["B"] == {"drawn": 1, "picked": 1}
+
+
+def test_a_round_favours_the_less_picked_of_equally_used_palettes():
+    rows = [{"id": "s", "mode": "m", "palette": "T", "state": "pending", "palettes": []}]
+    names = ("p0", "p1", "p2")
+    planned = repalette.plan_round(rows, {"p0": 3, "p1": 3, "p2": 3}, names, per=1)
+    assert planned[0]["new"] == ["p0"]
+    picked = {"p0": 2, "p1": 1}
+    planned = repalette.plan_round(rows, {"p0": 3, "p1": 3, "p2": 3}, names, per=1, picked=picked)
+    assert planned[0]["new"] == ["p2"]

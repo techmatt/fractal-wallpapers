@@ -168,7 +168,8 @@ empty range. The draft is recorded `failed` and the round goes on; the fix is an
 item (its parity is owed).
 
 **The re-palette pass** (164, `repalette.py`'s docstring): `style redo-list` prints the
-redo list and its counts, derived at each launch; `--next N` plans a round. `style
+redo list, its counts and each palette's use (draws and saved picks, the two summed being
+what a round spreads: 165), derived at each launch; `--next N` plans a round. `style
 repalette repalette_r<N> --fit-root <dir>` draws it, a fit folder per scene and palette
 whose plan is the scene's own location alone (calibrated on it, about 70 s a pair at three
 at once), then writes the picker; a re-run reuses `round.json` and every drawn pair. The

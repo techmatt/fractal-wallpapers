@@ -877,21 +877,21 @@ def _redo_inputs(args: argparse.Namespace):
     picks = Path(args.picks) if args.picks else style_levels.control_picks()
     finals = Path(args.finals) if args.finals else target_finals.root()
     listed = repalette.redo_list(finals, pickers / repalette.FAVORITES, picks, pickers)
-    return pickers, finals, listed
+    return pickers, picks, finals, listed
 
 
 def redo_list(args: argparse.Namespace) -> int:
-    """Print the re-palette pass's redo list and its counts, derived from the masters, the
-    favourites picker's saved choices and the redo pickers (repalette.py); `--next N`
-    proposes the next round."""
+    """Print the re-palette pass's redo list, its counts and each palette's use (draws and
+    saved picks), derived from the masters, the favourites picker's saved choices and the
+    redo pickers (repalette.py); `--next N` proposes the next round."""
     from fractal_wallpapers import repalette
 
-    pickers, _finals, listed = _redo_inputs(args)
+    pickers, picks, _finals, listed = _redo_inputs(args)
     c = listed["counts"]
     print(
         f"redo list: {c['total']} scenes ({c['over-picked']} over-picked, {c['over-cap']} "
-        f"over-cap, {c['unkept']} unkept); {c['pending']} pending, {c['shown']} shown, "
-        f"{c['done']} done"
+        f"over-cap, {c['unkept']} unkept); {c['pending']} pending ({c['shown']} of them in "
+        f"an unsaved picker), {c['done']} done"
     )
     if not args.brief:
         for n, r in enumerate(listed["rows"], 1):
@@ -902,10 +902,10 @@ def redo_list(args: argparse.Namespace) -> int:
                 f"{n:3d} {r['state']:7s} {r['reason']:11s} {r['id']} ({r['palette']})"
                 f"{repeat}{drawn}{kept}"
             )
+    for line in repalette.use_table(pickers, picks):
+        print(line)
     if args.next:
-        use = repalette.palette_use(pickers)
-        names = [p[0] for p in repalette.PALETTES]
-        planned = repalette.plan_round(listed["rows"], use, tuple(names), n=args.next)
+        planned = repalette.plan_next(listed["rows"], pickers, picks, n=args.next)
         print(f"next round ({len(planned)} scenes):")
         for r in planned:
             print(f"  {r['id']}: {', '.join(r['new'])}")
@@ -919,7 +919,7 @@ def repalette_round(args: argparse.Namespace) -> int:
 
     from fractal_wallpapers import repalette
 
-    pickers, finals, listed = _redo_inputs(args)
+    pickers, picks, finals, listed = _redo_inputs(args)
     fit_root = Path(args.fit_root)
     fit_root.mkdir(parents=True, exist_ok=True)
     saved = fit_root / "round.json"
@@ -936,9 +936,7 @@ def repalette_round(args: argparse.Namespace) -> int:
         if (pickers / args.name / "manifest.json").is_file():
             print(f"{args.name} already has a picker: a new round takes a new name")
             return 2
-        use = repalette.palette_use(pickers)
-        names = tuple(p[0] for p in repalette.PALETTES)
-        planned = repalette.plan_round(listed["rows"], use, names, n=args.scenes)
+        planned = repalette.plan_next(listed["rows"], pickers, picks, n=args.scenes)
         held = {"name": args.name, "scenes": planned}
         saved.write_text(json.dumps(held, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(planned)} scenes, {sum(len(r['new']) for r in planned)} pairs", flush=True)
@@ -953,6 +951,8 @@ def repalette_round(args: argparse.Namespace) -> int:
     print(f"picker {path}: {len(results) - len(failed)} drawn, {len(failed)} failed")
     for r in failed:
         print(f"  {r['id']} in {r['map']}: {r.get('why')}")
+    for line in repalette.use_table(pickers, picks):
+        print(line)
     return 0
 
 
@@ -1634,7 +1634,9 @@ def add_commands(subcommands) -> None:
         "saved choices and the redo pickers (repalette.py)",
     )
     redo_sources(redo)
-    redo.add_argument("--brief", action="store_true", help="print the counts line alone")
+    redo.add_argument(
+        "--brief", action="store_true", help="print the counts line and palette use alone"
+    )
     redo.add_argument(
         "--next", type=int, default=0, metavar="N", help="also plan a round of N scenes"
     )
