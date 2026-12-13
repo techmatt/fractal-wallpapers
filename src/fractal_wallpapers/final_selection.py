@@ -621,6 +621,23 @@ def plan(chosen: list[dict[str, Any]], out_root: Path):
     return to_copy, to_draw
 
 
+def refresh(chosen: list[dict[str, Any]], out_root: Path) -> int:
+    """Rewrite each logged file's selection fields (`_added`) from the current choice, so
+    a row made by an earlier run carries today's tier, scene and why. Rows changed."""
+    by_name = {file_name(e): _added(e) for e in chosen}
+    rows = _read_jsonl(_log(out_root))
+    changed = 0
+    for r in rows:
+        now = by_name.get(r["picture"])
+        if now and any(r.get(k) != v for k, v in now.items()):
+            r.update(now)
+            changed += 1
+    if changed:
+        text = "".join(json.dumps(r) + "\n" for r in rows)
+        _log(out_root).write_text(text, encoding="utf-8", newline="\n")
+    return changed
+
+
 def prune(chosen: list[dict[str, Any]], out_root: Path) -> list[str]:
     """Drop every logged file no longer chosen: its png, its map folder and its log row.
     The names dropped."""
@@ -633,13 +650,18 @@ def prune(chosen: list[dict[str, Any]], out_root: Path) -> list[str]:
     if gone:
         text = "".join(json.dumps(r) + "\n" for r in rows if r["picture"] in wanted)
         _log(out_root).write_text(text, encoding="utf-8", newline="\n")
-    # (a map folder a killed drawing left for a file no longer chosen goes too)
+    # (a map folder a killed drawing left for a file no longer chosen goes too, and a
+    # killed probe's scratch folder; the synced folder can hold an emptied folder a
+    # while, refusing its removal: it is named as kept, and the next prune takes it)
     stems = {Path(n).stem for n in wanted}
     maps = out_root / "maps"
-    for folder in sorted(maps.iterdir()) if maps.is_dir() else []:
-        if folder.is_dir() and folder.name not in stems:
+    leftovers = [f for f in sorted(maps.iterdir()) if f.name not in stems] if maps.is_dir() else []
+    leftovers += sorted(out_root.glob(".probe-*"))
+    for folder in leftovers:
+        if folder.is_dir():
             shutil.rmtree(folder, ignore_errors=True)
-            gone.append(f"maps/{folder.name}/")
+            where = folder.relative_to(out_root).as_posix()
+            gone.append(f"{where}/" if not folder.exists() else f"{where}/ (held, kept)")
     return gone
 
 

@@ -1127,6 +1127,7 @@ def final_selection(args: argparse.Namespace) -> int:
             budget=args.budget_minutes * 60 or None,
         )
         failed = sum(o["status"] == "failed" for o in outcomes)
+    print(f"{fs.refresh(chosen, out)} log rows given the current tier, scene and why")
     for line in fs.summary(chosen, out):
         print(line)
     return 1 if failed else 0

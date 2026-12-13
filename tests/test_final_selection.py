@@ -185,6 +185,8 @@ def test_a_copied_original_keeps_its_recipe_and_a_pruned_one_leaves(tmp_path):
     assert (out / row["colormap_file"]).is_file()
     assert fs.plan([entry], out) == ([], [])
     assert fs.summary([entry], out)[0] == "selection: 1 files, 1 logged, 0 missing"
+    assert fs.refresh([entry | {"why": "now"}], out) == 1
+    assert json.loads((out / "renders.jsonl").read_text(encoding="utf-8"))["why"] == "now"
     alternate = fs.alternate_row(entry, finals)
     assert alternate["recipe"]["plan"] == "fit/k/plan.jsonl"
     assert fs.prune([], out) == [row["picture"]]

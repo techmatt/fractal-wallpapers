@@ -187,4 +187,6 @@ pictures misread it). Files go to `fractal-drive-sync/final-selection/`, with
 `renders.jsonl` (`tier`, `selected_by`, `why`) and `alternates.jsonl` (the rest, with
 recipes). Originals at their spp are copied; new palettes are drawn as in `style finals`.
 `--plan-only` prints the choice and why; `--prune` drops files no longer chosen. 168:
-134 scenes of 160 options; the most crowded neighbourhood fell from 29 to 20.
+134 scenes of 160 options; the most-used palette fell from 16 to 13, the most crowded
+neighbourhood from 29 to 21. One engine at `RAYON_NUM_THREADS=6` drew 50 masters in
+2h10m beside a 14 GB blender job, where two or three engines ran the box out of memory.
