@@ -733,6 +733,32 @@ def library_map(name: str) -> Path:
     return repo_root() / "data" / "palettes" / f"{name}.json"
 
 
+def _by_palette(output: Path, recipe: dict[str, Any], started: float, report) -> dict:
+    """A drawing whose target picture is gone, scored by the saved palette its recipe names
+    (`repalette.target_palette`: the re-palette pass's maps, 172) through
+    `colour_match.colour_reads`; a target naming no saved palette fails the draw."""
+    from fractal_wallpapers import colour_match, repalette
+
+    entry = repalette.target_palette(recipe["target"])
+    if entry is None:
+        return {
+            "status": "failed",
+            "why": f"no target picture or saved palette: {recipe['target']}",
+        }
+    colours = repalette.target_colours(entry)
+    cover, near = colour_match.colour_reads(output, colours)
+    missing = colour_match.missing_colours(cover, colours, near)
+    scored = {"palette": entry["target"], "cover_colours": cover, "near_colours": near}
+    scored |= {"missing": missing, "lacking": colour_match.lacking(missing, colours)}
+    return {
+        "status": "ok",
+        "picture": output.name,
+        "seconds": round(time.perf_counter() - started, 1),
+        "interior": report.get("interior_fraction"),
+        "match": scored,
+    }
+
+
 def draw_one(job: tuple) -> dict[str, Any]:
     """One location drawn at a stage in a recipe, scored against its target."""
     from fractal_wallpapers import colour_match, engine, locations, styles
@@ -768,6 +794,8 @@ def draw_one(job: tuple) -> dict[str, Any]:
     except (RuntimeError, styles.StyleError, locations.LocationError) as refusal:
         return {**base, "status": "failed", "why": str(refusal)[-300:]}
     target = Path(recipe["target"])
+    if not target.is_file():
+        return {**base, **_by_palette(output, recipe, started, report)}
     scored = colour_match.match(output, target)
     scored["presence"] = colour_match.group_presence(output, target)
     scored["groups"] = colour_match.group_scores(output, target)

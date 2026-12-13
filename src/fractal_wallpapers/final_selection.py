@@ -593,6 +593,12 @@ def alternate_row(entry: dict[str, Any], finals: Path) -> dict[str, Any]:
         full = _read_json(recipe)
         keep = ("mode", "target", "colormap", "map", "split", "knobs", "sets")
         row["recipe"] = {k: full[k] for k in keep if k in full}
+        # (the pass's target pictures are deleted: the recipe names the saved palette, 172)
+        from fractal_wallpapers import repalette
+
+        saved = repalette.target_palette(full["target"])
+        if saved is not None:
+            row["recipe"]["target"] = repalette.target_ref(saved)
         if full.get("colormap"):
             row["recipe"]["colormap_file"] = (
                 folder / "maps" / f"{full['colormap']}.json"
@@ -601,6 +607,32 @@ def alternate_row(entry: dict[str, Any], finals: Path) -> dict[str, Any]:
         if planned.get("id") == entry["id"]:
             row["location"] = planned["location"]
     return row
+
+
+def redraw_alternate(row: dict[str, Any], folder: Path, stage: str = "draft", log=print):
+    """Redraw a re-palette alternate (an `alternates.jsonl` row) from its recipe alone into
+    a fresh fit folder `folder` at a `palette_fit.STAGES` size: its colormap copied into
+    `folder/maps`, its location as the plan, scored by the saved palette its recipe names
+    (`repalette.target_palette`); `palette_fit.redraw`'s result."""
+    from fractal_wallpapers import palette_fit
+
+    if row.get("kind") != "repalette" or "location" not in row:
+        raise SelectionError(f"{row.get('file')}: not a re-palette alternate with a location")
+    if not row.get("recipe", {}).get("colormap_file"):
+        raise SelectionError(f"{row.get('file')}: its recipe names no colormap file")
+    if (folder / "recipe.json").exists():
+        raise SelectionError(f"{folder} holds a recipe already: a redraw takes a fresh folder")
+    recipe = dict(row["recipe"])
+    source = Path(recipe.pop("colormap_file"))
+    (folder / "maps").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, folder / "maps" / source.name)
+    recipe.setdefault("schema", 1)
+    text = json.dumps(recipe, indent=1) + "\n"
+    (folder / "recipe.json").write_text(text, encoding="utf-8", newline="\n")
+    plan_row = {"id": row["id"], "seed": 0, "source": f"alternate:{row['file']}"}
+    plan_row["location"] = row["location"]
+    (folder / "plan.jsonl").write_text(json.dumps(plan_row) + "\n", encoding="utf-8", newline="\n")
+    return palette_fit.redraw(folder, [row["id"]], stage, log=log)
 
 
 def write_alternates(rows: list[dict[str, Any]], out_root: Path) -> Path:

@@ -1,4 +1,4 @@
-"""Redoing target-palette finals in new palettes (`style redo-list`, `style repalette`).
+"""Redoing target-palette finals in new palettes: the re-palette pass (`style redo-list`).
 
 The goal (Matt, 2026-12-12): the target-palette set over-uses a few colours, so scenes
 are redrawn in new palettes to find more good ones in more distinct palettes. A **scene**
@@ -31,20 +31,15 @@ power spectrum (texture), each feature scaled by its spread over the whole set.
 **The palettes** (`PALETTES`) are the website's Popular list (`explorer/popular.json` in
 the website repo: Matt's pinned maps first, then by gallery seats), taken in that order
 when its picture reads distinct from the ten working targets and from every palette
-already taken (`colour_match.match` both ways, `MIN_APART`); the picture each is fitted
-to is one of Matt's wallpapers in that map (`target_picture`).
+already taken (`colour_match.match` both ways, `MIN_APART`); each was fitted to one of
+Matt's wallpapers in that map. 171 deleted those pictures; their colours are saved in
+`TARGETS_FILE` beside the final selection, and a recipe's target names its entry
+(`target_ref`, read back by `target_palette`), so a final-selection alternate still
+redraws and scores by palette (`final_selection.redraw_alternate`).
 
-**A round** (`plan_round`) takes the first pending scenes, gives each `PER_SCENE`
-palettes it has not been drawn in and that sit clear of its own target (`NEAR_OWN`),
-never one holding `CAP` picks as the better (`capped_palettes`, from 167), the
-least-used across every redo round first, a use being a draw or a saved pick
-(`palette_use`; ties by the less-picked, then a palette this round has not given the
-same mode, then popularity), and draws each pair through `style fit`'s target path
-(`palette_fit.run`) at the scene's own location: one planned place, calibrated on
-itself, redrawn at 1280x720 ss2. A round's plan is held in its fit root (`round.json`);
-a re-run draws it again, reusing every drawn pair, and swaps out a palette capped since
-the plan (`swap_capped`: an earlier round's picker saved while this one drew, 167) until
-the round's own picker is saved.
+**The pass is retired** (172): the final selection (`final_selection.py`) is done, so
+the round tooling (`style repalette`, `style redo-list --next`) is gone; the redo list
+and `read_pick` stay, as the final selection reads the saved picks through them.
 """
 
 from __future__ import annotations
@@ -60,9 +55,6 @@ FAVORITES = "finals_favorites_r1"
 CAP = 5
 #: The redo pickers: `artifacts/pickers/<PREFIX><n>/`.
 PREFIX = "repalette_r"
-#: New palettes a scene is drawn in per round, and scenes a round takes.
-PER_SCENE = 3
-SCENES = 20
 #: Two pictures closer than this (`colour_match.match`'s score, the mean of both ways, at
 #: 2000 samples) are one palette: the nearest two chromatic working targets, Coral Flame
 #: and gold, read 24.9 (A, F and council, three light near-neutrals, read 18 to 30).
@@ -91,20 +83,10 @@ PALETTES: tuple[tuple[str, str, str], ...] = (
     ("cmr.savanna", "Gold Moss", "034 Gold Moss Quintic Julia.jpg"),
     ("02598_asgardrealmofthegods_2560x1600", "Peach Sapphire", "107 Peach Sapphire Phoenix.jpg"),
 )
-#: A scene is never drawn in a palette this near its own target (the same distance as
-#: `MIN_APART`): passing the set-wide cut, Violet Prism still drew 164's Midnight Cobalt
-#: scenes almost as they were.
-NEAR_OWN = 30.0
-#: Each palette's working targets nearer than `NEAR_OWN` (164's `distinct.json`).
-NEAR_TARGETS: dict[str, tuple[str, ...]] = {
-    "wallhaven_wallhaven-6d3zz6": ("Coral Flame",),
-    "visions-25": ("Midnight Cobalt",),
-    "Rose Furnace": ("council", "Orchid Furnace"),
-    "rolling": ("F",),
-    "02598_asgardrealmofthegods_2560x1600": ("mardeline",),
-}
-#: Where the palettes' pictures are copied, under `paths.drive_sync()`.
-TARGETS_DIR = "repalette-targets"
+#: The palettes' saved colours under `final_selection.root()`: per map its `target`
+#: name, `key` (the `PALETTES` map), deleted `picture` and `hex` / `share`, the
+#: picture's `colour_match.palette_colours` (k=8, seed 142).
+TARGETS_FILE = "repalette-targets.json"
 
 
 class RedoError(ValueError):
@@ -117,19 +99,43 @@ def pickers_root() -> Path:
     return under("pickers")
 
 
-def target_picture(name: str) -> Path:
-    """The picture palette `name` (a `PALETTES` map) is fitted to."""
-    from fractal_wallpapers.paths import drive_sync
+def targets_path() -> Path:
+    from fractal_wallpapers import final_selection
 
-    return drive_sync() / TARGETS_DIR / f"{slug(name)}.jpg"
+    return final_selection.root() / TARGETS_FILE
 
 
-def slug(text: str) -> str:
-    """A key- and file-safe spelling of a map name."""
-    out = "".join(c.lower() if c.isalnum() else "_" for c in text)
-    while "__" in out:
-        out = out.replace("__", "_")
-    return out.strip("_")
+def target_ref(entry: dict[str, Any]) -> str:
+    """What a recipe's `target` holds for a saved palette: `<TARGETS_FILE>#<target name>`."""
+    return f"{TARGETS_FILE}#{entry['target']}"
+
+
+def target_palette(ref: str, path: Path | None = None) -> dict[str, Any] | None:
+    """The saved palette entry `ref` names: a `target_ref`, a `PALETTES` map or name, or
+    the deleted picture a pass-era fit folder's `recipe.json` still names (matched by file
+    name); None when nothing matches or the file is missing."""
+    path = path or targets_path()
+    if not path.is_file():
+        return None
+    name = ref.split("#", 1)[1] if ref.startswith(f"{TARGETS_FILE}#") else ref
+    file = ref.replace("\\", "/").rsplit("/", 1)[-1]
+    for entry in _read_json(path)["targets"]:
+        if name in (entry["target"], entry["key"]) or file == entry["picture"]:
+            return entry
+    return None
+
+
+def target_colours(entry: dict[str, Any]) -> list[dict[str, Any]]:
+    """A saved palette's colours in `colour_match.palette_colours`' shape
+    (`{"lab", "share", "hex"}`), what `colour_match.colour_reads` scores a drawing by."""
+    from fractal_wallpapers import colour_match
+
+    rgb = [[int(h[i : i + 2], 16) for i in (1, 3, 5)] for h in entry["hex"]]
+    lab = colour_match.lab_of(rgb)
+    return [
+        {"lab": [round(float(v), 2) for v in lab[i]], "share": s, "hex": h}
+        for i, (h, s) in enumerate(zip(entry["hex"], entry["share"], strict=True))
+    ]
 
 
 def scene_id(mode: str, key: str) -> str:
@@ -420,7 +426,7 @@ def redo_list(
         "over-cap": len(capped),
         "unkept": len(unkept),
         # (a scene in an unsaved picker counts as pending, Matt, 165: `shown` says how many
-        # of them are; a round still never redraws one before its picker is saved)
+        # of them are)
         "pending": sum(r["state"] in ("pending", "shown") for r in rows),
         "shown": sum(r["state"] == "shown" for r in rows),
         "done": sum(r["state"] == "done" for r in rows),
@@ -454,123 +460,6 @@ def palette_draws(root: Path, picks: Path) -> dict[str, dict[str, int]]:
     return out
 
 
-def palette_use(root: Path, picks: Path) -> dict[str, int]:
-    """Each map's use, what a round spreads: its draws plus its picks, so a palette Matt
-    keeps often is drawn less (Matt, 2026-12-12, 165: picks count toward use, not only
-    draws)."""
-    return {p: n["drawn"] + n["picked"] for p, n in palette_draws(root, picks).items()}
-
-
-def plan_round(
-    rows: list[dict[str, Any]],
-    use: dict[str, int],
-    palettes: tuple[str, ...],
-    n: int = SCENES,
-    per: int = PER_SCENE,
-    picked: dict[str, int] | None = None,
-    capped: frozenset[str] = frozenset(),
-) -> list[dict[str, Any]]:
-    """The next round: the first `n` pending scenes, each given `per` of `palettes` it
-    was never drawn in (nor its own target, nor one `NEAR_TARGETS` puts near it, nor one
-    in `capped`), the least used so far first (`use`, draws plus saved picks, this round's
-    draws counted as made), ties by the less-picked (`picked`), then a palette this round
-    has not given the same mode, then by `palettes`' order."""
-    use = dict(use)
-    picked = picked or {}
-    given: dict[str, set[str]] = {}
-    out = []
-    for r in [r for r in rows if r["state"] == "pending"][:n]:
-        tried = set(r["palettes"])
-        free = [
-            p
-            for p in palettes
-            if p not in tried
-            and p not in capped
-            and p != r["palette"]
-            and r["palette"] not in NEAR_TARGETS.get(p, ())
-        ]
-        if len(free) < per:
-            raise RedoError(f"{r['id']}: only {len(free)} palettes left to try")
-        mode_had = given.setdefault(r["mode"], set())
-        chosen = sorted(
-            free,
-            key=lambda p: (use.get(p, 0), picked.get(p, 0), p in mode_had, palettes.index(p)),
-        )[:per]
-        for p in chosen:
-            use[p] = use.get(p, 0) + 1
-            mode_had.add(p)
-        out.append({**r, "new": chosen})
-    return out
-
-
-def capped_palettes(draws: dict[str, dict[str, int]], cap: int = CAP) -> frozenset[str]:
-    """The maps whose saved picks hold `cap` scenes as the better one: never drawn again
-    (Matt, 2026-12-12, 166's message 7198: the pass exists to spread colours, so a capped
-    palette makes room for the rest; an okay second does not count)."""
-    return frozenset(p for p, c in draws.items() if c.get("better", 0) >= cap)
-
-
-def swap_capped(
-    planned: list[dict[str, Any]],
-    use: dict[str, int],
-    palettes: tuple[str, ...],
-    picked: dict[str, int] | None = None,
-    capped: frozenset[str] = frozenset(),
-) -> tuple[list[dict[str, Any]], list[tuple[str, str, str]]]:
-    """A held round's plan short of the palettes capped since it was planned (a picker
-    saved while the round drew, 167): each capped palette in a scene's `new` is replaced
-    by one `plan_round` would give it now (never tried, nor in `new`, nor capped, nor near
-    its own target; least used first, `use` counting the swaps as made). The new plan and
-    the swaps made, `(scene id, capped map, its replacement)`."""
-    use = dict(use)
-    picked = picked or {}
-    swaps: list[tuple[str, str, str]] = []
-    out = []
-    for r in planned:
-        new = list(r["new"])
-        for i, p in enumerate(new):
-            if p not in capped:
-                continue
-            free = [
-                q
-                for q in palettes
-                if q not in r["palettes"]
-                and q not in new
-                and q not in capped
-                and q != r["palette"]
-                and r["palette"] not in NEAR_TARGETS.get(q, ())
-            ]
-            if not free:
-                raise RedoError(f"{r['id']}: no uncapped palette left to replace {p}")
-            q = min(free, key=lambda q: (use.get(q, 0), picked.get(q, 0), palettes.index(q)))
-            new[i] = q
-            use[q] = use.get(q, 0) + 1
-            swaps.append((r["id"], p, q))
-        out.append({**r, "new": new})
-    return out, swaps
-
-
-def plan_next(rows: list[dict[str, Any]], root: Path, picks: Path, n: int = SCENES):
-    """`plan_round` over the `PALETTES` short of the capped ones (`capped_palettes`), its
-    use and picks read from the redo pickers."""
-    draws = palette_draws(root, picks)
-    picked = {p: c["picked"] for p, c in draws.items()}
-    names = tuple(p[0] for p in PALETTES)
-    capped = capped_palettes(draws)
-    return plan_round(rows, palette_use(root, picks), names, n=n, picked=picked, capped=capped)
-
-
-def replan_held(planned: list[dict[str, Any]], root: Path, picks: Path):
-    """`swap_capped` over a held round's plan, use and caps read from the redo pickers
-    now."""
-    draws = palette_draws(root, picks)
-    picked = {p: c["picked"] for p, c in draws.items()}
-    names = tuple(p[0] for p in PALETTES)
-    return swap_capped(
-        planned, palette_use(root, picks), names, picked=picked, capped=capped_palettes(draws)
-    )
-
-
 def use_table(root: Path, picks: Path) -> list[str]:
     """The palettes' use as printable lines: each `PALETTES` map's draws and saved picks
     across every redo picker, most used first."""
@@ -588,191 +477,9 @@ def use_table(root: Path, picks: Path) -> list[str]:
     )
     for m, name, _ in order:
         c = draws.get(m, {"drawn": 0, "picked": 0, "better": 0, "second": 0})
-        mark = "  capped: drawn no more" if c["better"] >= CAP else ""
+        mark = "  capped" if c["better"] >= CAP else ""
         lines.append(
             f"  {name:20s} drawn {c['drawn']:2d}  picked {c['picked']:2d} "
             f"(better {c['better']:2d}, second {c['second']:2d})  ({m}){mark}"
         )
     return lines
-
-
-def fit_one(job: tuple) -> dict[str, Any]:
-    """One scene drawn in one palette: a fit folder holding the scene's location as its
-    whole plan, calibrated on it (`palette_fit.run`), then redrawn at 1280x720 ss2."""
-    import os
-
-    from fractal_wallpapers import engine, palette_fit
-
-    scene, palette, folder = job
-    os.environ.setdefault(engine.THREADS_ENV, str(palette_fit.ENGINE_THREADS))
-    pid = f"{folder.name}__000"
-    picture = folder / "redraw" / f"{pid}.png"
-    base = {"id": scene["id"], "map": palette, "folder": str(folder), "plan_id": pid}
-    if picture.is_file():
-        return {**base, "status": "ok", "picture": str(picture), "reused": True}
-    lines: list[str] = []
-    try:
-        folder.mkdir(parents=True, exist_ok=True)
-        plan = folder / "plan.jsonl"
-        if not plan.is_file():
-            location = {**scene["location"], "name": pid}
-            row = {"id": pid, "seed": 0, "source": f"redo:{scene['id']}", "location": location}
-            row["p_spiral"] = None
-            plan.write_text(json.dumps(row) + "\n", encoding="utf-8", newline="\n")
-        recipe = palette_fit.run(
-            folder,
-            scene["mode"],
-            target_picture(palette),
-            count=1,
-            seed=0,
-            avoid=[],
-            calibrate=1,
-            log=lines.append,
-        )
-        drawn = palette_fit.redraw(folder, [pid], "redraw", log=lines.append)
-    except Exception as refusal:  # one pair's failure never costs the round
-        lines.append(f"failed: {type(refusal).__name__}: {refusal}")
-        _write_log(folder, lines)
-        return {**base, "status": "failed", "why": f"{type(refusal).__name__}: {refusal}"[-300:]}
-    _write_log(folder, lines)
-    result = drawn[0] if drawn else {"status": "failed", "why": "nothing drawn"}
-    if result.get("status") != "ok":
-        return {**base, "status": "failed", "why": result.get("why", "")}
-    return {
-        **base,
-        "status": "ok",
-        "picture": str(picture),
-        "match": result.get("match", {}).get("score"),
-        "vivid": result.get("match", {}).get("vivid"),
-        "split": recipe.get("split"),
-    }
-
-
-def _write_log(folder: Path, lines: list[str]) -> None:
-    """A pair's fit log beside its drafts (never raising: the result says what happened)."""
-    import contextlib
-
-    with contextlib.suppress(OSError):
-        (folder / "log.txt").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-
-
-TILE = (1280, 720)
-
-
-def _tile(source: Path, out: Path) -> None:
-    from PIL import Image
-
-    if out.is_file():
-        return
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with Image.open(source) as im:
-        im.convert("RGB").resize(TILE, Image.LANCZOS).save(out, quality=90)
-
-
-def build_picker(
-    name: str,
-    planned: list[dict[str, Any]],
-    results: list[dict[str, Any]],
-    folder: Path,
-    finals: Path,
-    names: dict[str, str],
-) -> Path:
-    """The round's picker in `folder`: a `kind: many` row per scene, its original first as
-    the labelled reference (key `original`), then a candidate per palette drawn (key the
-    map's `slug`), nothing selected; `scenes.json` beside it says which map each key is,
-    which is what `redo_state` reads. The manifest's path."""
-    drawn = {(r["id"], r["map"]): r for r in results if r["status"] == "ok"}
-    rows, scene_rows = [], []
-    for scene in planned:
-        sid = scene["id"]
-        original = folder / sid / "original.jpg"
-        _tile(finals / scene["picture"], original)
-        options = [
-            {
-                "key": "original",
-                "image": f"{sid}/original.jpg",
-                "label": f"original, for reference: {scene['palette']}",
-            }
-        ]
-        mapped = []
-        for p in scene["new"]:
-            r = drawn.get((sid, p))
-            if not r:
-                continue
-            key = slug(p)
-            _tile(Path(r["picture"]), folder / sid / f"{key}.jpg")
-            options.append({"key": key, "image": f"{sid}/{key}.jpg", "label": names.get(p, p)})
-            mapped.append({"key": key, "map": p, "folder": r["folder"], "plan_id": r["plan_id"]})
-        if not mapped:
-            continue
-        why = {
-            "over-picked": "a second keep of one palette in its mode",
-            "over-cap": (f"over the {CAP}-keep cap for {scene['palette']}"),
-            "unkept": "not kept",
-        }
-        rows.append(
-            {
-                "id": sid,
-                "label": f"{scene['row']} · {scene['key']} (was {scene['palette']})",
-                "kind": "many",
-                "note": why[scene["reason"]],
-                "options": options,
-            }
-        )
-        scene_rows.append(
-            {
-                "id": sid,
-                "mode": scene["mode"],
-                "key": scene["key"],
-                "palette": scene["palette"],
-                "reason": scene["reason"],
-                "options": mapped,
-            }
-        )
-    if not rows:
-        raise RedoError(f"{name}: no scene has a drawn candidate, so no picker is written")
-    manifest = {
-        "name": name,
-        "title": "Re-palette: scenes redrawn in new palettes",
-        "intro": (
-            "One row per scene from the redo list (`style redo-list`): the original first, "
-            "for reference, then the scene at its own location and mode in new palettes from "
-            "the website's Popular list. How a pick reads: the original alone keeps it "
-            "(past its palette's cap); the original plus a new palette keeps the original "
-            "as the better and the new one as an okay second; a new palette alone is the "
-            "better one."
-        ),
-        "rows": rows,
-    }
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / "manifest.json"
-    path.write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8", newline="\n")
-    (folder / "scenes.json").write_text(
-        json.dumps({"name": name, "rows": scene_rows}, indent=1) + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
-    return path
-
-
-def draw_round(planned: list[dict[str, Any]], fit_root: Path, workers: int, log=print):
-    """Every pair of a planned round drawn, `workers` at once (each one engine, never more
-    than the render pool's `engine.POOL_WORKERS`)."""
-    import concurrent.futures
-
-    from fractal_wallpapers import engine
-
-    workers = max(1, min(workers or engine.POOL_WORKERS, engine.POOL_WORKERS))
-    jobs = [
-        (scene, p, fit_root / f"{scene['id']}__{slug(p)}")
-        for scene in planned
-        for p in scene["new"]
-    ]
-    results = []
-    with concurrent.futures.ProcessPoolExecutor(workers) as pool:
-        for n, result in enumerate(pool.map(fit_one, jobs), 1):
-            results.append(result)
-            log(f"{n}/{len(jobs)} {result['id']} in {result['map']}: {result['status']}")
-            with (fit_root / "results.jsonl").open("a", encoding="utf-8", newline="\n") as f:
-                f.write(json.dumps(result) + "\n")
-    return results
