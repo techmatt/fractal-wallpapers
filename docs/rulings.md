@@ -84,6 +84,14 @@ Matt's rulings for drawing a mode in a target picture's colours (`style fit`;
   not purged, since 142): the location sampling is weighted away from spiral-dominated
   frames, locations with no `p_spiral` covered too, and caps their share of a plan rather
   than dropping them. Small spirals as detail inside a larger composition are fine.
+- **Repalette picks** (Matt, 2026-12-12, item 166's parked P1): `original` alone keeps the
+  original past the 5-per-palette cap (the 3 new ones were much worse); `original` plus a
+  new palette keeps the original as better and the new one as an okay second (a tier); a
+  new palette alone is the better one. `style redo-list` and any finals manifest read
+  repalette picks this way (`repalette.read_pick`), and a scene with a saved pick is never
+  redone. **A palette stops being drawn once its "better" picks reach the cap of 5**;
+  okay-seconds don't count (Matt, 2026-12-12, 166's message 7198: the pass exists to avoid
+  over-used colors, so a capped palette makes room for the rest).
 
 ## Checks and docs
 

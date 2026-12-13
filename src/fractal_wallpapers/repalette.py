@@ -18,7 +18,11 @@ and its `groups.json` (each tile's palette). It holds, in this order:
 A keep on the list stays where it is (the masters' folder is never touched); it is also
 redrawn. Each scene's state comes from the redo pickers (`PREFIX`, their `scenes.json`
 beside the manifest): **pending** (in none), **shown** (in a picker with no saved
-choices) or **done** (in a saved one), with the palettes it was drawn in and kept.
+choices) or **done** (in a saved one), with the palettes it was drawn in and kept. A
+scene with a saved pick is never redone, and its pick reads by `read_pick` (Matt,
+2026-12-12): `original` alone keeps the original past the cap, `original` plus a new
+palette keeps the original as the better and the new one as an okay second, and a new
+palette alone is the better one.
 
 **A look** is a picture's descriptor (`look`): its CIELAB lightness and chroma
 percentiles and hue (colour), and its lightness gradients at two scales plus a radial
@@ -32,11 +36,12 @@ to is one of Matt's wallpapers in that map (`target_picture`).
 
 **A round** (`plan_round`) takes the first pending scenes, gives each `PER_SCENE`
 palettes it has not been drawn in and that sit clear of its own target (`NEAR_OWN`),
-the least-used across every redo round first, a use being a draw or a saved pick
+never one holding `CAP` picks as the better (`capped_palettes`, from 167), the
+least-used across every redo round first, a use being a draw or a saved pick
 (`palette_use`; ties by the less-picked, then a palette this round has not given the
-same mode, then popularity), and draws each pair
-through `style fit`'s target path (`palette_fit.run`) at the scene's own location: one
-planned place, calibrated on itself, redrawn at 1280x720 ss2.
+same mode, then popularity), and draws each pair through `style fit`'s target path
+(`palette_fit.run`) at the scene's own location: one planned place, calibrated on
+itself, redrawn at 1280x720 ss2.
 """
 
 from __future__ import annotations
@@ -250,10 +255,55 @@ def _read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+#: How a saved repalette pick reads (Matt, 2026-12-12, 166's parked P1), by whether the
+#: kept keys hold `original` and whether they hold a new palette.
+VERDICTS = {
+    # (the three new ones were much worse: the original stays, past the per-palette cap)
+    (True, False): "original",
+    # (the original is the better, each new one kept an okay second: a lower tier)
+    (True, True): "original+second",
+    # (a new palette alone is the better one)
+    (False, True): "new",
+    (False, False): "none",
+}
+
+
+def read_pick(keys: list[str] | set[str], key_map: dict[str, str]) -> dict[str, Any]:
+    """One saved repalette row read by the rule (`VERDICTS`): `{"verdict", "better",
+    "second", "past_cap"}`, `better` and `second` lists of maps (`"original"` standing
+    for the scene's own master; several new ones kept alone are each a better), `past_cap`
+    true when the original stays kept whatever its palette's `CAP` count. `key_map` maps
+    each candidate key to its map; a key it lacks refuses (a stale choice never reads as a
+    quiet verdict). Any finals manifest reads repalette picks through this, as `style
+    redo-list` does."""
+    keys = set(keys)
+    unknown = sorted(k for k in keys if k != "original" and k not in key_map)
+    if unknown:
+        raise RedoError(f"saved keys {unknown} name no candidate the picker drew")
+    new = [key_map[k] for k in sorted(keys) if k != "original"]
+    verdict = VERDICTS[("original" in keys, bool(new))]
+    better: list[str] = []
+    second: list[str] = []
+    if verdict == "original":
+        better = ["original"]
+    elif verdict == "original+second":
+        better, second = ["original"], new
+    elif verdict == "new":
+        better = new
+    return {
+        "verdict": verdict,
+        "better": better,
+        "second": second,
+        "past_cap": verdict in ("original", "original+second"),
+    }
+
+
 def redo_state(root: Path, picks: Path) -> dict[str, dict[str, Any]]:
-    """Each scene a redo picker drew: `{id: {"state", "palettes", "kept", "pickers"}}`,
-    `state` done (a saved picker showed it) or shown; `palettes` every map it was drawn
-    in, `kept` those Matt kept."""
+    """Each scene a redo picker drew: `{id: {"state", "palettes", "kept", "pickers",
+    "verdict", "better", "second"}}`, `state` done (a saved picker showed it: a scene with
+    a saved pick is never redone) or shown; `palettes` every map it was drawn in, `kept`
+    those Matt kept; `verdict`, `better` and `second` its saved pick read by `read_pick`
+    (`None` and empty until saved)."""
     out: dict[str, dict[str, Any]] = {}
     for folder in sorted(root.glob(f"{PREFIX}*/scenes.json")):
         name = folder.parent.name
@@ -264,7 +314,16 @@ def redo_state(root: Path, picks: Path) -> dict[str, dict[str, Any]]:
             chosen = {r["id"]: set(r.get("keys") or []) for r in _read_json(saved)["rows"]}
         for row in drawn["rows"]:
             entry = out.setdefault(
-                row["id"], {"state": "shown", "palettes": [], "kept": [], "pickers": []}
+                row["id"],
+                {
+                    "state": "shown",
+                    "palettes": [],
+                    "kept": [],
+                    "pickers": [],
+                    "verdict": None,
+                    "better": [],
+                    "second": [],
+                },
             )
             entry["pickers"].append(name)
             for option in row["options"]:
@@ -273,6 +332,14 @@ def redo_state(root: Path, picks: Path) -> dict[str, dict[str, Any]]:
                 entry["state"] = "done"
                 keys = chosen.get(row["id"], set())
                 entry["kept"] += [o["map"] for o in row["options"] if o["key"] in keys]
+                try:
+                    read = read_pick(keys, {o["key"]: o["map"] for o in row["options"]})
+                except RedoError as stale:
+                    raise RedoError(f"{name} / {row['id']}: {stale}") from None
+                # (a scene saved in two pickers keeps both picks; the later verdict names it)
+                entry["verdict"] = read["verdict"]
+                entry["better"] += [p for p in read["better"] if p not in entry["better"]]
+                entry["second"] += read["second"]
     return out
 
 
@@ -341,6 +408,9 @@ def redo_list(
         r["state"] = drawn.get("state", "pending")
         r["palettes"] = drawn.get("palettes", [])
         r["kept"] = drawn.get("kept", [])
+        r["verdict"] = drawn.get("verdict")
+        r["better"] = drawn.get("better", [])
+        r["second"] = drawn.get("second", [])
     counts = {
         "total": len(rows),
         "over-picked": len(picked),
@@ -352,18 +422,32 @@ def redo_list(
         "shown": sum(r["state"] == "shown" for r in rows),
         "done": sum(r["state"] == "done" for r in rows),
     }
+    # (the done scenes' saved picks by `read_pick`'s verdict)
+    counts["verdicts"] = {
+        v: sum(r["verdict"] == v for r in rows) for v in dict.fromkeys(VERDICTS.values())
+    }
     return {"rows": rows, "counts": counts}
 
 
 def palette_draws(root: Path, picks: Path) -> dict[str, dict[str, int]]:
-    """Each map's `{"drawn", "picked"}`: how many scenes every redo picker drew in it, and
-    how many of those Matt kept in a saved picker's choices."""
+    """Each map's `{"drawn", "picked", "better", "second"}`: how many scenes every redo
+    picker drew in it, how many of those Matt kept in a saved picker's choices, and of
+    the kept, how many as the better one and how many as an okay second (`read_pick`)."""
     out: dict[str, dict[str, int]] = {}
+
+    def of(p: str) -> dict[str, int]:
+        return out.setdefault(p, {"drawn": 0, "picked": 0, "better": 0, "second": 0})
+
     for entry in redo_state(root, picks).values():
         for p in entry["palettes"]:
-            out.setdefault(p, {"drawn": 0, "picked": 0})["drawn"] += 1
+            of(p)["drawn"] += 1
         for p in entry["kept"]:
-            out.setdefault(p, {"drawn": 0, "picked": 0})["picked"] += 1
+            of(p)["picked"] += 1
+        for p in entry["better"]:
+            if p != "original":
+                of(p)["better"] += 1
+        for p in entry["second"]:
+            of(p)["second"] += 1
     return out
 
 
@@ -381,12 +465,13 @@ def plan_round(
     n: int = SCENES,
     per: int = PER_SCENE,
     picked: dict[str, int] | None = None,
+    capped: frozenset[str] = frozenset(),
 ) -> list[dict[str, Any]]:
     """The next round: the first `n` pending scenes, each given `per` of `palettes` it
-    was never drawn in (nor its own target, nor one `NEAR_TARGETS` puts near it), the
-    least used so far first (`use`, draws plus saved picks, this round's draws counted as
-    made), ties by the less-picked (`picked`), then a palette this round has not given the
-    same mode, then by `palettes`' order."""
+    was never drawn in (nor its own target, nor one `NEAR_TARGETS` puts near it, nor one
+    in `capped`), the least used so far first (`use`, draws plus saved picks, this round's
+    draws counted as made), ties by the less-picked (`picked`), then a palette this round
+    has not given the same mode, then by `palettes`' order."""
     use = dict(use)
     picked = picked or {}
     given: dict[str, set[str]] = {}
@@ -396,7 +481,10 @@ def plan_round(
         free = [
             p
             for p in palettes
-            if p not in tried and p != r["palette"] and r["palette"] not in NEAR_TARGETS.get(p, ())
+            if p not in tried
+            and p not in capped
+            and p != r["palette"]
+            and r["palette"] not in NEAR_TARGETS.get(p, ())
         ]
         if len(free) < per:
             raise RedoError(f"{r['id']}: only {len(free)} palettes left to try")
@@ -412,18 +500,31 @@ def plan_round(
     return out
 
 
+def capped_palettes(draws: dict[str, dict[str, int]], cap: int = CAP) -> frozenset[str]:
+    """The maps whose saved picks hold `cap` scenes as the better one: never drawn again
+    (Matt, 2026-12-12, 166's message 7198: the pass exists to spread colours, so a capped
+    palette makes room for the rest; an okay second does not count)."""
+    return frozenset(p for p, c in draws.items() if c.get("better", 0) >= cap)
+
+
 def plan_next(rows: list[dict[str, Any]], root: Path, picks: Path, n: int = SCENES):
-    """`plan_round` over the `PALETTES`, its use and picks read from the redo pickers."""
-    picked = {p: c["picked"] for p, c in palette_draws(root, picks).items()}
+    """`plan_round` over the `PALETTES` short of the capped ones (`capped_palettes`), its
+    use and picks read from the redo pickers."""
+    draws = palette_draws(root, picks)
+    picked = {p: c["picked"] for p, c in draws.items()}
     names = tuple(p[0] for p in PALETTES)
-    return plan_round(rows, palette_use(root, picks), names, n=n, picked=picked)
+    capped = capped_palettes(draws)
+    return plan_round(rows, palette_use(root, picks), names, n=n, picked=picked, capped=capped)
 
 
 def use_table(root: Path, picks: Path) -> list[str]:
     """The palettes' use as printable lines: each `PALETTES` map's draws and saved picks
     across every redo picker, most used first."""
     draws = palette_draws(root, picks)
-    lines = ["palette use (drawn, picked; use = drawn + picked):"]
+    lines = [
+        "palette use (drawn, picked; use = drawn + picked; a pick is the better one or "
+        "an okay second beside a kept original):"
+    ]
     order = sorted(
         PALETTES,
         key=lambda p: (
@@ -432,8 +533,12 @@ def use_table(root: Path, picks: Path) -> list[str]:
         ),
     )
     for m, name, _ in order:
-        c = draws.get(m, {"drawn": 0, "picked": 0})
-        lines.append(f"  {name:20s} drawn {c['drawn']:2d}  picked {c['picked']:2d}  ({m})")
+        c = draws.get(m, {"drawn": 0, "picked": 0, "better": 0, "second": 0})
+        mark = "  capped: drawn no more" if c["better"] >= CAP else ""
+        lines.append(
+            f"  {name:20s} drawn {c['drawn']:2d}  picked {c['picked']:2d} "
+            f"(better {c['better']:2d}, second {c['second']:2d})  ({m}){mark}"
+        )
     return lines
 
 
@@ -556,7 +661,7 @@ def build_picker(
                 "id": sid,
                 "label": f"{scene['row']} · {scene['key']} (was {scene['palette']})",
                 "kind": "many",
-                "note": f"{why[scene['reason']]}; the original stays, picks sit beside it",
+                "note": why[scene["reason"]],
                 "options": options,
             }
         )
@@ -578,8 +683,10 @@ def build_picker(
         "intro": (
             "One row per scene from the redo list (`style redo-list`): the original first, "
             "for reference, then the scene at its own location and mode in new palettes from "
-            "the website's Popular list. Keep any candidates you like; keeping the original "
-            "changes nothing, and picks sit beside the originals, replacing nothing."
+            "the website's Popular list. How a pick reads: the original alone keeps it "
+            "(past its palette's cap); the original plus a new palette keeps the original "
+            "as the better and the new one as an okay second; a new palette alone is the "
+            "better one."
         ),
         "rows": rows,
     }

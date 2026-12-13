@@ -893,14 +893,24 @@ def redo_list(args: argparse.Namespace) -> int:
         f"over-cap, {c['unkept']} unkept); {c['pending']} pending ({c['shown']} of them in "
         f"an unsaved picker), {c['done']} done"
     )
+    v = c["verdicts"]
+    print(
+        f"saved picks: {v['original']} original alone (kept past the cap), "
+        f"{v['original+second']} original plus an okay second, {v['new']} a new palette "
+        f"the better, {v['none']} nothing kept"
+    )
     if not args.brief:
         for n, r in enumerate(listed["rows"], 1):
             repeat = f" repeat {r['repeat']:.2f}" if "repeat" in r else ""
             drawn = f" drawn in {', '.join(r['palettes'])}" if r["palettes"] else ""
-            kept = f" kept {', '.join(r['kept'])}" if r["kept"] else ""
+            pick = ""
+            if r["verdict"]:
+                pick = f" pick {r['verdict']}: better {', '.join(r['better']) or '-'}"
+                if r["second"]:
+                    pick += f", second {', '.join(r['second'])}"
             print(
                 f"{n:3d} {r['state']:7s} {r['reason']:11s} {r['id']} ({r['palette']})"
-                f"{repeat}{drawn}{kept}"
+                f"{repeat}{drawn}{pick}"
             )
     for line in repalette.use_table(pickers, picks):
         print(line)

@@ -89,7 +89,42 @@ def test_state_reads_drawn_and_kept_palettes_from_the_redo_pickers(tmp_path):
     assert done["s"]["state"] == "done" and done["s"]["kept"] == ["B"]
     # (a saved pick counts toward use beside the draw)
     assert repalette.palette_use(tmp_path, picks) == {"A": 1, "B": 2}
-    assert repalette.palette_draws(tmp_path, picks)["B"] == {"drawn": 1, "picked": 1}
+    b = repalette.palette_draws(tmp_path, picks)["B"]
+    assert b == {"drawn": 1, "picked": 1, "better": 0, "second": 1}
+    assert done["s"]["verdict"] == "original+second" and done["s"]["better"] == ["original"]
+
+
+def test_a_saved_pick_reads_by_whether_it_keeps_the_original():
+    maps = {"a": "A", "b": "B"}
+    alone = repalette.read_pick(["original"], maps)
+    assert alone["verdict"] == "original" and alone["past_cap"] and alone["better"] == ["original"]
+    both = repalette.read_pick(["original", "a"], maps)
+    assert both["better"] == ["original"] and both["second"] == ["A"] and both["past_cap"]
+    new = repalette.read_pick(["b", "a"], maps)
+    assert new["verdict"] == "new" and new["better"] == ["A", "B"] and not new["past_cap"]
+    assert repalette.read_pick([], maps)["verdict"] == "none"
+    with pytest.raises(repalette.RedoError):
+        repalette.read_pick(["original", "stale"], maps)
+
+
+def test_original_alone_adds_no_better_pick_to_a_palette(tmp_path):
+    folder = tmp_path / "repalette_r1"
+    folder.mkdir()
+    rows = [{"id": "s", "options": [{"key": "a", "map": "A"}]}]
+    (folder / "scenes.json").write_text(json.dumps({"rows": rows}), encoding="utf-8")
+    choices = {"rows": [{"id": "s", "keys": ["original"]}]}
+    (tmp_path / "repalette_r1.choices.json").write_text(json.dumps(choices), encoding="utf-8")
+    assert repalette.palette_draws(tmp_path, tmp_path)["A"]["better"] == 0
+    assert repalette.redo_state(tmp_path, tmp_path)["s"]["verdict"] == "original"
+
+
+def test_a_palette_with_cap_better_picks_is_drawn_no_more():
+    draws = {"p0": {"better": 5, "second": 0}, "p1": {"better": 4, "second": 3}}
+    capped = repalette.capped_palettes(draws)
+    assert capped == {"p0"}
+    rows = [{"id": "s", "mode": "m", "palette": "T", "state": "pending", "palettes": []}]
+    planned = repalette.plan_round(rows, {}, ("p0", "p1", "p2"), per=2, capped=capped)
+    assert planned[0]["new"] == ["p1", "p2"]
 
 
 def test_a_round_favours_the_less_picked_of_equally_used_palettes():

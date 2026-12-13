@@ -173,4 +173,8 @@ what a round spreads: 165), derived at each launch; `--next N` plans a round. `s
 repalette repalette_r<N> --fit-root <dir>` draws it, a fit folder per scene and palette
 whose plan is the scene's own location alone (calibrated on it, about 70 s a pair at three
 at once), then writes the picker; a re-run reuses `round.json` and every drawn pair. The
-palettes' pictures sit in `fractal-drive-sync/repalette-targets/`.
+palettes' pictures sit in `fractal-drive-sync/repalette-targets/`. A saved pick reads by
+`repalette.read_pick` (Matt, 166): `original` alone keeps the original past the cap,
+`original` plus a new palette keeps the original as the better and the new one as an okay
+second, a new palette alone is the better; any finals manifest reads picks through it. A
+palette with `CAP` picks as the better is drawn no more (message 7198, from 167 on).
