@@ -10,6 +10,7 @@
 //! fractal-engine home-view  [spec.json]   # a family → where it is framed by default
 //! fractal-engine maxiter    [spec.json]   # plane widths → the iteration cap policy
 //! fractal-engine variants   [spec.json]   # N nudged draws of a frame → composites
+//! fractal-engine ghosts     [spec.json]   # a Julia with nearby-c ghosts behind it
 //! fractal-engine modes                    # what the named colorings are
 //! fractal-engine render-link --link <URL|query> --size WxH [--ss N] [--out FILE] [--data DIR]
 //!                                         # an explorer link → the wallpaper, link embedded
@@ -39,7 +40,7 @@ use serde::Serialize;
 use fractal_engine::{
     coloring::{self, Coloring, Palette},
     colormap::Colormap,
-    dump, embed, expand, family, field, link, mode, resample, screen, spec,
+    dump, embed, expand, family, field, ghosts, link, mode, resample, screen, spec,
     spec::{Location, MaxiterSpec, RecolorSpec, RenderSpec},
     style, tiles, variants,
 };
@@ -227,6 +228,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
         Some("home-view") => home_view(argument),
         Some("maxiter") => maxiter_caps(argument),
         Some("variants") => draw_variants(argument),
+        Some("ghosts") => draw_ghosts(argument),
         Some("render-link") => render_link(&args[1..]),
         Some("modes") => print(
             &mode::CATALOG
@@ -276,6 +278,7 @@ usage: fractal-engine render     [SPEC.json]
        fractal-engine home-view  [SPEC.json]
        fractal-engine maxiter    [SPEC.json]
        fractal-engine variants   [SPEC.json]
+       fractal-engine ghosts     [SPEC.json]
        fractal-engine modes
        fractal-engine render-link --link <URL|query> --size WxH [--ss N]
                                   [--out FILE.png|FILE.jpg] [--data DIR]
@@ -302,6 +305,9 @@ maxiter     The iteration cap the policy gives each of a list of plane widths.
 variants    An experiment: draw one frame once per variant of a recurrence
             (z^d + c + cubic z^3 + memory z_prev, a real d allowed) and write
             each requested composite of them; or probe parameter-plane points.
+ghosts      An experiment: draw a Julia base as `render` would, then score
+            nearby c for ghosts in its empty ground, or draw chosen ones
+            behind it in a style (dim, edges, glow, phase).
 modes       List the named colorings, as JSON.
 render-link Draw an explorer link — the whole URL or its query — at a size, and
             write it with the link embedded in its metadata. --ss defaults to 3.
@@ -472,6 +478,12 @@ fn draw_variants(spec_path: Option<&str>) -> Result<(), String> {
     let spec: variants::Spec =
         serde_json::from_str(&read_spec(spec_path)?).map_err(|e| format!("variants spec: {e}"))?;
     print(&variants::run(&spec)?)
+}
+
+fn draw_ghosts(spec_path: Option<&str>) -> Result<(), String> {
+    let spec: ghosts::Spec =
+        serde_json::from_str(&read_spec(spec_path)?).map_err(|e| format!("ghosts spec: {e}"))?;
+    print(&ghosts::run(spec)?)
 }
 
 /// The one exception in the home table, stated where a caller will read it.

@@ -60,10 +60,12 @@
 //! embed        a finished file with its link written into its metadata
 //! ```
 //!
-//! One experiment sits apart from all of it, reading no mode, style or catalog:
+//! Two experiments sit apart from all of it, read by no catalog; `variants` reads no
+//! mode, and `ghosts` draws its base through one exactly as `render` would:
 //!
 //! ```text
 //! variants     one frame drawn N times along a parameter axis, composited into one
+//! ghosts       a Julia base with copies of it at nearby c drawn into its empty ground
 //! ```
 //!
 //! `deep` is the one stage that is not this crate's arithmetic: below the `f64` floor
@@ -87,6 +89,7 @@ pub mod expand;
 pub mod family;
 pub mod field;
 pub mod foci;
+pub mod ghosts;
 pub mod iterate;
 pub mod link;
 pub mod maxiter;

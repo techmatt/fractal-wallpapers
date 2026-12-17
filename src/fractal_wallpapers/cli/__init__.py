@@ -108,6 +108,7 @@ GROUPS: tuple[str, ...] = (
     "identity_commands",
     "walkthrough_commands",
     "variants_commands",
+    "ghosts_commands",
 )
 
 #: The modules that hold handlers but register **no top-level command**: the seven

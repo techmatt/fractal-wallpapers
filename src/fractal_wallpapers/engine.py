@@ -43,6 +43,7 @@ __all__ = [
     "dump_field",
     "engine_path",
     "expand",
+    "ghosts",
     "home_view",
     "is_built",
     "maxiter_for",
@@ -328,6 +329,16 @@ def variants(spec: dict) -> dict:
     neighbours, a reading of each picture written, and any probed points' counts.
     """
     return run("variants", spec)
+
+
+def ghosts(spec: dict) -> dict:
+    """Draw a Julia base as `render` would, then score nearby `c` for ghosts in its
+    empty ground, or draw chosen ghosts behind it (`engine/src/ghosts.rs`).
+
+    The experiment `ghost_variants.py` drives: the report reads the base's empty
+    ground, each candidate's score and the greedy picks, and each picture written.
+    """
+    return run("ghosts", spec)
 
 
 def dump_field(spec: dict) -> dict:
