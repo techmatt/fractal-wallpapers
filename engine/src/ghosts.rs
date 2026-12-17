@@ -10,13 +10,16 @@
 //! ```text
 //! detail   how far a sample's colour sits from the base's flat ground (OKLab), eased
 //!          from `near` to `far`; the interior counts as full detail
-//! core     the base's samples whose detail passes `core`: its structure
+//! core     the base's samples whose detail passes `core`, or `speck` where textured:
+//!          its structure
 //! mask     the core grown by `halo` and feathered by `feather` (frame widths), with
 //!          the base's own soft detail kept: where the base stays opaque
 //! ```
 //!
 //! A ghost shows only through `1 - mask`, weighted by its own detail, so it never
-//! touches the base's structure and the base is never averaged. **Search** scores
+//! touches the base's structure and the base is never averaged. A ghost's own detail
+//! is measured off its own ground and kept only where it is textured, so its
+//! plateaus never draw as flat patches. **Search** scores
 //! candidate `c`s on a small frame: the ghost detail landing in the empty ground
 //! (`fill_area`), less what lands under the base's core (`hidden_area`), in its halo
 //! (`collide_area`) and past `likeness` times the base's own detail (`excess_area`:
@@ -27,8 +30,12 @@
 //! ```text
 //! dim     the ghost's colour pulled toward the ground and desaturated: depth
 //! edges   the ghost's boundary alone, from its distance estimate: fine line art
-//! glow    the ghost's detail colour blurred and added: a soft light behind the set
-//! phase   the ghost shaded through the same palette at a shifted phase
+//! glow    the ghost's step off the ground blurred (the nearby detail's mean step
+//!         times the square root of its density, so sparse dust still glows) and
+//!         added, softly clipped: a light behind a set on a dark ground, a shadow
+//!         on a light one
+//! phase   the ghost shaded through the same palette at a shifted phase, its
+//!         lightness step off the ground shortened
 //! ```
 //!
 //! Nothing here is a mode or a style: it reads no catalog and none reads it.
@@ -51,6 +58,13 @@ use crate::viewport::Viewport;
 pub const SCHEMA: u32 = 1;
 /// A lightness step under this, to both neighbours, is flat ground.
 const FLAT: f64 = 0.004;
+/// A lightness step to a neighbouring sample past this is texture (`textured`).
+const GRAIN: f64 = 0.02;
+/// How far texture reaches, in frame widths: a speck's own pixels and a little round.
+const TEXTURE: f64 = 0.002;
+/// The most `glow` moves a linear channel, approached softly: past it a dense ghost
+/// burnt a light ground to black (the pilot's pink base).
+const GLOW_CLIP: f64 = 0.3;
 /// A mask past this is the base's, whole: no ghost shows there at all.
 const OPAQUE: f32 = 0.999;
 
@@ -89,6 +103,13 @@ pub struct Mask {
     /// The detail a base sample needs to be its structure (`core`).
     #[serde(default = "core")]
     pub core: f64,
+    /// The detail a textured base sample (a lightness step past [`GRAIN`] to a
+    /// neighbour) needs to be structure too: a faint speck is opaque and grows its own
+    /// halo, where under `core` alone it was only partly masked and a ghost showed
+    /// through it. Untextured, a gentle gradient in the ground stays ground: at a
+    /// `core` this low, three bases' ghosts were cut off along their grounds' arcs.
+    #[serde(default = "speck")]
+    pub speck: f64,
     /// How far the core grows, in frame widths.
     #[serde(default = "halo")]
     pub halo: f64,
@@ -106,6 +127,9 @@ fn far() -> f64 {
 fn core() -> f64 {
     0.35
 }
+fn speck() -> f64 {
+    0.1
+}
 fn halo() -> f64 {
     0.004
 }
@@ -119,6 +143,7 @@ impl Default for Mask {
             near: near(),
             far: far(),
             core: core(),
+            speck: speck(),
             halo: halo(),
             feather: feather(),
         }
@@ -145,6 +170,15 @@ pub struct Search {
     pub excess_weight: f64,
     #[serde(default = "likeness")]
     pub likeness: f64,
+    /// How far apart two picks' `c` must be, in frame widths: without it the
+    /// picks bunched one direction (a dark-red base's three at 22-30 degrees and
+    /// 0.11-0.17 widths), so a stack of them read as one ghost thickened.
+    #[serde(default = "separation")]
+    pub separation: f64,
+}
+
+fn separation() -> f64 {
+    0.1
 }
 
 fn likeness() -> f64 {
@@ -177,6 +211,11 @@ pub struct Output {
     /// `phase`: turns the palette is shifted by.
     #[serde(default = "shift")]
     pub phase_shift: f64,
+    /// `phase`: the share of its lightness step off the ground a ghost keeps: at
+    /// full lightness a shifted palette's light end out-shone a dark base (the
+    /// pilot's blue dust on black), so the ghost read in front, not behind.
+    #[serde(default = "keep")]
+    pub keep: f64,
     /// `dim`: the share of its lightness step off the ground a ghost keeps.
     #[serde(default = "dim")]
     pub dim: f64,
@@ -197,6 +236,8 @@ pub struct Output {
     /// `glow`: a brightness gain on the added light.
     #[serde(default = "unit")]
     pub gain: f64,
+    /// Not reported back: a record keeps its picture's name, never a path.
+    #[serde(skip_serializing)]
     pub output: PathBuf,
 }
 
@@ -205,6 +246,9 @@ fn falloff() -> f64 {
 }
 fn shift() -> f64 {
     0.5
+}
+fn keep() -> f64 {
+    0.7
 }
 fn dim() -> f64 {
     0.55
@@ -295,6 +339,9 @@ pub struct Written {
     pub changed: f64,
     /// Share of the base's empty ground a ghost strikes (alpha past a twentieth).
     pub struck: f64,
+    /// The output as drawn, every default and the style's opacity filled in, so a
+    /// record keeps the whole join.
+    pub settings: Output,
 }
 
 /// What `ghosts` did.
@@ -302,6 +349,8 @@ pub struct Written {
 pub struct Report {
     pub schema: u32,
     pub base: BaseReading,
+    /// The mask as applied, every default filled in.
+    pub mask: Mask,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub candidates: Option<Vec<Scored>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -347,6 +396,10 @@ fn parse_c(c: &Pair) -> Result<Complex<f64>, String> {
     Ok(Complex::new(part(&c[0])?, part(&c[1])?))
 }
 
+/// One Julia's samples: the field's values, the distance estimate when asked for, and
+/// the interior fraction.
+type Sampled = (Vec<f32>, Option<Vec<f32>>, f64);
+
 /// Sample a Julia at `c` over the frame: the recipe's field, and the distance estimate
 /// when `distance` is asked for.
 fn sample(
@@ -354,7 +407,7 @@ fn sample(
     recipe: &Recipe,
     c: Complex<f64>,
     distance: bool,
-) -> Result<(Vec<f32>, Option<Vec<f32>>, f64), String> {
+) -> Result<Sampled, String> {
     let family = Family::Julia {
         degree: julia(&resolved.family)?,
         c,
@@ -477,6 +530,30 @@ fn mean_line(line: &[f32], r: usize) -> Vec<f32> {
         .collect()
 }
 
+/// Where a picture is textured: a lightness step past [`GRAIN`] to a neighbour,
+/// grown by `r` and softened. A ghost's plateaus (a level of its count off its
+/// ground, or a soft halo) are not its structure: drawn, they read as flat
+/// patches of colour, not a ghost (the pilot's dark-red base under `phase`).
+fn textured(lab: &[[f64; 3]], w: usize, h: usize, r: usize) -> Vec<f32> {
+    let raw: Vec<f32> = (0..w * h)
+        .into_par_iter()
+        .map(|i| {
+            let (x, y) = (i % w, i / w);
+            let l = lab[i][0];
+            let step = |j: usize| (lab[j][0] - l).abs();
+            let mut most = 0.0_f64;
+            if x + 1 < w {
+                most = most.max(step(i + 1));
+            }
+            if y + 1 < h {
+                most = most.max(step(i + w));
+            }
+            if most > GRAIN { 1.0 } else { 0.0 }
+        })
+        .collect();
+    blur(&dilate(&raw, w, h, r), w, h, r.div_ceil(2))
+}
+
 fn dilate(data: &[f32], w: usize, h: usize, r: usize) -> Vec<f32> {
     if r == 0 {
         return data.to_vec();
@@ -503,8 +580,38 @@ fn reach(view: &Viewport, widths: f64) -> usize {
     (widths * view.sample_width() as f64).round().max(0.0) as usize
 }
 
+/// A ghost's detail: off its own ground, and textured.
+fn ghost_detail(
+    lab: &[[f64; 3]],
+    values: &[f32],
+    w: usize,
+    h: usize,
+    view: &Viewport,
+    mask: &Mask,
+) -> Vec<f32> {
+    let off = detail(lab, values, ground(lab, w, h), mask);
+    let texture = textured(lab, w, h, reach(view, TEXTURE));
+    off.iter().zip(&texture).map(|(d, t)| d * t).collect()
+}
+
+/// The base's structure: detail past `core`, or past `speck` where textured.
+fn structure(detail: &[f32], grain: &[f32], mask: &Mask) -> Vec<f32> {
+    detail
+        .iter()
+        .zip(grain)
+        .map(|(d, g)| {
+            let d = *d as f64;
+            if d >= mask.core || (d >= mask.speck && *g > 0.0) {
+                1.0
+            } else {
+                0.0
+            }
+        })
+        .collect()
+}
+
 fn draw_base(resolved: &Resolved, recipe: &Recipe, mask: &Mask) -> Result<Base, String> {
-    let view = resolved.view.clone();
+    let view = resolved.view;
     let (w, h) = (view.sample_width() as usize, view.sample_height() as usize);
     let sampled = field::sample(&view, &resolved.family, resolved.maxiter, &[recipe.field]);
     let base_field = &sampled.fields[0];
@@ -514,10 +621,7 @@ fn draw_base(resolved: &Resolved, recipe: &Recipe, mask: &Mask) -> Result<Base, 
     let lab = labs(&linear);
     let ground = ground(&lab, w, h);
     let detail = detail(&lab, &base_field.values, ground, mask);
-    let core: Vec<f32> = detail
-        .iter()
-        .map(|d| if *d as f64 >= mask.core { 1.0 } else { 0.0 })
-        .collect();
+    let core = structure(&detail, &textured(&lab, w, h, 0), mask);
     let grown = dilate(&core, w, h, reach(&view, mask.halo));
     let soft = blur(&grown, w, h, reach(&view, mask.feather).div_ceil(2));
     let mask: Vec<f32> = soft
@@ -578,7 +682,7 @@ fn search(
             base.view.sample_width() as usize,
             base.view.sample_height() as usize,
         );
-        let d = detail(&lab, &values, ground(&lab, w, h), mask);
+        let d = ghost_detail(&lab, &values, w, h, &base.view, mask);
         let fill_sum: f64 = d.iter().zip(&empty).map(|(a, b)| (a * b) as f64).sum();
         let hidden_area = mean(d.iter().zip(&base.core).map(|(a, b)| (a * b) as f64), n);
         let collide_area = mean(d.iter().zip(&ring).map(|(a, b)| (a * b) as f64), n);
@@ -598,12 +702,21 @@ fn search(
         scored.push(s);
         details.push(d);
     }
+    let cs: Vec<Complex<f64>> = search
+        .candidates
+        .iter()
+        .map(parse_c)
+        .collect::<Result<_, String>>()?;
+    let apart = search.separation * base.view.width;
     let mut union = vec![0.0_f32; n];
     let mut picks: Vec<Pick> = vec![];
     for _ in 0..search.pick.min(details.len()) {
         let mut best: Option<(usize, f64)> = None;
         for (k, d) in details.iter().enumerate() {
-            if picks.iter().any(|p| p.index == k) {
+            if picks
+                .iter()
+                .any(|p| p.index == k || (cs[p.index] - cs[k]).norm() < apart)
+            {
                 continue;
             }
             let added: f64 = d
@@ -699,6 +812,7 @@ fn paint(
     let mut picture = base.linear.clone();
     let mut alpha_total = vec![0.0_f32; picture.len()];
     let ground = base.ground;
+    let ground_linear = colormap::oklab_to_linear_srgb(ground);
     let edge_linear = colormap::oklab_to_linear_srgb(edge_colour).map(|c| c.clamp(0.0, 1.0));
     for (depth, &g) in out.ghosts.iter().enumerate().rev() {
         let ghost = &ghosts[g];
@@ -711,11 +825,20 @@ fn paint(
                     .linear
                     .iter()
                     .zip(&ghost.detail)
-                    .map(|(c, d)| (c[k] * *d as f64) as f32)
+                    .map(|(c, d)| ((c[k] - ground_linear[k]) * *d as f64) as f32)
                     .collect();
                 blur(&emitted, w, h, r)
             };
-            [channel(0), channel(1), channel(2)]
+            let density = blur(&ghost.detail, w, h, r);
+            let [r0, g0, b0] = [channel(0), channel(1), channel(2)];
+            let lift = |light: Vec<f32>| -> Vec<f32> {
+                light
+                    .iter()
+                    .zip(&density)
+                    .map(|(l, d)| if *d > 1e-4 { l / d.sqrt() } else { 0.0 })
+                    .collect()
+            };
+            [lift(r0), lift(g0), lift(b0)]
         });
         let pixel = view.pixel_size();
         picture
@@ -753,6 +876,9 @@ fn paint(
                     }
                     Style::Phase => {
                         let c = phase_colour.as_ref().expect("phase colour")[i];
+                        let l = colormap::linear_srgb_to_oklab(c.map(|v| v.max(0.0)));
+                        let kept = [ground[0] + (l[0] - ground[0]) * out.keep, l[1], l[2]];
+                        let c = colormap::oklab_to_linear_srgb(kept).map(|v| v.clamp(0.0, 1.0));
                         *p = mix(*p, c, a);
                     }
                     Style::Edges => *p = mix(*p, edge_linear, a),
@@ -760,14 +886,18 @@ fn paint(
                         let light = glow_light.as_ref().expect("glow light");
                         let e = ghost.detail[i] as f64;
                         for k in 0..3 {
-                            let own = ghost.linear[i][k] * e * 0.3;
-                            p[k] += (light[k][i] as f64 * out.gain + own) * open * op;
+                            let own = (ghost.linear[i][k] - ground_linear[k]) * e * 0.3;
+                            let step = (light[k][i] as f64 * out.gain + own) * open * op;
+                            p[k] += GLOW_CLIP * (step / GLOW_CLIP).tanh();
                         }
                     }
                 }
                 let struck = if out.style == Style::Glow {
                     let light = glow_light.as_ref().expect("glow light");
-                    ((light[0][i] + light[1][i] + light[2][i]) as f64 * out.gain * open * op)
+                    ((light[0][i].abs() + light[1][i].abs() + light[2][i].abs()) as f64
+                        * out.gain
+                        * open
+                        * op)
                         .min(1.0)
                 } else {
                     a
@@ -877,7 +1007,7 @@ pub fn run(spec: Spec) -> Result<Report, String> {
                     base.view.sample_width() as usize,
                     base.view.sample_height() as usize,
                 );
-                let detail = detail(&lab, &values, ground(&lab, w, h), &spec.mask);
+                let detail = ghost_detail(&lab, &values, w, h, &base.view, &spec.mask);
                 Ok(Ghost {
                     values,
                     linear,
@@ -888,7 +1018,7 @@ pub fn run(spec: Spec) -> Result<Report, String> {
             })
             .collect::<Result<_, String>>()?;
         let phased = |g: usize, turns: f64| {
-            let mut palette = resolved.palette.clone();
+            let mut palette = resolved.palette;
             palette.phase = (palette.phase + turns).rem_euclid(1.0);
             shade(&ghosts[g].values, &base.spend, &recipe, &palette)
         };
@@ -908,12 +1038,17 @@ pub fn run(spec: Spec) -> Result<Report, String> {
                 ghosts: out.ghosts.clone(),
                 changed: changed(&pixels, &plain),
                 struck,
+                settings: Output {
+                    opacity: Some(out.opacity.unwrap_or_else(|| out.style.opacity())),
+                    ..out.clone()
+                },
             });
         }
     }
     Ok(Report {
         schema: SCHEMA,
         base: reading,
+        mask: spec.mask.clone(),
         candidates,
         picks,
         outputs,
@@ -966,6 +1101,15 @@ mod tests {
         let values = vec![1.0, 2.0, f32::NAN];
         let d = detail(&lab, &values, ground, &Mask::default());
         assert_eq!(d, vec![0.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn a_faint_speck_is_structure_and_a_faint_gradient_is_not() {
+        // Strong detail; a faint textured speck; the same faint detail untextured.
+        let detail = vec![0.5, 0.2, 0.2, 0.05];
+        let grain = vec![0.0, 1.0, 0.0, 1.0];
+        let core = structure(&detail, &grain, &Mask::default());
+        assert_eq!(core, vec![1.0, 1.0, 0.0, 0.0]);
     }
 
     #[test]

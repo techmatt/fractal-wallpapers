@@ -9,9 +9,10 @@ echo '{"schema":1,"family":{"kind":"phoenix"},"resolution":[1920,1080],
   | engine/target/release/fractal-engine render
 ```
 
-Eleven subcommands. All but `render-link` and `modes` read one JSON spec and print a JSON
+Twelve subcommands. All but `render-link` and `modes` read one JSON spec and print a JSON
 report; `render`, `dump-field`, `recolor` and `render-link` write the picture,
-`expand`, `screen` and `tiles` write thumbnails or tiles, and `variants` its composites:
+`expand`, `screen` and `tiles` write thumbnails or tiles, and `variants` and `ghosts`
+their composites:
 
 ```
 render      a location and a coloring → a PNG
@@ -25,6 +26,7 @@ tiles       a plan of locations → training tiles, and a record of what was wri
 maxiter     widths → the iteration cap the depth policy gives each one
 render-link an explorer link and a size → the wallpaper, its link embedded
 variants    an experiment: one frame drawn N times along a parameter axis → composites
+ghosts      an experiment: a Julia base, nearby-c ghosts drawn in its empty ground
 ```
 
 `variants` (`src/variants.rs`) reads no mode, style or catalog and nothing reads it: its
@@ -49,6 +51,29 @@ frame's shift was a few rounding steps and the layer drew the lattice); `z0` ste
 one-sided and enters as `z0^d`, so even steps changed each pair more than the last (5%
 then 28% at `bold`) and its steps go as `k^(1/d)`; and a deep frame's `memory` axis can
 want an epsilon below `1e-13`, so the tuning ladder starts at `1e-16`.
+
+`ghosts` (`src/ghosts.rs`) is the second experiment: its base is a render spec (a Julia
+through one field coloring, no style) drawn exactly as `render` draws it, and its
+"ghosts" are the same Julia at nearby `c`, shaded through the base's own stretch
+(`coloring::Spend`), so they share its ground. A sample's detail is its OKLab distance
+from the flat ground; the base's structure, grown by a halo and feathered, is a mask no
+ghost crosses, so the base's pixels there are `render`'s bit for bit. With a `search`
+it scores candidate `c`s and picks a few greedily; with `outputs` it draws chosen
+ghosts behind the base, nearest first, in `dim`, `edges`, `glow` or `phase`. Its driver
+is `src/fractal_wallpapers/ghost_variants.py`. What 177 learned running it: measured on
+the base's ground, a far ghost's own ground moved and the whole frame read as detail,
+so a ghost's detail is read off its own ground, and only where textured (its plateaus
+drew as flat patches); unpenalised, the search chose `c`s a width or more away whose
+Julias fill the frame wall to wall, hence `excess_area`; picks bunched in one direction
+until `separation`; additive glow burnt light grounds white, so glow adds the ghost's
+signed step off the ground, softly clipped; and on a dusty Julia the distance estimate's
+zero line fills whole clusters, so `edges` draws the line a few pixels out. A faint speck
+under `core` was only partly masked, so a textured base sample past `speck` is structure
+too; a lower `core` instead cut three bases' ghosts along their grounds' gentle
+gradients, which `speck`'s texture test leaves as ground. By eye over
+thirty bases, one ghost in `dim` or `glow` read best; `glow` with two or three ghosts can
+stack into dark blots, and `phase` earns its place only where the palette's other half
+contrasts with the base.
 
 The pipeline is `spec → family → iterate → field → coloring → resample`, one module a stage
 (`src/lib.rs`). `src/spec.rs` documents the JSON; `FORMATS.md`'s *The render spec* lists

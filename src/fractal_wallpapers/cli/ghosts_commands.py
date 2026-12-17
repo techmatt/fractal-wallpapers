@@ -9,7 +9,7 @@ import os
 from fractal_wallpapers.cli.common import resolve_output
 
 #: Threads each engine pass takes unless the environment already says.
-THREADS = 6
+GHOST_THREADS = 6
 
 
 def ghosts(args: argparse.Namespace) -> int:
@@ -17,7 +17,7 @@ def ghosts(args: argparse.Namespace) -> int:
     from fractal_wallpapers import engine
     from fractal_wallpapers import ghost_variants as gv
 
-    os.environ.setdefault(engine.THREADS_ENV, str(THREADS))
+    os.environ.setdefault(engine.THREADS_ENV, str(GHOST_THREADS))
     log = lambda line: print(line, flush=True)  # noqa: E731
     if args.what == "screen":
         rows = gv.screen(resolve_output(args.out), args.base or None, log=log)

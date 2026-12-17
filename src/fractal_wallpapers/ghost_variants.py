@@ -27,7 +27,8 @@ takes the first `n`, the first nearest.
 
 **The styles** (`STYLES`): `dim` (the ghost pulled toward the ground and desaturated),
 `edges` (the ghost's outline from its distance estimate, a few pixels out), `glow` (its
-detail colour blurred and added) and `phase` (the same palette at a shifted phase).
+step off the ground blurred, thinned where dense, soft-clipped and added) and `phase`
+(the same palette at a shifted phase).
 With several ghosts each one further back keeps `falloff` of the one in front's
 opacity: a depth stack.
 
@@ -89,8 +90,9 @@ STYLES: dict[str, dict[str, Any]] = {
     "phase": {"style": "phase"},
 }
 #: A screened Julia is a candidate base when its falloff is this tight (the share of
-#: samples neither ground nor structure) and its empty ground in this band.
-SOFT_MAX = 0.06
+#: samples neither ground nor structure) and its empty ground in this band. 0.06 kept 60
+#: of the 2,777 published Julias; 0.10 (136) found as many good bases again.
+SOFT_MAX = 0.10
 EMPTY_BAND = (0.35, 0.85)
 #: The record's names in an output folder.
 RECORD = "ghosts.jsonl"
@@ -98,8 +100,39 @@ SEARCHES = "searches.jsonl"
 SCREENED = "screen.jsonl"
 #: Bases beside the seed: gallery keys (`gallery_julias`), chosen from the screen of every
 #: published gallery's Julia rows drawn in `smooth` (tight falloff, ground in the band),
-#: then by eye for structure beside open ground.
-GALLERY_BASES: tuple[str, ...] = ()
+#: then by eye for structure beside open ground: the thirty item 177 drew as finals.
+GALLERY_BASES: tuple[str, ...] = (
+    "a38595e2a65b2dbc",
+    "e696b870e1b70809",
+    "2faeb21fc4e2bee0",
+    "99dc1c2d79f955da",
+    "29e0b1cde8661861",
+    "06abe945a486b272",
+    "c904428b3e392ed7",
+    "9cf619afa4ee1a1d",
+    "0711b098c7cbca29",
+    "9b17b71e2f1602d5",
+    "d545e02b6e469fb0",
+    "889eaccdc9983bf9",
+    "99edc2bf1a68b839",
+    "70d34669beeb7a5c",
+    "f6e2146c3f234758",
+    "65048ba78bc6ecb6",
+    "fc29ee1577baf00b",
+    "f8ce85e13e0e664b",
+    "9b2b1525310d8926",
+    "b5980097d319470d",
+    "523d6b080cebb662",
+    "74a75c30aa03b214",
+    "d019208e990257cc",
+    "4001dfc7d1cf289f",
+    "998e630f522f34b6",
+    "dfd40165e5dc837d",
+    "b80d6e0eb20ea090",
+    "25dadd9ea1c3043c",
+    "72ede9cc0749dfb7",
+    "10a42bc19677c6ca",
+)
 
 
 class GhostsError(ValueError):
@@ -283,8 +316,10 @@ def draw(
                 "picture": Path(out["output"]).name,
                 "base": {k: v for k, v in base.items()},
                 "plain": plain.name,
+                "mode": "smooth",
                 "style": style,
-                "output": {k: v for k, v in out.items() if k != "output"},
+                "output": written["settings"],
+                "mask": report["mask"],
                 "count": n,
                 "ghosts": [
                     {k: p[k] for k in ("c", "r", "turn", "score", "marginal") if k in p}
