@@ -9,9 +9,9 @@ echo '{"schema":1,"family":{"kind":"phoenix"},"resolution":[1920,1080],
   | engine/target/release/fractal-engine render
 ```
 
-Ten subcommands. All but `render-link` and `modes` read one JSON spec and print a JSON
-report; `render`, `dump-field`, `recolor` and `render-link` write the picture, and
-`expand`, `screen` and `tiles` write thumbnails or tiles:
+Eleven subcommands. All but `render-link` and `modes` read one JSON spec and print a JSON
+report; `render`, `dump-field`, `recolor` and `render-link` write the picture,
+`expand`, `screen` and `tiles` write thumbnails or tiles, and `variants` its composites:
 
 ```
 render      a location and a coloring → a PNG
@@ -24,7 +24,17 @@ modes       the named colorings, as JSON
 tiles       a plan of locations → training tiles, and a record of what was written
 maxiter     widths → the iteration cap the depth policy gives each one
 render-link an explorer link and a size → the wallpaper, its link embedded
+variants    an experiment: one frame drawn N times along a parameter axis → composites
 ```
+
+`variants` (`src/variants.rs`) reads no mode, style or catalog and nothing reads it: its
+recurrence is `z^d + c + cubic·z³ + memory·z_prev` with a real `d`, iterated once per
+variant for the smooth count, a stripe average and a distance estimate together, then
+each output paints one of them across the variants by one operator. Its driver is
+`src/fractal_wallpapers/variant_composites.py`. Its cycle check is looser than the
+families' (`CYCLE`, a squared distance of at most `1e-18`, and a thousandth of a sample
+spacing on a finer frame): at `1e-24` a near-parabolic Julia basin ran every interior
+sample to the cap, 2.6x slower for the same interior share.
 
 The pipeline is `spec → family → iterate → field → coloring → resample`, one module a stage
 (`src/lib.rs`). `src/spec.rs` documents the JSON; `FORMATS.md`'s *The render spec* lists

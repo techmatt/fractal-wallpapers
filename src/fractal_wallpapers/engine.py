@@ -57,6 +57,7 @@ __all__ = [
     "screen",
     "tiles",
     "usage",
+    "variants",
 ]
 
 ENGINE_BINARY_NAME = "fractal-engine"
@@ -317,6 +318,16 @@ def usage(subcommand: str) -> str:
     if done.returncode != 0:
         raise RuntimeError(f"engine failed: {done.stderr.strip() or done.stdout.strip()}")
     return done.stdout
+
+
+def variants(spec: dict) -> dict:
+    """Draw one frame once per variant of a recurrence and write composites of them.
+
+    The experiment `variant_composites.py` drives (`engine/src/variants.rs`): the
+    report carries each variant's interior share, the escape-band change between
+    neighbours, a reading of each picture written, and any probed points' counts.
+    """
+    return run("variants", spec)
 
 
 def dump_field(spec: dict) -> dict:

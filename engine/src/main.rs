@@ -9,6 +9,7 @@
 //! fractal-engine tiles      [spec.json]   # one field per location → many crops
 //! fractal-engine home-view  [spec.json]   # a family → where it is framed by default
 //! fractal-engine maxiter    [spec.json]   # plane widths → the iteration cap policy
+//! fractal-engine variants   [spec.json]   # N nudged draws of a frame → composites
 //! fractal-engine modes                    # what the named colorings are
 //! fractal-engine render-link --link <URL|query> --size WxH [--ss N] [--out FILE] [--data DIR]
 //!                                         # an explorer link → the wallpaper, link embedded
@@ -40,7 +41,7 @@ use fractal_engine::{
     colormap::Colormap,
     dump, embed, expand, family, field, link, mode, resample, screen, spec,
     spec::{Location, MaxiterSpec, RecolorSpec, RenderSpec},
-    style, tiles,
+    style, tiles, variants,
 };
 
 /// What a render did, printed to stdout as one JSON object.
@@ -225,6 +226,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
         Some("tiles") => build_tiles(argument),
         Some("home-view") => home_view(argument),
         Some("maxiter") => maxiter_caps(argument),
+        Some("variants") => draw_variants(argument),
         Some("render-link") => render_link(&args[1..]),
         Some("modes") => print(
             &mode::CATALOG
@@ -273,6 +275,7 @@ usage: fractal-engine render     [SPEC.json]
        fractal-engine tiles      [SPEC.json]
        fractal-engine home-view  [SPEC.json]
        fractal-engine maxiter    [SPEC.json]
+       fractal-engine variants   [SPEC.json]
        fractal-engine modes
        fractal-engine render-link --link <URL|query> --size WxH [--ss N]
                                   [--out FILE.png|FILE.jpg] [--data DIR]
@@ -296,6 +299,9 @@ maxiter     The iteration cap the policy gives each of a list of plane widths.
             The cap decides what counts as interior, so it is part of what a
             picture *is*; this is how the other half of the project checks that
             two renders of one location were drawn at the same one.
+variants    An experiment: draw one frame once per variant of a recurrence
+            (z^d + c + cubic z^3 + memory z_prev, a real d allowed) and write
+            each requested composite of them; or probe parameter-plane points.
 modes       List the named colorings, as JSON.
 render-link Draw an explorer link — the whole URL or its query — at a size, and
             write it with the link embedded in its metadata. --ss defaults to 3.
@@ -460,6 +466,12 @@ fn maxiter_caps(spec_path: Option<&str>) -> Result<(), String> {
         widths: spec.widths,
         caps,
     })
+}
+
+fn draw_variants(spec_path: Option<&str>) -> Result<(), String> {
+    let spec: variants::Spec =
+        serde_json::from_str(&read_spec(spec_path)?).map_err(|e| format!("variants spec: {e}"))?;
+    print(&variants::run(&spec)?)
 }
 
 /// The one exception in the home table, stated where a caller will read it.

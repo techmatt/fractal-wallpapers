@@ -60,6 +60,12 @@
 //! embed        a finished file with its link written into its metadata
 //! ```
 //!
+//! One experiment sits apart from all of it, reading no mode, style or catalog:
+//!
+//! ```text
+//! variants     one frame drawn N times along a parameter axis, composited into one
+//! ```
+//!
 //! `deep` is the one stage that is not this crate's arithmetic: below the `f64` floor
 //! the field comes from `../perturbation`, the kernel the explorer's Deep tab compiles
 //! to wasm, behind the default `deep` feature, and goes back through [`coloring`] like
@@ -94,4 +100,5 @@ pub mod spec;
 pub mod stir;
 pub mod style;
 pub mod tiles;
+pub mod variants;
 pub mod viewport;
