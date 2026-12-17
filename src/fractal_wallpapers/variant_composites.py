@@ -1,42 +1,50 @@
 """Epsilon variant composites (`fractal-wallpapers variants`): an art experiment.
 
 Take a location from the final selection, keep its frame, draw `COUNT` variants of it
-nudged along one parameter axis, and composite them into one picture. The engine draws
-and composites every pixel (`fractal-engine variants`, `engine/src/variants.rs`); this
-module chooses the locations, the axes and the epsilons, and keeps the record. Nothing
-here is a style, a mode or a catalog entry, and nothing else reads it.
+nudged along one parameter axis, and lay what they disagree on over a crisp picture of
+the location itself. The engine draws and composites every pixel (`fractal-engine
+variants`, `engine/src/variants.rs` and its `detail` module); this module chooses the
+bases, the axes and the epsilons, and keeps the record. Nothing here is a style, a mode
+or a catalog entry, and nothing else reads it.
+
+**Round two** (item 176) never averages. The **base** is the location's own recurrence
+drawn once through its final-selection palette by its own smooth rank, a little too
+plain on purpose; no nudge moves it. A **detail operator** (`OPERATORS`) builds a layer
+only where the other variants differ from the base, and an **ink** (`INKS`) colours
+that layer over it, so a region where every variant agrees stays the base, pixel for
+pixel. (Round one, item 175, composited the variants themselves: dispersion, winner,
+exposure; its kept four still read as blurred, which is why.)
 
 **The recurrence** is `z ← z^d + c + cubic·z³ + memory·z_prev`, the families' own with
 two extra terms at zero and a real degree. **The axes** (`AXES`), each nudging one term:
 
-- `c_along`, `c_across` (a Julia location): `c` along the parameter set's boundary at
-  `c`, or across it, the direction read by probing a ring of points around `c`
-  (`boundary_normal`);
+- `c_across` (a Julia location): `c` across the parameter set's boundary at `c`, the
+  direction read by probing a ring of points around `c` (`boundary_normal`); `c_along`
+  is the same turned a quarter;
 - `z0` (a Mandelbrot location): the orbit's start, along the real axis;
-- `degree` (Mandelbrot): a real exponent near the integer one, on the principal branch,
-  so the cut's seams are part of the look;
-- `cubic` (both): the extra `eps·z³` term;
-- `memory` (both, this item's own axis): a Phoenix-style `eps·z_prev` term, the
-  orbit remembering its last step.
+- `degree` (both): a real exponent near the integer one, on the principal branch;
+- `memory` (both): a Phoenix-style `eps·z_prev` term, the orbit remembering its last step;
+- `cubic` (both): the extra `eps·z³` term.
 
-**Epsilon** is tuned per location and axis (`tune`): the neighbouring variants' escape
-band (the frame's joint smooth rank cut into sixteen bands, the interior one more) should
-differ on `TARGET_CHANGE` of the samples, found by bisection in `log eps` on a small
-frame. `loose` and `wide` are 3 and 10 times it (`SETTINGS`). The `COUNT` variants sit
-at `-2..2` steps of `eps`, centred on the location itself, but for `z0`, which sits at
-`0..4` (`ONE_SIDED`): under an even degree `±z0` give the same first step, so a centred
-row draws three pictures.
+`degree` and `memory` shift the count almost uniformly, so their offset level lines
+run parallel (hatching); `z0` and `c_across` move it unevenly, so their bands bend.
 
-**Modes and operators** (`MODES`, `OPERATORS`; the engine's docstring says what each
-does): every composite reads one mode across all its variants, never two, and the
-pairings in `SKIPS` are not drawn, each with its reason. `interior` is also skipped
-where no variant has interior to count (`INTERIOR_FLOOR`).
+**Epsilon** is small: each setting (`SETTINGS`) tunes its own so that one step changes
+the escape band (the base's own smooth rank cut into sixteen) on that share of the
+samples, read against the base on a small frame (`tune`, a ladder of epsilons drawn in
+one engine pass, then a finer one inside the bracket). `above` is one step past the
+range, drawn only where a combination needs it. The `COUNT` variants sit at `-2..2`
+steps of epsilon, the base in the middle, but for `z0`, which sits at `0..4`
+(`ONE_SIDED`): under an even degree `±z0` give the same first step. Its steps are
+spaced `k^(1/d)` (`reach`), so its neighbouring pairs change alike.
 
 **The record** is `composites.jsonl` in the output folder, a row per picture with the
-whole join: location, axis, direction, setting, epsilon, the variants as drawn, mode,
-operator and its parameters, resolution, and the engine's reading of the picture.
-`matrix` draws every location's axes at every setting small (`LOW`); `finals` redraws
-chosen keys at `FINAL`; `picker` writes the manifest Matt picks from, a row per picture.
+whole join: base, axis, direction, setting, epsilon, the variants as drawn, operator,
+mode, ink and their parameters, resolution, and the engine's reading of the picture,
+its base's, and the share of pixels the layer changed. `crisp` says the composite reads
+at least as sharp as its base. `matrix` draws every base's axes at every setting small
+(`LOW`); `finals` redraws chosen keys at `FINAL`; `picker` writes the manifest Matt picks
+from, a row per picture and one per base (`<base>__base`).
 """
 
 from __future__ import annotations
@@ -48,70 +56,235 @@ from typing import Any
 
 from fractal_wallpapers import engine, final_selection
 
-SCHEMA = 1
-#: Variants per composite, centred on the location.
+SCHEMA = 2
+#: Variants per composite, the base among them.
 COUNT = 5
-#: The share of samples whose escape band a step of epsilon should change. At 0.12
-#: (175's first trial) the change sat in the finest filaments and every composite read
-#: grey but for a ring at the basins: the structure itself has to move.
-TARGET_CHANGE = 0.30
-#: Each setting's epsilon, as a multiple of the tuned one. `wide` is past the prompt's
-#: two: on a deep Mandelbrot frame `cubic`, `degree` and `memory` shift the count almost
-#: uniformly, so at 3x the variants still read as one picture.
-SETTINGS = {"tuned": 1.0, "loose": 3.0, "wide": 10.0}
-#: A tuned epsilon reading under this share of the target ran to its bound.
-REACHED = 0.8
-#: The tuning frame: small, unsupersampled, and its iteration cap.
+#: Each setting's share of samples whose escape band one step of epsilon changes. Matt's
+#: round-two ruling: roughly 2-5% (round one tuned to 30%, and its keeps still blurred).
+SETTINGS = {"fine": 0.02, "bold": 0.05}
+#: One step past the range, for a combination that needs it; recorded as its own setting.
+ABOVE = {"above": 0.08}
+#: The tuning frame: small and unsupersampled.
 TUNE = (200, 125)
+#: The coarse ladder's epsilons, then how many the finer one holds inside the bracket.
+#: From 1e-16: at 1e-13, `memory` on four of 176's deep Mandelbrot frames (width ~1e-7)
+#: already changed 2-9% of the bands, so the ladder ran to its floor.
+LADDER = tuple(10.0**k for k in range(-16, 0))
+FINE_STEPS = 8
 #: The iteration cap, whatever the record's: the variants are drawn five at a time.
 MAXITER_CAP = 20000
 #: The matrix's size, and the finals'.
 LOW = ((320, 200), 2)
-#: ss2, not 3: five variants at 1280x800 ss3 ran about five minutes a pass (175).
 FINAL = ((1280, 800), 2)
-#: A location whose variants are this little interior draws no `interior` composite.
-INTERIOR_FLOOR = 0.005
-#: The record's name, in an output folder.
+#: The record's name, and the tuned epsilons', in an output folder.
 RECORD = "composites.jsonl"
+EPSILONS = "epsilons.jsonl"
+#: How many times the base walks its palette over its rank (folded back each time).
+BASE_CYCLES = 1.0
 
-MODES = ("smooth", "stripe", "edges")
-OPERATORS = ("dispersion", "contours", "interior", "winner", "exposure", "exposure_edges")
-#: Pairings not drawn, with why.
-SKIPS = {
-    ("stripe", "winner"): "stripe averages are not comparable across variants as an "
-    "ordering: the highest flips sample to sample, salt-and-pepper",
-    ("stripe", "interior"): "interior counts escapes alone; stripe would only shade the "
-    "exterior with texture the probability bands drown",
+#: The share of the frame, calmest first, a layer may strike (the engine's `calm`): at a
+#: small epsilon the filaments change chaotically, and a layer there reads as grit
+#: (176's pilot), so the detail is kept to the plain ground it is for.
+CALM = 0.7
+#: How hard a layer that fills its ground strikes: `interference` covers most of the calm
+#: ground, and at the line operators' 0.8 it buried the base (176's pilot).
+FILLING = 0.5
+#: The detail operators: a name, and the engine's operator, mode and parameters.
+#: `interference`'s cycles are fringes per typical shift (the engine scales them).
+OPERATORS: dict[str, tuple[str, str, dict[str, Any]]] = {
+    "stack": ("stack", "smooth", {"cycles": 24.0, "line": 1.0, "calm": CALM}),
+    "fringe": ("fringe", "smooth", {"cycles": 12.0, "calm": CALM}),
+    "interference": (
+        "interference",
+        "smooth",
+        {"cycles": 1.0, "calm": CALM, "strength": FILLING},
+    ),
+    "interference_fine": (
+        "interference",
+        "smooth",
+        {"cycles": 3.0, "calm": CALM, "strength": FILLING},
+    ),
+    "interference_stripe": (
+        "interference",
+        "stripe",
+        {"cycles": 1.0, "calm": CALM, "strength": FILLING},
+    ),
+    "edge_exposure": ("edge_exposure", "edges", {"line": 2.0}),
+    # Round B (176's spare time): the strongest operator's strengths and channels, the
+    # calm mask off, denser hatching, and two layers in one picture (`over`).
+    "interference_soft": (
+        "interference",
+        "smooth",
+        {"cycles": 1.0, "calm": CALM, "strength": 0.3},
+    ),
+    "interference_bold": (
+        "interference",
+        "smooth",
+        {"cycles": 1.0, "calm": CALM, "strength": 0.8},
+    ),
+    "interference_open": ("interference", "smooth", {"cycles": 1.0, "strength": FILLING}),
+    "interference_edges": (
+        "interference",
+        "edges",
+        {"cycles": 1.0, "calm": CALM, "strength": FILLING},
+    ),
+    "stack_dense": ("stack", "smooth", {"cycles": 48.0, "line": 1.0, "calm": CALM}),
+    "engraved_satin": (
+        "interference",
+        "smooth",
+        {
+            "cycles": 1.0,
+            "calm": CALM,
+            "strength": FILLING,
+            "over": [
+                {
+                    "operator": "stack",
+                    "mode": "smooth",
+                    "cycles": 24.0,
+                    "ink": "colour",
+                    "ink_colour": [0.98, 0.95, 0.86],
+                    "strength": 0.8,
+                    "calm": CALM,
+                },
+            ],
+        },
+    ),
+    # Round C: round B's gold contours over the satin.
+    "gilded_satin": (
+        "interference",
+        "smooth",
+        {
+            "cycles": 1.0,
+            "calm": CALM,
+            "strength": FILLING,
+            "over": [
+                {
+                    "operator": "stack",
+                    "mode": "smooth",
+                    "cycles": 24.0,
+                    "ink": "colour",
+                    "ink_colour": [0.96, 0.80, 0.42],
+                    "strength": 0.8,
+                    "calm": CALM,
+                },
+            ],
+        },
+    ),
 }
-#: Each operator's parameters per mode, handed to the engine as written.
-PARAMETERS: dict[str, dict[str, dict[str, Any]]] = {
-    "dispersion": {"smooth": {"cycles": 5.0}, "stripe": {}, "edges": {"line": 0.5}},
-    "contours": {"smooth": {"cycles": 10.0}, "stripe": {"cycles": 3.0}, "edges": {"line": 0.3}},
-    "interior": {"smooth": {"cycles": 3.0}, "edges": {"line": 2.0}},
-    "winner": {"smooth": {"cycles": 3.0}, "edges": {"lowest": True, "line": 2.0}},
-    "exposure": {"smooth": {"cycles": 2.0}, "stripe": {}, "edges": {"line": 2.0}},
-    "exposure_edges": {"smooth": {"cycles": 4.0}, "stripe": {}, "edges": {"line": 1.0}},
+#: The inks: how the layer is coloured. `colour` is its own (a warm white); `darken`
+#: and `lighten` shade the base's own palette; `shift` steps along it; `hues` screens
+#: each variant's hue over it; `gold` and `ink` are two more colours of its own (round B);
+#: `mirror` takes the base palette's colour from its other end (round C); `relief` lights
+#: the layer as a height field, its folds embossed (round D).
+INKS: dict[str, dict[str, Any]] = {
+    "colour": {"ink": "colour", "ink_colour": [0.98, 0.95, 0.86]},
+    "darken": {"ink": "darken"},
+    "lighten": {"ink": "lighten"},
+    "shift": {"ink": "shift"},
+    "mirror": {"ink": "mirror"},
+    "relief": {"ink": "relief"},
+    "hues": {"ink": "hues"},
+    "gold": {"ink": "colour", "ink_colour": [0.96, 0.80, 0.42]},
+    "ink": {"ink": "colour", "ink_colour": [0.04, 0.04, 0.08]},
 }
-#: The axes each kind of location is nudged along.
+#: The axes each kind of location is nudged along, leads first.
 AXES = {
-    "dynamical": ("c_along", "c_across", "cubic", "memory"),
-    "parameter": ("z0", "degree", "cubic", "memory"),
+    "dynamical": ("c_across", "degree", "memory"),
+    "parameter": ("z0", "degree", "memory"),
+}
+#: Every axis `variants` knows, the drawn ones and the spares.
+KNOWN_AXES = ("c_across", "c_along", "z0", "degree", "memory", "cubic")
+#: The axes a plane can move: `c` is the pixel on the parameter plane and `z0` on the
+#: dynamical one, so neither nudges there.
+PLANE_AXES = {
+    "dynamical": ("c_across", "c_along", "degree", "memory", "cubic"),
+    "parameter": ("z0", "degree", "memory", "cubic"),
 }
 #: Axes whose variants run one way from the location rather than centred on it.
 ONE_SIDED = ("z0",)
-#: The locations: a name, the final selection's picture it is the frame of, and the
-#: colormap `interior` and the exposures read. Chosen by eye from the whole selection
-#: (item 175) for clear structure beside smooth basins, two of each kind first.
-LOCATIONS: dict[str, tuple[str, str]] = {
-    "julia_basin": ("bronze_packing__Midnight_Cobalt__bm_t04.png", "Cobalt Furnace Ultra"),
-    "julia_plume": ("plume_wash__Orchid_Furnace__plume_orchid__121.png", "Orchid Furnace"),
-    "mandel_webs4": ("copper_webs__council__webs_council__000.png", "Amber Signal"),
-    "mandel_webs2": ("copper_webs__A__webs_A__022.png", "Chalcedony"),
-    "julia_paper": ("paper_layers__Cobalt_Furnace__paper__040.png", "Aurora Curtain"),
-    "mandel_grain4": ("grain_fans__Cobalt_Furnace__grain__204_after.png", "Cobalt Furnace Ultra"),
+#: The bases: a name and the final-selection picture whose frame and palette it takes.
+#: Chosen (item 176) from the 121 non-phoenix frames by the plain base's flat share (the
+#: engine's `flat` reading, the top 48) and then by eye, for smooth ground beside
+#: structure and for spread of palette and plane; the last three on each plane are round
+#: one's (item 175) kept locations.
+BASES: dict[str, str] = {
+    "spark_aqua": "flame_wisp_spark__Aquamarine_Sea__flame_wisp_spark__049.png",
+    "veils_coral": "soft_veils__Coral_Flame__veils_coral__023.png",
+    "veils_verdigris": "soft_veils__Verdigris_Foam__veils_verdigris__035.png",
+    "star_f": "veil_star__F__star_F__016.png",
+    "mosaic_chalcedony": "tri_mosaic__Chalcedony__mosaic_council__001.png",
+    "dew_amber": "dew_bloom__Amber_Signal__dew_orchid__018.png",
+    "plumes_midnight": "feather_plumes__Midnight_Cobalt__plumes_midnight__020.png",
+    "storm_coral": "storm_clouds__Coral_Flame__storm_coral__022.png",
+    "plumes_gold": "feather_plumes__gold__plumes_gold__022.png",
+    "shards_mardeline": "veil_shards__mardeline__shards_mardeline__019.png",
+    "plume_orchid": "plume_wash__Orchid_Furnace__plume_orchid__121.png",
+    "paper_cobalt": "paper_layers__Cobalt_Furnace__paper__040.png",
+    "netted_midnight": "netted_leaves__Midnight_Cobalt__netted_midnight__012.png",
+    "webs_orchid": "copper_webs__Orchid_Furnace__webs_orchid__004.png",
+    "layers_verdigris": "paper_layers__Verdigris_Foam__layers_verdigris__027.png",
+    "frost_fv": "frost_stipple__Verdigris_Foam__fv_t04.png",
+    "frost_orchid": "flame_wisp_frost__Orchid_Furnace__frost_orchid__013.png",
+    "frost_midnight": "flame_wisp_frost__Midnight_Cobalt__frost_midnight__007.png",
+    "grain_cobalt": "grain_fans__Cobalt_Furnace__grain__204_after.png",
+    "webs_council": "copper_webs__council__webs_council__000.png",
+    # A second pass down the same flat ranking (ranks 21-60), drawn with the operators and
+    # inks the first twenty settled on.
+    "veils_orchid": "soft_veils__Orchid_Furnace__orchid__055.png",
+    "dew_aqua": "dew_bloom__Aquamarine_Sea__dc_t28.png",
+    "fans_aqua": "grain_fans__Aquamarine_Sea__fans_verdigris__013.png",
+    "plumes_cyan": "feather_plumes__High_Cyan,_Low_Gold__feather_plumes__042.png",
+    "stipple_midnight": "frost_stipple__Midnight_Cobalt__midnight__026.png",
+    "frost_fv_deep": "frost_stipple__Verdigris_Foam__fv_t28.png",
+    "plumes_cobalt": "feather_plumes__Midnight_Cobalt__plumes_midnight__021.png",
+    "dew_verdigris": "dew_bloom__Verdigris_Foam__verdigris__279.png",
+    "frost_gold": "flame_wisp_frost__Gold_Moss__frost_F__006.png",
+    "dew_coral": "dew_bloom__Coral_Flame__dc_t11.png",
+    "packing_midnight": "bronze_packing__Midnight_Cobalt__bm_t04.png",
+    "mosaic_orchid": "tri_mosaic__Orchid_Furnace__tri_mosaic__025.png",
+    "netted_cobalt": "netted_leaves__Midnight_Cobalt__netted_midnight__010.png",
+    "shards_coral": "veil_shards__Coral_Flame__shards_coral__007.png",
 }
-#: The matrix's default: the first four (two of each); the rest are spare-time extras.
-DEFAULT = ("julia_basin", "julia_plume", "mandel_webs4", "mandel_webs2")
+#: New bases: high-ranked locations of the default published gallery (`gallery`), none in
+#: the final selection, each drawn in a final-selection picture's palette: a name, the
+#: gallery row's key, and that picture. Chosen as `BASES` were, by the plain base's flat
+#: share among the top-ranked rows and then by eye.
+GALLERY_BASES: dict[str, tuple[str, str]] = {
+    "g_bubbles": ("b6bfddcec3bc4ea4", "copper_webs__Azure_Ember__copper_webs__082.png"),
+    "g_eye": ("4f1df14e88351d52", "copper_webs__Rose_Furnace__md_copper__045.png"),
+    "g_quartic": ("92ba51bb458bfb31", "bronze_packing__Gold_Moss__bm_t23.png"),
+    "g_lace": ("7e312206457ba5b2", "frost_stipple__Ember_Lantern__co_frost__054.png"),
+    "g_seahorse": ("c89e77a38ac9f883", "copper_webs__Scarlet_Lantern__md_copper__059.png"),
+    "g_valley": ("1091f629102bbabe", "feather_plumes__Violet_Prism__feather_coral__011.png"),
+    "g_minibrot": ("2fa12527ee1742eb", "bronze_packing__Mint_Coal__bm_t31.png"),
+    "g_chain": ("a38595e2a65b2dbc", "bronze_packing__High_Cyan,_Low_Gold__bronze_gold__010.png"),
+    "g_cross": ("1a6b9f23e0c9f86c", "bronze_packing__Aquamarine_Sea__bm_t09.png"),
+    "g_ribbon": ("eaa10a8b2c096c01", "copper_webs__A__webs_A__022.png"),
+    "g_drift": ("83564e56a26ff076", "bronze_packing__Midnight_Cobalt__bm_t02.png"),
+    "g_arms": ("fb26e820a8653968", "dew_bloom__Coral_Flame__dc_t11.png"),
+    "g_star": ("6c4cf96779a825e6", "copper_webs__Chalcedony__copper_webs__069.png"),
+    "g_frame": ("c7973abc7b031aca", "grain_fans__Cobalt_Furnace__grain__046.png"),
+    "g_tri": ("fc8c049a25ff3d42", "molten_flow__F__f_molten__102.png"),
+    "g_quiet": ("e6ccd4034318ef26", "dew_bloom__gold__dew_gold__016.png"),
+    "g_wheel": ("8aa08541fd0196b2", "flame_wisp_frost__mardeline__frost_mardeline__004.png"),
+    "g_loops": ("738b735264743810", "copper_webs__council__webs_council__000.png"),
+    "g_twins": ("8b4e75f1529dff4e", "copper_webs__Verdigris_Foam__copper_verdigris__009.png"),
+    "g_garden": ("d8fd4eba7711718a", "copper_webs__Orchid_Furnace__webs_orchid__004.png"),
+    # A second pass down the same ranking, each in a palette no base had yet.
+    "g_islands": ("e696b870e1b70809", "veil_star__A__star_A__021.png"),
+    "g_drifts3": ("dbcc5ed2d292bb28", "pour_cells__gold__pour_gold__021.png"),
+    "g_cells": ("49af35c133145bff", "molten_flow__Orchid_Furnace__molten_orchid__000.png"),
+    "g_coral3": ("c8f1fd601d125c46", "storm_clouds__Rose_Furnace__storm_midnight__014.png"),
+    "g_fan": ("d205ab497685654d", "light_shafts__Verdigris_Foam__light_shafts__024.png"),
+    "g_beads": ("17e354d3a344983c", "paper_layers__Coral_Flame__layers_coral__013.png"),
+    "g_quad": ("153eb173aebe2b5b", "pour_cells__Cobalt_Furnace__pour_cells__067.png"),
+    "g_spokes": ("ebbe56ff4aa89454", "veil_shards__Violet_Prism__shards_orchid__007.png"),
+    "g_lens": ("34419174615355fe", "grain_fans__gold__grain_gold__008.png"),
+    "g_pent": ("663691a649d387c4", "storm_clouds__Scarlet_Lantern__storm_clouds__006.png"),
+    "g_rays": ("0eb454deb04006d0", "tri_mosaic__F__mosaic_F__016.png"),
+    "g_loop4": ("8536662ccfd72a6b", "veil_star__Ember_Lantern__co_veil__011.png"),
+    "g_whorl": ("9617b2469fdfc586", "molten_flow__Azure_Ember__molten_flow__033.png"),
+}
 
 
 class VariantsError(ValueError):
@@ -125,12 +298,13 @@ def selection() -> dict[str, dict[str, Any]]:
     return {row["picture"]: row for row in rows}
 
 
-def location(name: str, picture: str, colormap: str, rows=None) -> dict[str, Any]:
-    """One location, read off its final-selection row."""
+def location(name: str, picture: str, rows=None) -> dict[str, Any]:
+    """One base, read off its final-selection row: frame, recurrence and palette."""
     rows = selection() if rows is None else rows
     if picture not in rows:
         raise VariantsError(f"{picture}: not in the final selection")
-    record = rows[picture]["location"]
+    row = rows[picture]
+    record = row["location"]
     family, view = record["family"], record["viewport"]
     kind = family["kind"]
     if kind not in ("julia", "mandelbrot", "multibrot"):
@@ -144,21 +318,68 @@ def location(name: str, picture: str, colormap: str, rows=None) -> dict[str, Any
         "center": [float(view["center_re"]), float(view["center_im"])],
         "width": float(view["width"]),
         "maxiter": min(int(record.get("maxiter") or MAXITER_CAP), MAXITER_CAP),
-        "colormap": colormap,
+        "colormap": row["colormap"],
+        "colormap_dir": str(final_selection.root() / "maps" / Path(picture).stem),
+    }
+
+
+def gallery() -> dict[str, dict[str, Any]]:
+    """The default published gallery's rows (`tentative.DEFAULT`), by key."""
+    from fractal_wallpapers.curation import tentative
+
+    path = tentative.gallery_dir(tentative.DEFAULT) / "gallery.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+    return {row["key"]: row for row in rows}
+
+
+def gallery_location(name: str, key: str, palette: str, rows=None, chosen=None) -> dict:
+    """A base from a gallery row's location, drawn in a final-selection picture's palette.
+
+    The row's `location` is `[partition, degree, [c], centre re, centre im, width]`; its
+    iteration cap is the engine's policy for the width (`engine.maxiter_for`)."""
+    rows = gallery() if rows is None else rows
+    chosen = selection() if chosen is None else chosen
+    if key not in rows:
+        raise VariantsError(f"{key}: not in the default gallery")
+    if palette not in chosen:
+        raise VariantsError(f"{palette}: not in the final selection")
+    partition, degree, cs, re, im, width = json.loads(rows[key]["location"])
+    family = partition.split(":")[-1]
+    if partition.startswith("phoenix") or not family.startswith(("mandelbrot", "multibrot")):
+        raise VariantsError(f"{key}: a {partition} location has no axis here")
+    plane = "dynamical" if partition.startswith("julia:") else "parameter"
+    return {
+        "name": name,
+        "picture": f"gallery:{key}",
+        "plane": plane,
+        "degree": float(degree),
+        "c": [float(x) for x in cs[0]] if plane == "dynamical" else [0.0, 0.0],
+        "center": [float(re), float(im)],
+        "width": float(width),
+        "maxiter": min(engine.maxiter_for([width])[0], MAXITER_CAP),
+        "colormap": chosen[palette]["colormap"],
+        "colormap_dir": str(final_selection.root() / "maps" / Path(palette).stem),
     }
 
 
 def locations(names=None) -> list[dict[str, Any]]:
-    """The named locations (`DEFAULT` when none are named)."""
-    rows = selection()
-    chosen = list(DEFAULT) if names is None else list(names)
+    """The named bases (every one of `BASES` and `GALLERY_BASES` when none are named)."""
+    known = [*BASES, *GALLERY_BASES]
+    chosen = known if names is None else list(names)
     for name in chosen:
-        if name not in LOCATIONS:
-            raise VariantsError(f"{name}: not a location here ({', '.join(LOCATIONS)})")
-    return [location(name, *LOCATIONS[name], rows=rows) for name in chosen]
+        if name not in known:
+            raise VariantsError(f"{name}: not a base here ({', '.join(known)})")
+    rows = selection()
+    drawn_from = gallery() if any(name in GALLERY_BASES for name in chosen) else {}
+    return [
+        location(name, BASES[name], rows=rows)
+        if name in BASES
+        else gallery_location(name, *GALLERY_BASES[name], rows=drawn_from, chosen=rows)
+        for name in chosen
+    ]
 
 
-def base(loc: dict[str, Any]) -> dict[str, Any]:
+def recurrence(loc: dict[str, Any]) -> dict[str, Any]:
     """The location's own recurrence."""
     return {"plane": loc["plane"], "c": loc["c"], "degree": loc["degree"]}
 
@@ -171,7 +392,7 @@ def boundary_normal(loc: dict[str, Any]) -> list[float]:
     the escapers'. A ring that never mixes reads the smooth count's slope instead.
     """
     cx, cy = loc["c"]
-    recurrence = {"plane": "parameter", "degree": loc["degree"]}
+    plane = {"plane": "parameter", "degree": loc["degree"]}
     radius, ring = 1e-6, 48
     last = None
     while radius < 0.5:
@@ -183,7 +404,7 @@ def boundary_normal(loc: dict[str, Any]) -> list[float]:
             for k in range(ring)
         ]
         counts = engine.variants(
-            {"probe": {"recurrence": recurrence, "points": points, "maxiter": 5000}}
+            {"probe": {"recurrence": plane, "points": points, "maxiter": 5000}}
         )["probe"]
         outside = [p for p, m in zip(points, counts, strict=True) if m is not None]
         inside = [p for p, m in zip(points, counts, strict=True) if m is None]
@@ -221,24 +442,47 @@ def direction(loc: dict[str, Any], axis: str, normal=None) -> list[float] | None
     return [1.0, 0.0]
 
 
+def steps_of(axis: str) -> range:
+    """The variants' steps of epsilon: `-2..2`, or `0..4` one-sided."""
+    if axis in ONE_SIDED:
+        return range(COUNT)
+    return range(-(COUNT // 2), COUNT // 2 + 1)
+
+
+def reach(axis: str, k: float, degree: float) -> float:
+    """How many epsilons step `k` sits from the base.
+
+    `k` everywhere but one-sided `z0`, which sits at `k^(1/d)`: the start enters the
+    orbit as `z0^d` (its first step is `z0^d + c`), so even steps would move it as `k^d`
+    and each neighbouring pair would change more of the frame than the last (item 176
+    measured 5% then 28% at `bold`); at `k^(1/d)` the first step moves by `k·eps^d`, one
+    even stride a pair."""
+    if axis in ONE_SIDED:
+        return k ** (1.0 / degree) if k > 0 else 0.0
+    return k
+
+
+def base_index(axis: str) -> int:
+    """Which of the variants is the location itself (step zero)."""
+    return list(steps_of(axis)).index(0)
+
+
 def variants(loc: dict[str, Any], axis: str, eps: float, way, steps=None) -> list[dict[str, Any]]:
-    """The recurrences at `steps` (default `-2..2`, `0..4` one-sided) multiples of `eps`."""
-    if steps is None:
-        steps = range(COUNT) if axis in ONE_SIDED else range(-(COUNT // 2), COUNT // 2 + 1)
+    """The recurrences at `steps` (default `steps_of(axis)`) multiples of `eps`."""
+    if axis not in KNOWN_AXES:
+        raise VariantsError(f"{axis}: not an axis ({', '.join(KNOWN_AXES)})")
     drawn = []
-    for k in steps:
-        r = base(loc)
-        offset = k * eps
+    for k in steps_of(axis) if steps is None else steps:
+        r = recurrence(loc)
+        offset = reach(axis, k, loc["degree"]) * eps
         if axis == "degree":
             r["degree"] = loc["degree"] + offset
         else:
             moved = [offset * way[0], offset * way[1]]
             if axis in ("c_along", "c_across"):
                 r["c"] = [loc["c"][0] + moved[0], loc["c"][1] + moved[1]]
-            elif axis in ("z0", "cubic", "memory"):
-                r[axis] = moved
             else:
-                raise VariantsError(f"{axis}: not an axis")
+                r[axis] = moved
         drawn.append(r)
     return drawn
 
@@ -253,47 +497,60 @@ def frame(loc: dict[str, Any], size, supersample: int) -> dict[str, Any]:
     }
 
 
-def change(loc: dict[str, Any], axis: str, eps: float, way) -> float:
-    """The mean escape-band change between neighbours at `eps`, on the tuning frame."""
-    report = engine.variants(
-        {
-            "frame": frame(loc, TUNE, 1),
-            "variants": variants(
-                loc, axis, eps, way, steps=(0, 1, 2) if axis in ONE_SIDED else (-1, 0, 1)
-            ),
-        }
-    )
-    pairs = report["neighbour_change"]
-    return sum(pairs) / len(pairs)
+def ladder(loc: dict[str, Any], axis: str, way, epsilons) -> list[float]:
+    """Each epsilon's band change against the base, one step out, in one engine pass."""
+    drawn = [recurrence(loc)] + [variants(loc, axis, e, way, steps=(1,))[0] for e in epsilons]
+    report = engine.variants({"frame": frame(loc, TUNE, 1), "variants": drawn, "base": 0})
+    return report["base_change"][1:]
 
 
-def tune(loc: dict[str, Any], axis: str, way, target: float = TARGET_CHANGE, rounds=18):
-    """The epsilon whose step changes `target` of the samples' bands, and what it read."""
-    lo, hi = math.log(1e-13), math.log(0.5)
-    reading = None
-    for _ in range(rounds):
-        mid = (lo + hi) / 2
-        reading = change(loc, axis, math.exp(mid), way)
-        if reading < target:
-            lo = mid
-        else:
-            hi = mid
-    eps = math.exp((lo + hi) / 2)
-    return eps, change(loc, axis, eps, way) if reading is not None else None
+def crossing(epsilons, readings, target: float) -> tuple[int, int] | None:
+    """The first pair of neighbouring rungs whose readings bracket `target`."""
+    for i in range(len(epsilons) - 1):
+        if readings[i] < target <= readings[i + 1]:
+            return i, i + 1
+    return None
 
 
-def pairings(interior: bool = True) -> list[tuple[str, str]]:
-    """Every (mode, operator) drawn: the matrix less `SKIPS` (and `interior` if none)."""
-    return [
-        (mode, operator)
-        for operator in OPERATORS
-        for mode in MODES
-        if (mode, operator) not in SKIPS and (interior or operator != "interior")
-    ]
+def tune(loc: dict[str, Any], axis: str, way, target: float) -> tuple[float, float, bool]:
+    """The epsilon one step of which changes `target` of the bands; what it read; reached.
+
+    A coarse ladder (`LADDER`) brackets the target, a finer one inside the bracket
+    narrows it, and the epsilon is read off between its two rungs, in log epsilon."""
+    coarse = list(LADDER)
+    readings = ladder(loc, axis, way, coarse)
+    if readings[0] >= target:
+        return coarse[0], readings[0], False
+    found = crossing(coarse, readings, target)
+    if found is None:
+        return coarse[-1], readings[-1], False
+    lo, hi = coarse[found[0]], coarse[found[1]]
+    ratio = (hi / lo) ** (1.0 / (FINE_STEPS + 1))
+    fine = [lo * ratio**k for k in range(FINE_STEPS + 2)]
+    inner = [readings[found[0]]] + ladder(loc, axis, way, fine[1:-1]) + [readings[found[1]]]
+    found = crossing(fine, inner, target) or found
+    a, b = found
+    span = inner[b] - inner[a]
+    share = (target - inner[a]) / span if span > 0 else 0.5
+    eps = math.exp(math.log(fine[a]) + share * (math.log(fine[b]) - math.log(fine[a])))
+    return eps, inner[a] + share * span, True
 
 
-def key_of(loc: str, axis: str, setting: str, mode: str, operator: str) -> str:
-    return f"{loc}__{axis}__{setting}__{mode}__{operator}"
+def key_of(base: str, axis: str, setting: str, operator: str, ink: str) -> str:
+    return f"{base}__{axis}__{setting}__{operator}__{ink}"
+
+
+def base_key(base: str) -> str:
+    return f"{base}__base"
+
+
+def output(loc: dict[str, Any], operator: str, ink: str, path: Path) -> dict[str, Any]:
+    """One engine output: a detail operator under an ink (or the base, `operator` None)."""
+    common = {"colormap": loc["colormap"], "base_cycles": BASE_CYCLES, "output": str(path)}
+    if operator is None:
+        return {"mode": "smooth", "operator": "base", **common}
+    kind, mode, parameters = OPERATORS[operator]
+    return {"mode": mode, "operator": kind, **parameters, **INKS[ink], **common}
 
 
 def draw_group(
@@ -308,142 +565,161 @@ def draw_group(
     supersample: int,
     suffix: str,
 ) -> list[dict[str, Any]]:
-    """One engine pass: every pairing for one location, axis and setting. The rows."""
+    """One engine pass: the base and each (operator, ink) for one base, axis and setting.
+
+    The rows, the base's first (written again by every pass; it is the same picture)."""
     drawn = variants(loc, axis, eps, way)
-    outputs = []
-    for mode, operator in pairs:
-        key = key_of(loc["name"], axis, setting, mode, operator)
-        outputs.append(
-            {
-                "mode": mode,
-                "operator": operator,
-                **PARAMETERS[operator][mode],
-                **({"colormap": loc["colormap"]} if operator in _MAPPED else {}),
-                "output": str(folder / f"{key}{suffix}"),
-            }
-        )
+    plain = folder / f"{base_key(loc['name'])}{suffix}"
+    outputs = [output(loc, None, "", plain)]
+    keys = [base_key(loc["name"])]
+    for operator, ink in pairs:
+        key = key_of(loc["name"], axis, setting, operator, ink)
+        outputs.append(output(loc, operator, ink, folder / f"{key}{suffix}"))
+        keys.append(key)
     report = engine.variants(
-        {"frame": frame(loc, size, supersample), "variants": drawn, "outputs": outputs}
+        {
+            "frame": frame(loc, size, supersample),
+            "variants": drawn,
+            "base": base_index(axis),
+            "colormap_dir": loc["colormap_dir"],
+            "outputs": outputs,
+        }
     )
+    under = report["outputs"][0]["reading"]
     rows = []
-    for out, written in zip(outputs, report["outputs"], strict=True):
-        key = Path(out["output"]).stem
-        rows.append(
-            {
-                "schema": SCHEMA,
-                "key": key,
-                "picture": Path(out["output"]).name,
-                "location": {k: loc[k] for k in loc if k != "colormap"},
-                "axis": axis,
-                "direction": way,
-                "setting": setting,
-                "epsilon": eps,
-                "count": COUNT,
-                "variants": drawn,
-                "mode": out["mode"],
-                "operator": out["operator"],
-                "parameters": PARAMETERS[out["operator"]][out["mode"]],
-                "colormap": out.get("colormap"),
-                "resolution": list(size),
-                "supersample": supersample,
-                "interior_fraction": report["interior_fraction"],
-                "neighbour_change": report["neighbour_change"],
-                "reading": written["reading"],
-                "seconds": report["seconds"],
-            }
-        )
+    for key, (operator, ink), out, written in zip(
+        keys, [(None, None), *pairs], outputs, report["outputs"], strict=True
+    ):
+        row = {
+            "schema": SCHEMA,
+            "key": key,
+            "picture": Path(out["output"]).name,
+            "location": {k: loc[k] for k in loc if k != "colormap_dir"},
+            "resolution": list(size),
+            "supersample": supersample,
+            "reading": written["reading"],
+        }
+        if operator is not None:
+            row.update(
+                {
+                    "axis": axis,
+                    "direction": way,
+                    "setting": setting,
+                    "epsilon": eps,
+                    "count": COUNT,
+                    "base": base_index(axis),
+                    "variants": drawn,
+                    "operator": operator,
+                    "ink": ink,
+                    "output": {k: v for k, v in out.items() if k != "output"},
+                    "interior_fraction": report["interior_fraction"],
+                    "neighbour_change": report["neighbour_change"],
+                    "base_change": report["base_change"],
+                    "changed": written["changed"],
+                    "base_sharpness": under["sharpness"],
+                    "crisp": written["reading"]["sharpness"] >= under["sharpness"],
+                    "seconds": report["seconds"],
+                }
+            )
+        rows.append(row)
     return rows
 
 
-_MAPPED = ("interior", "exposure", "exposure_edges")
-
-
-def append(rows: list[dict[str, Any]], folder: Path) -> None:
+def append(rows: list[dict[str, Any]], folder: Path, name: str = RECORD) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    with (folder / RECORD).open("a", encoding="utf-8", newline="\n") as handle:
+    with (folder / name).open("a", encoding="utf-8", newline="\n") as handle:
         for row in rows:
             handle.write(json.dumps(row) + "\n")
 
 
-def read(folder: Path) -> dict[str, dict[str, Any]]:
+def read(folder: Path, name: str = RECORD) -> dict[str, dict[str, Any]]:
     """A folder's record, by key (a later row for a key wins)."""
-    path = folder / RECORD
+    path = folder / name
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
     return {row["key"]: row for row in rows}
 
 
-def matrix(names, folder: Path, axes=None, log=print) -> list[dict[str, Any]]:
-    """Tune and draw every axis (or the named ones) of each location at each setting, small.
+def every_pair(operators=None, inks=None) -> list[tuple[str, str]]:
+    """Every (operator, ink) drawn, the named ones only when named; a name neither table
+    knows is refused, never dropped."""
+    unknown = [o for o in operators or () if o not in OPERATORS]
+    unknown += [i for i in inks or () if i not in INKS]
+    if unknown:
+        raise VariantsError(f"not an operator or ink: {', '.join(unknown)}")
+    return [(operator, ink) for operator in (operators or OPERATORS) for ink in (inks or INKS)]
+
+
+def matrix(
+    names, folder: Path, axes=None, settings=None, operators=None, inks=None, log=print
+) -> list[dict[str, Any]]:
+    """Tune and draw each base's axes (or the named ones) at each setting, small.
 
     Rows append to the folder's record, so a redrawn group's rows replace the old ones
-    on read."""
+    on read; the tuned epsilons append to its `EPSILONS`."""
+    targets = {**SETTINGS, **ABOVE}
+    chosen = list(settings or SETTINGS)
+    unknown = [s for s in chosen if s not in targets]
+    if unknown:
+        raise VariantsError(f"not a setting: {', '.join(unknown)} ({', '.join(targets)})")
+    pairs = every_pair(operators, inks)
+    strange = [a for a in axes or () if a not in KNOWN_AXES]
+    if strange:
+        raise VariantsError(f"not an axis: {', '.join(strange)} ({', '.join(KNOWN_AXES)})")
     rows: list[dict[str, Any]] = []
-    tuned_path = folder / "epsilons.jsonl"
     folder.mkdir(parents=True, exist_ok=True)
     for loc in locations(names):
         normal = boundary_normal(loc) if loc["plane"] == "dynamical" else None
-        for axis in AXES[loc["plane"]]:
-            if axes and axis not in axes:
-                continue
+        named = axes or AXES[loc["plane"]]
+        for axis in [a for a in named if a in PLANE_AXES[loc["plane"]]]:
             way = direction(loc, axis, normal)
-            eps, read_change = tune(loc, axis, way)
-            if read_change < TARGET_CHANGE * REACHED:
-                log(
-                    f"{loc['name']} {axis}: eps ran to its bound ({eps:.3g}), change only "
-                    f"{read_change:.3f}; drawn anyway, flagged in the epsilons record"
-                )
-            with tuned_path.open("a", encoding="utf-8", newline="\n") as handle:
-                handle.write(
-                    json.dumps(
+            for setting in chosen:
+                eps, reading, reached = tune(loc, axis, way, targets[setting])
+                append(
+                    [
                         {
                             "schema": SCHEMA,
+                            "key": f"{loc['name']}__{axis}__{setting}",
                             "location": loc["name"],
                             "axis": axis,
+                            "setting": setting,
                             "direction": way,
                             "epsilon": eps,
-                            "change": read_change,
-                            "target": TARGET_CHANGE,
-                            "reached": read_change >= TARGET_CHANGE * REACHED,
+                            "change": reading,
+                            "target": targets[setting],
+                            "reached": reached,
                         }
-                    )
-                    + "\n"
+                    ],
+                    folder,
+                    EPSILONS,
                 )
-            for setting, scale in SETTINGS.items():
-                group = draw_group(
-                    loc, axis, setting, eps * scale, way, pairings(), folder, *LOW, ".jpg"
-                )
-                interior = max(group[0]["interior_fraction"]) >= INTERIOR_FLOOR
-                if not interior:
-                    for row in group:
-                        if row["operator"] == "interior":
-                            Path(folder / row["picture"]).unlink(missing_ok=True)
-                    group = [row for row in group if row["operator"] != "interior"]
+                group = draw_group(loc, axis, setting, eps, way, pairs, folder, *LOW, ".jpg")
                 append(group, folder)
                 rows += group
                 log(
-                    f"{loc['name']} {axis} {setting} eps={eps * scale:.3g} "
-                    f"change={group[0]['neighbour_change']} {group[0]['seconds']:.1f}s"
-                    + ("" if interior else f" (interior dropped: under {INTERIOR_FLOOR})")
+                    f"{loc['name']} {axis} {setting} eps={eps:.3g} tuned={reading:.3f}"
+                    f"{'' if reached else ' (bound)'} neighbours="
+                    f"{[round(x, 3) for x in group[1]['neighbour_change']]} "
+                    f"{group[1]['seconds']:.1f}s"
                 )
     return rows
 
 
 def finals(keys, source: Path, folder: Path, log=print) -> list[dict[str, Any]]:
-    """Redraw the chosen matrix keys at `FINAL`, one engine pass per group."""
+    """Redraw the chosen matrix keys at `FINAL`, one engine pass per group, with each
+    group's base."""
     known = read(source)
-    missing = [k for k in keys if k not in known]
+    missing = [k for k in keys if k not in known or "axis" not in known[k]]
     if missing:
-        raise VariantsError(f"not in {source / RECORD}: {', '.join(missing)}")
+        raise VariantsError(f"not a composite in {source / RECORD}: {', '.join(missing)}")
     groups: dict[tuple, list[dict[str, Any]]] = {}
     for key in keys:
         row = known[key]
         groups.setdefault((row["location"]["name"], row["axis"], row["setting"]), []).append(row)
-    names = {name: None for name, _, _ in groups}
-    by_name = {loc["name"]: loc for loc in locations(names)}
+    by_name = {loc["name"]: loc for loc in locations({name: None for name, _, _ in groups})}
     rows = []
     for (name, axis, setting), chosen in groups.items():
         first = chosen[0]
-        pairs = [(row["mode"], row["operator"]) for row in chosen]
+        pairs = [(row["operator"], row["ink"]) for row in chosen]
         group = draw_group(
             by_name[name],
             axis,
@@ -457,21 +733,40 @@ def finals(keys, source: Path, folder: Path, log=print) -> list[dict[str, Any]]:
         )
         append(group, folder)
         rows += group
-        log(f"{name} {axis} {setting}: {len(group)} in {group[0]['seconds']:.1f}s")
+        soft = [row["key"] for row in group[1:] if not row["crisp"]]
+        log(
+            f"{name} {axis} {setting}: {len(group) - 1} in {group[1]['seconds']:.1f}s"
+            + (f"; softer than the base: {', '.join(soft)}" if soft else "")
+        )
     return rows
 
 
 def label(row: dict[str, Any]) -> str:
-    """A picker row's label: location, axis, operator, mode and epsilon."""
+    """A picker row's label: base, axis, operator, coloring (ink) and epsilon, with the
+    share of samples neighbouring variants changed as drawn."""
+    name = row["location"]["name"]
+    if "axis" not in row:
+        return f"{name} | the plain base, no detail layer"
+    pairs = row.get("neighbour_change") or [0.0]
+    lo, hi = min(pairs), max(pairs)
+    moved = f"{lo:.0%}" if round(lo, 2) == round(hi, 2) else f"{lo:.0%}-{hi:.0%}"
+    soft = "" if row.get("crisp", True) else " | softer than its base"
     return (
-        f"{row['location']['name']} | axis {row['axis']} | {row['operator']} | "
-        f"{row['mode']} | eps {row['epsilon']:.3g} ({row['setting']})"
+        f"{name} | axis {row['axis']} | {row['operator']} | ink {row['ink']} | "
+        f"eps {row['epsilon']:.3g} ({row['setting']}: neighbours change {moved}){soft}"
     )
 
 
 def manifest(folder: Path, name: str, title: str, intro: str) -> dict[str, Any]:
-    """The picker: one row per picture in `folder`'s record, keep-or-drop, none chosen."""
-    rows = sorted(read(folder).values(), key=lambda r: r["key"])
+    """The picker: one keep-or-drop row per picture in `folder`'s record, none chosen,
+    each base's plain row first among its composites (a base none of whose composites
+    the record still holds is left out)."""
+    record = read(folder).values()
+    drawn_on = {r["location"]["name"] for r in record if "axis" in r}
+    rows = sorted(
+        (r for r in record if r["location"]["name"] in drawn_on),
+        key=lambda r: (r["location"]["name"], "axis" in r, r["key"]),
+    )
     return {
         "name": name,
         "title": title,

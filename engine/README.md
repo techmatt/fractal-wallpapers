@@ -34,7 +34,21 @@ each output paints one of them across the variants by one operator. Its driver i
 `src/fractal_wallpapers/variant_composites.py`. Its cycle check is looser than the
 families' (`CYCLE`, a squared distance of at most `1e-18`, and a thousandth of a sample
 spacing on a finer frame): at `1e-24` a near-parabolic Julia basin ran every interior
-sample to the cap, 2.6x slower for the same interior share.
+sample to the cap, 2.6x slower for the same interior share. With a spec `base` (the
+index of the variant that is the location itself), `base` writes that variant alone
+through a palette and the detail operators of `src/variants/detail.rs` lay over it a
+layer built only where the others differ from it, so agreeing samples are the base's bit
+for bit (but beside a struck one under `relief`, which lights both sides of a ridge, the
+set's edge included); the report then carries `base_change` and each composite its
+`changed` share. What 176 learned running it: at a 2-5% neighbour change the differing
+samples sit mostly in the filaments, where any layer reads as grit, so the driver sets
+`calm` (0.7: the layer strikes only the calmest share of the escaped frame);
+`interference` counts its fringes per the farthest variant's median shift over calm
+ground, so one epsilon reads alike on every frame; the count stays `f64` (in `f32` a deep
+frame's shift was a few rounding steps and the layer drew the lattice); `z0` steps
+one-sided and enters as `z0^d`, so even steps changed each pair more than the last (5%
+then 28% at `bold`) and its steps go as `k^(1/d)`; and a deep frame's `memory` axis can
+want an epsilon below `1e-13`, so the tuning ladder starts at `1e-16`.
 
 The pipeline is `spec → family → iterate → field → coloring → resample`, one module a stage
 (`src/lib.rs`). `src/spec.rs` documents the JSON; `FORMATS.md`'s *The render spec* lists

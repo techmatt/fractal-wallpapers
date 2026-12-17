@@ -19,16 +19,29 @@ def variants(args: argparse.Namespace) -> int:
 
     os.environ.setdefault(engine.THREADS_ENV, str(THREADS))
     if args.what == "matrix":
-        rows = vc.matrix(args.location or None, resolve_output(args.out), axes=args.axis)
-        print(f"{len(rows)} composites in {resolve_output(args.out) / vc.RECORD}")
+        rows = vc.matrix(
+            args.base or None,
+            resolve_output(args.out),
+            axes=args.axis,
+            settings=args.setting,
+            operators=args.operator,
+            inks=args.ink,
+            log=lambda line: print(line, flush=True),
+        )
+        print(f"{len(rows)} pictures in {resolve_output(args.out) / vc.RECORD}")
     elif args.what == "finals":
         keys = [
             line.strip()
             for line in resolve_output(args.keys).read_text(encoding="utf-8").splitlines()
             if line.strip() and not line.startswith("#")
         ]
-        rows = vc.finals(keys, resolve_output(args.source), resolve_output(args.out))
-        print(f"{len(rows)} finals in {resolve_output(args.out) / vc.RECORD}")
+        rows = vc.finals(
+            keys,
+            resolve_output(args.source),
+            resolve_output(args.out),
+            log=lambda line: print(line, flush=True),
+        )
+        print(f"{len(rows)} pictures in {resolve_output(args.out) / vc.RECORD}")
     else:
         folder = resolve_output(args.folder)
         document = vc.manifest(folder, args.name, args.title, args.intro)
@@ -42,23 +55,30 @@ def add_commands(subcommands) -> None:
     """Register this group's commands, in the order they ship in."""
     group = subcommands.add_parser(
         "variants",
-        help="epsilon variant composites: one frame drawn along a parameter axis, composited",
+        help="epsilon variant composites: a crisp base with its nudged variants' detail over it",
         description=(
             "An art experiment: a final-selection location drawn five times with one "
-            "parameter nudged, the five composited by one operator in one mode. "
-            "`variant_composites.py`'s docstring is the whole design."
+            "parameter nudged a little, and a detail layer built from where the variants "
+            "differ laid over the crisp base by an ink. `variant_composites.py`'s docstring "
+            "is the whole design."
         ),
     )
     verbs = group.add_subparsers(dest="what", required=True)
     small = verbs.add_parser("matrix", help="tune each axis and draw every pairing small")
     small.add_argument(
-        "--location",
+        "--base",
         action="append",
-        help="a location of `variant_composites.LOCATIONS` (repeatable; default: DEFAULT)",
+        help="a base of `variant_composites.BASES` (repeatable; default: every one)",
     )
-    small.add_argument(
-        "--axis", action="append", help="draw only this axis (repeatable; default: every one)"
-    )
+    for flag, what in (
+        ("--axis", "axis"),
+        ("--setting", "setting (`SETTINGS`, or `above`)"),
+        ("--operator", "operator"),
+        ("--ink", "ink"),
+    ):
+        small.add_argument(
+            flag, action="append", help=f"draw only this {what} (repeatable; default: every one)"
+        )
     small.add_argument("--out", required=True, help="the folder pictures and record go in")
     final = verbs.add_parser("finals", help="redraw chosen matrix keys at the final size")
     final.add_argument("--keys", required=True, help="a text file, one matrix key per line")

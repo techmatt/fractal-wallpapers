@@ -24,7 +24,14 @@
 //! exposure_edges  the same, each variant weighted by its own edges
 //! ```
 //!
+//! Round two (`detail`) never averages: with the spec's `base` naming the variant that is
+//! the location itself, `base` writes that variant alone through a palette, crisp, and
+//! the detail operators (`stack`, `fringe`, `interference`, `edge_exposure`) lay over it
+//! a layer built only where the other variants differ from it, coloured by an `ink`.
+//!
 //! Nothing here is a mode or a style: it reads no catalog and none reads it.
+
+mod detail;
 
 use std::path::PathBuf;
 
@@ -33,6 +40,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::colormap::{self, Colormap};
 use crate::resample;
+
+pub use detail::Ink;
 
 /// The report's schema.
 pub const SCHEMA: u32 = 1;
@@ -113,6 +122,22 @@ pub enum Operator {
     Winner,
     Exposure,
     ExposureEdges,
+    /// The base variant alone, through the palette (`detail`).
+    Base,
+    Stack,
+    Fringe,
+    Interference,
+    EdgeExposure,
+}
+
+impl Operator {
+    /// Whether this operator lays a layer over the crisp base (`detail`).
+    fn is_detail(self) -> bool {
+        matches!(
+            self,
+            Operator::Stack | Operator::Fringe | Operator::Interference | Operator::EdgeExposure
+        )
+    }
 }
 
 /// One picture to write from the variants.
@@ -136,11 +161,74 @@ pub struct Output {
     /// Line width (`contours`) or glow reach (`edges`), in output pixels.
     #[serde(default = "unit")]
     pub line: f64,
+    /// How a detail layer is coloured over the base.
+    #[serde(default)]
+    pub ink: Ink,
+    /// The `colour` ink's colour, sRGB in `[0, 1]`.
+    #[serde(default = "white")]
+    pub ink_colour: [f64; 3],
+    /// How hard the layer strikes where it is full, in `[0, 1]`.
+    #[serde(default = "default_strength")]
+    pub strength: f64,
+    /// How many times the base walks its palette over its rank (folded back each time).
+    #[serde(default = "unit")]
+    pub base_cycles: f64,
+    /// The share of the frame, calmest first by the base's own count steps, a detail
+    /// layer may strike (`detail::calm_fade`); `1` strikes anywhere.
+    #[serde(default = "unit")]
+    pub calm: f64,
+    /// More detail layers, each laid over the picture so far in order (a detail output
+    /// only): hatching over satin, say.
+    #[serde(default)]
+    pub over: Vec<Over>,
     pub output: PathBuf,
+}
+
+/// One more detail layer over an output: the `Output` fields a layer reads.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Over {
+    pub mode: Mode,
+    pub operator: Operator,
+    #[serde(default = "default_cycles")]
+    pub cycles: f64,
+    #[serde(default = "unit")]
+    pub line: f64,
+    #[serde(default)]
+    pub ink: Ink,
+    #[serde(default = "white")]
+    pub ink_colour: [f64; 3],
+    #[serde(default = "default_strength")]
+    pub strength: f64,
+    #[serde(default = "unit")]
+    pub calm: f64,
+}
+
+impl Over {
+    /// This layer as an output: the parent's palette, base and file, its own the rest.
+    fn as_output(&self, parent: &Output) -> Output {
+        Output {
+            mode: self.mode,
+            operator: self.operator,
+            cycles: self.cycles,
+            line: self.line,
+            ink: self.ink,
+            ink_colour: self.ink_colour,
+            strength: self.strength,
+            calm: self.calm,
+            over: vec![],
+            ..parent.clone()
+        }
+    }
 }
 
 fn default_cycles() -> f64 {
     6.0
+}
+fn white() -> [f64; 3] {
+    [1.0, 1.0, 1.0]
+}
+fn default_strength() -> f64 {
+    0.8
 }
 fn unit() -> f64 {
     1.0
@@ -169,6 +257,10 @@ pub struct Spec {
     pub stripe_density: f64,
     #[serde(default)]
     pub probe: Option<Probe>,
+    /// Which variant is the location itself: what `base` draws and the detail
+    /// operators measure against, and what `base_change` compares each variant with.
+    #[serde(default)]
+    pub base: Option<usize>,
 }
 
 fn default_stripe() -> f64 {
@@ -176,16 +268,21 @@ fn default_stripe() -> f64 {
 }
 
 /// One sample of one variant: `NaN` in all three where the orbit never escaped.
+///
+/// `mu` stays `f64`: a deep frame's count runs to thousands, where one `f32` step is
+/// ~5e-4, and a small epsilon's shift is a few such steps, so in `f32` the detail
+/// operators drew the rounding lattice, not the nudge (176's review: `interference` at
+/// three cycles a shift vanished whole when the median shift was three steps).
 #[derive(Clone, Copy, Debug)]
 pub struct Sample {
-    pub mu: f32,
+    pub mu: f64,
     pub stripe: f32,
     /// Distance to the set, in the plane's units.
     pub de: f64,
 }
 
 const INTERIOR: Sample = Sample {
-    mu: f32::NAN,
+    mu: f64::NAN,
     stripe: f32::NAN,
     de: f64::NAN,
 };
@@ -313,7 +410,7 @@ pub fn iterate(
                 f64::INFINITY
             };
             return Sample {
-                mu: mu as f32,
+                mu,
                 stripe: (before + (now - before) * mix) as f32,
                 de,
             };
@@ -428,7 +525,13 @@ fn tones(drawn: &Drawn, mode: Mode, line: f64) -> Vec<Vec<f32>> {
                 .iter()
                 .map(|v| {
                     v.iter()
-                        .map(|s| if mode == Mode::Smooth { s.mu } else { s.stripe })
+                        .map(|s| {
+                            if mode == Mode::Smooth {
+                                s.mu as f32
+                            } else {
+                                s.stripe
+                            }
+                        })
                         .collect()
                 })
                 .collect();
@@ -575,6 +678,11 @@ fn paint(drawn: &Drawn, out: &Output, colormap: Option<&Colormap>) -> Vec<[f64; 
                 .collect()
         }
         Operator::Exposure | Operator::ExposureEdges => exposure(drawn, &tone, out, colormap),
+        Operator::Base
+        | Operator::Stack
+        | Operator::Fringe
+        | Operator::Interference
+        | Operator::EdgeExposure => unreachable!("`run` paints the base and its layers"),
     };
     painted
 }
@@ -587,18 +695,10 @@ fn contours(drawn: &Drawn, tone: &[Vec<f32>], out: &Output) -> Vec<[f64; 3]> {
     let reach = ((out.line * drawn.supersample as f64) / 2.0)
         .round()
         .max(1.0) as usize;
-    let band = |t: f32| -> i64 {
-        if t.is_nan() {
-            -1
-        } else {
-            (t as f64 * out.cycles).floor() as i64
-        }
-    };
     let middle = n / 2;
     (0..w * h)
         .into_par_iter()
         .map(|i| {
-            let (x, y) = (i % w, i / w);
             let mut rgb = [0.0; 3];
             // A faint ground: the middle variant's own tone.
             let ground = 0.05 * level(out.mode, tone[middle][i], out.cycles);
@@ -607,31 +707,10 @@ fn contours(drawn: &Drawn, tone: &[Vec<f32>], out: &Output) -> Vec<[f64; 3]> {
                     // Under edges the tone is already a falloff from the boundary.
                     let t = v[i];
                     if t.is_nan() { 0.0 } else { (t as f64).powi(3) }
+                } else if line_at(v, i, w, h, reach, out.cycles) {
+                    1.0
                 } else {
-                    // A line is a step of one band; a neighbourhood stepping more than
-                    // one is too dense to hold a line and stays dark rather than white.
-                    let here = band(v[i]);
-                    let mut steps = [0i64; 4];
-                    let mut taken = 0;
-                    for (ok, j) in [
-                        (x + reach < w, i + reach),
-                        (x >= reach, i.wrapping_sub(reach)),
-                        (y + reach < h, i + reach * w),
-                        (y >= reach, i.wrapping_sub(reach * w)),
-                    ] {
-                        if ok {
-                            let there = band(v[j]);
-                            steps[taken] = if (here < 0) != (there < 0) {
-                                1
-                            } else {
-                                (there - here).abs()
-                            };
-                            taken += 1;
-                        }
-                    }
-                    let steps = &steps[..taken];
-                    let single = steps.contains(&1) && steps.iter().all(|s| *s <= 1);
-                    if single { 1.0 } else { 0.0 }
+                    0.0
                 };
                 for k in 0..3 {
                     rgb[k] += colour[k] * hit;
@@ -640,6 +719,41 @@ fn contours(drawn: &Drawn, tone: &[Vec<f32>], out: &Output) -> Vec<[f64; 3]> {
             rgb.map(|c| ground + (1.0 - (-c * out.gain * 1.6).exp()))
         })
         .collect()
+}
+
+/// Whether sample `i` of a `w`×`h` tone sits on a level line: its band (the tone cut
+/// into `cycles` bands, inside its own) steps by exactly one to a neighbour `reach`
+/// away. A neighbourhood stepping more than one is too dense to hold a line.
+fn line_at(v: &[f32], i: usize, w: usize, h: usize, reach: usize, cycles: f64) -> bool {
+    let band = |t: f32| -> i64 {
+        if t.is_nan() {
+            -1
+        } else {
+            (t as f64 * cycles).floor() as i64
+        }
+    };
+    let (x, y) = (i % w, i / w);
+    let here = band(v[i]);
+    let mut steps = [0i64; 4];
+    let mut taken = 0;
+    for (ok, j) in [
+        (x + reach < w, i + reach),
+        (x >= reach, i.wrapping_sub(reach)),
+        (y + reach < h, i + reach * w),
+        (y >= reach, i.wrapping_sub(reach * w)),
+    ] {
+        if ok {
+            let there = band(v[j]);
+            steps[taken] = if (here < 0) != (there < 0) {
+                1
+            } else {
+                (there - here).abs()
+            };
+            taken += 1;
+        }
+    }
+    let steps = &steps[..taken];
+    steps.contains(&1) && steps.iter().all(|s| *s <= 1)
 }
 
 /// The colormapped variants averaged (plain, or weighted by each variant's edges),
@@ -722,9 +836,19 @@ pub struct Reading {
     pub colourful: f64,
     pub lightness_mean: f64,
     pub lightness_sd: f64,
+    /// The mean OKLab lightness step between a pixel and its right and lower neighbours:
+    /// how crisp (or how busy) the picture reads. A detail composite should not read
+    /// under its base.
+    pub sharpness: f64,
+    /// Share of pixels whose lightness steps under `FLAT` to both neighbours: how
+    /// much of the picture is smooth ground.
+    pub flat: f64,
 }
 
-fn read(pixels: &[u8]) -> Reading {
+/// A lightness step under this is smooth ground (`Reading::flat`).
+const FLAT: f64 = 0.004;
+
+fn read(pixels: &[u8], width: usize) -> Reading {
     let labs: Vec<[f64; 3]> = pixels
         .chunks_exact(3)
         .step_by(3)
@@ -734,12 +858,42 @@ fn read(pixels: &[u8]) -> Reading {
     let chroma: Vec<f64> = labs.iter().map(|l| l[1].hypot(l[2])).collect();
     let mean_l = labs.iter().map(|l| l[0]).sum::<f64>() / n;
     let var_l = labs.iter().map(|l| (l[0] - mean_l).powi(2)).sum::<f64>() / n;
+    // Every pixel's lightness for the steps (the colour stats above read every third).
+    let lights: Vec<f64> = pixels
+        .chunks_exact(3)
+        .map(|p| colormap::srgb8_to_oklab([p[0], p[1], p[2]])[0])
+        .collect();
+    let height = lights.len() / width.max(1);
+    let (mut steps, mut flat, mut counted) = (0.0, 0usize, 0usize);
+    for y in 0..height.saturating_sub(1) {
+        for x in 0..width.saturating_sub(1) {
+            let i = y * width + x;
+            let right = (lights[i + 1] - lights[i]).abs();
+            let below = (lights[i + width] - lights[i]).abs();
+            steps += right + below;
+            flat += usize::from(right < FLAT && below < FLAT);
+            counted += 1;
+        }
+    }
+    let counted_f = counted.max(1) as f64;
     Reading {
         chroma_mean: chroma.iter().sum::<f64>() / n,
         colourful: chroma.iter().filter(|c| **c > 0.05).count() as f64 / n,
         lightness_mean: mean_l,
         lightness_sd: var_l.sqrt(),
+        sharpness: steps / 2.0 / counted_f,
+        flat: flat as f64 / counted_f,
     }
+}
+
+/// Share of pixels any of whose channels differ from `under`'s by more than two steps.
+fn changed(pixels: &[u8], under: &[u8]) -> f64 {
+    let differ = pixels
+        .chunks_exact(3)
+        .zip(under.chunks_exact(3))
+        .filter(|(a, b)| a.iter().zip(*b).any(|(p, q)| p.abs_diff(*q) > 2))
+        .count();
+    differ as f64 / (pixels.len() / 3).max(1) as f64
 }
 
 /// One output written.
@@ -749,6 +903,10 @@ pub struct Written {
     pub mode: Mode,
     pub operator: Operator,
     pub reading: Reading,
+    /// A detail composite's share of pixels that differ from its base (more than two
+    /// sRGB steps in any channel).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changed: Option<f64>,
 }
 
 /// What `variants` did.
@@ -760,6 +918,10 @@ pub struct Report {
     /// Per neighbouring pair: the share of samples whose escape band differs (the
     /// joint smooth rank cut into sixteen bands, inside its own band).
     pub neighbour_change: Vec<f64>,
+    /// With a `base`: per variant, the share of samples whose escape band differs from
+    /// the base's (the base's own smooth rank cut into sixteen bands, applied to each).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_change: Option<Vec<f64>>,
     pub outputs: Vec<Written>,
     /// Per probed point: its smooth count, or `None` inside.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -789,6 +951,36 @@ pub fn neighbour_change(drawn: &Drawn) -> Vec<f64> {
         .collect()
 }
 
+/// Per variant, the share of samples whose band (the base's own rank, cut into sixteen)
+/// differs from the base's. The base's own entry is zero. A band is hundreds of `f32`
+/// steps wide, so it is read in `f32`.
+pub fn base_change(drawn: &Drawn, base: usize) -> Vec<f64> {
+    let mu: Vec<f32> = drawn.samples[base].iter().map(|s| s.mu as f32).collect();
+    let ranks = Ranks::of(std::iter::once(mu.as_slice()));
+    let band = |m: f32| {
+        if m.is_nan() {
+            -1
+        } else {
+            (ranks.rank(m) * CHANGE_BANDS)
+                .floor()
+                .min(CHANGE_BANDS - 1.0) as i32
+        }
+    };
+    let at: Vec<i32> = mu.par_iter().map(|m| band(*m)).collect();
+    drawn
+        .samples
+        .iter()
+        .map(|v| {
+            let differ = v
+                .par_iter()
+                .zip(at.par_iter())
+                .filter(|(s, b)| band(s.mu as f32) != **b)
+                .count();
+            differ as f64 / v.len().max(1) as f64
+        })
+        .collect()
+}
+
 /// Run a spec: probe, draw, measure, and write each output.
 pub fn run(spec: &Spec) -> Result<Report, String> {
     let started = std::time::Instant::now();
@@ -797,14 +989,23 @@ pub fn run(spec: &Spec) -> Result<Report, String> {
             .par_iter()
             .map(|point| {
                 let s = iterate(&p.recurrence, *point, p.maxiter, spec.stripe_density, 1e-24);
-                s.mu.is_finite().then_some(s.mu as f64)
+                s.mu.is_finite().then_some(s.mu)
             })
             .collect()
     });
     let (mut interior_fraction, mut change, mut outputs) = (vec![], vec![], vec![]);
+    let mut against_base = None;
     if let Some(frame) = &spec.frame {
         if spec.variants.is_empty() {
             return Err("variants: a frame with no variants draws nothing".into());
+        }
+        if let Some(b) = spec.base
+            && b >= spec.variants.len()
+        {
+            return Err(format!(
+                "variants: base {b} is past the {} variants",
+                spec.variants.len()
+            ));
         }
         let drawn = draw(frame, &spec.variants, spec.stripe_density);
         interior_fraction = drawn
@@ -813,11 +1014,36 @@ pub fn run(spec: &Spec) -> Result<Report, String> {
             .map(|v| v.iter().filter(|s| s.mu.is_nan()).count() as f64 / v.len().max(1) as f64)
             .collect();
         change = neighbour_change(&drawn);
+        against_base = spec.base.map(|b| base_change(&drawn, b));
+        let [ow, oh] = frame.resolution;
+        let finish = |linear: &[[f64; 3]]| {
+            resample::downsample(
+                linear,
+                drawn.width,
+                drawn.height,
+                ow as usize,
+                oh as usize,
+                drawn.supersample,
+            )
+        };
+        let base_tone = spec.base.map(|b| detail::base_tone(&drawn, b));
+        // The base painted once per (palette, cycles' bits), linear light and pixels:
+        // every layer over it reads the same one.
+        type Painted = (String, u64, Vec<[f64; 3]>, Vec<u8>);
+        let mut bases: Vec<Painted> = vec![];
         for out in &spec.outputs {
-            let needs_map = matches!(
-                out.operator,
-                Operator::Interior | Operator::Exposure | Operator::ExposureEdges
-            );
+            let on_base = out.operator == Operator::Base || out.operator.is_detail();
+            if !out.over.is_empty() && !out.operator.is_detail() {
+                return Err(format!(
+                    "variants: `over` lies on a detail layer, not on {:?}",
+                    out.operator
+                ));
+            }
+            let needs_map = on_base
+                || matches!(
+                    out.operator,
+                    Operator::Interior | Operator::Exposure | Operator::ExposureEdges
+                );
             let map = match (&out.colormap, needs_map) {
                 (Some(name), _) => Some(Colormap::load(&spec.colormap_dir, name)?),
                 (None, true) => {
@@ -825,22 +1051,54 @@ pub fn run(spec: &Spec) -> Result<Report, String> {
                 }
                 (None, false) => None,
             };
-            let linear = paint(&drawn, out, map.as_ref());
-            let [ow, oh] = frame.resolution;
-            let pixels = resample::downsample(
-                &linear,
-                drawn.width,
-                drawn.height,
-                ow as usize,
-                oh as usize,
-                drawn.supersample,
-            );
+            let (pixels, changed_share) = if on_base {
+                let (Some(b), Some(tone_b), Some(map)) = (spec.base, &base_tone, &map) else {
+                    return Err(format!("variants: {:?} needs a base", out.operator));
+                };
+                let key = (map.name().to_string(), out.base_cycles.to_bits());
+                let at = match bases.iter().position(|e| (&e.0, e.1) == (&key.0, key.1)) {
+                    Some(at) => at,
+                    None => {
+                        let linear = detail::paint_base(tone_b, out.base_cycles, map);
+                        let pixels = finish(&linear);
+                        bases.push((key.0, key.1, linear, pixels));
+                        bases.len() - 1
+                    }
+                };
+                if out.operator == Operator::Base {
+                    (bases[at].3.clone(), None)
+                } else {
+                    let tone = tones(&drawn, out.mode, out.line);
+                    let layer = detail::layer(&drawn, &tone, b, out)?;
+                    let grid = (drawn.width, drawn.supersample as usize);
+                    let mut linear =
+                        detail::composite(&bases[at].2, tone_b, &layer, out, map, grid);
+                    for extra in &out.over {
+                        let next = extra.as_output(out);
+                        if !next.operator.is_detail() {
+                            return Err(format!(
+                                "variants: {:?} cannot lie over a picture",
+                                next.operator
+                            ));
+                        }
+                        let tone = tones(&drawn, next.mode, next.line);
+                        let layer = detail::layer(&drawn, &tone, b, &next)?;
+                        linear = detail::composite(&linear, tone_b, &layer, &next, map, grid);
+                    }
+                    let pixels = finish(&linear);
+                    let share = changed(&pixels, &bases[at].3);
+                    (pixels, Some(share))
+                }
+            } else {
+                (finish(&paint(&drawn, out, map.as_ref())), None)
+            };
             resample::write_image(&out.output, &pixels, ow, oh)?;
             outputs.push(Written {
                 output: out.output.display().to_string(),
                 mode: out.mode,
                 operator: out.operator,
-                reading: read(&pixels),
+                reading: read(&pixels, ow as usize),
+                changed: changed_share,
             });
         }
     }
@@ -848,6 +1106,7 @@ pub fn run(spec: &Spec) -> Result<Report, String> {
         schema: SCHEMA,
         interior_fraction,
         neighbour_change: change,
+        base_change: against_base,
         outputs,
         probe,
         seconds: started.elapsed().as_secs_f64(),
@@ -888,7 +1147,9 @@ mod tests {
         let mut real = mandelbrot(2.0);
         real.degree = 2.0000001;
         let c = iterate(&real, point, 500, 5.0, CYCLE);
-        assert_eq!(a.mu, b.mu);
+        // The principal branch a hair off the integer matches the multiplied power to
+        // rounding (the count is `f64`, so the two paths' last bits show).
+        assert!((a.mu - b.mu).abs() < 1e-9, "{} {}", a.mu, b.mu);
         assert!((a.mu - c.mu).abs() < 1e-3, "{} {}", a.mu, c.mu);
     }
 
@@ -912,6 +1173,12 @@ mod tests {
             gain: 1.0,
             lowest: false,
             line: 1.0,
+            ink: Ink::Darken,
+            ink_colour: [1.0; 3],
+            strength: 1.0,
+            base_cycles: 1.0,
+            calm: 1.0,
+            over: vec![],
             output: PathBuf::new(),
         };
         for [r, g, b] in paint(&drawn, &out, None) {
