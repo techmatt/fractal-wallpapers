@@ -442,10 +442,11 @@ def test_remove_refuses_a_map_the_grouping_cut_placed(library) -> None:
     assert _files(where) == before
 
 
-def test_users_counts_what_style_delete_counts(monkeypatch) -> None:
-    """114's deferral: `palettes remove` let go of a map an Example, a mode's public palette
-    or a keep's render still drew in, which `style_delete.uses` counted."""
-    from fractal_wallpapers import style_keeps, styles
+def test_users_counts_what_style_delete_counts(tmp_path, monkeypatch) -> None:
+    """`palettes remove` and `style delete` read one list of what draws in a map: an Example,
+    a public palette or a keep's render holds it for both. Only a keep-less entry and a
+    discarded style's own maps are let go by `palettes remove` alone."""
+    from fractal_wallpapers import style_delete, style_keeps, styles
 
     row = {
         "style": "m",
@@ -453,9 +454,10 @@ def test_users_counts_what_style_delete_counts(monkeypatch) -> None:
         "public": {"palette": "pub"},
         "show": [{"caption": "x", "colormap": "ex"}, {"keep": "k0", "caption": "y"}],
     }
+    (tmp_path / "m.json").write_text('{"suggested_colormap": "own"}', encoding="utf-8")
     monkeypatch.setattr(styles, "catalog_rows", lambda: [row])
     monkeypatch.setattr(styles, "names", lambda: ["m"])
-    monkeypatch.setattr(styles, "load", lambda name: {"suggested_colormap": "own"})
+    monkeypatch.setattr(styles, "styles_dir", lambda: tmp_path)
     keeps = {"keeps": [{"render": {"colormap": "kept"}}]}
     monkeypatch.setattr(style_keeps, "read_record", lambda name: keeps)
     assert admit.users("pub") == ["m's public palette"]
@@ -463,6 +465,11 @@ def test_users_counts_what_style_delete_counts(monkeypatch) -> None:
     assert admit.users("kept") == ["a keep of m"]
     assert admit.users("own") == ["style m's suggested map"]
     assert admit.users("trial") == []  # a keep-less entry: `remove` drops it with the map
+    counted = style_delete.uses("another", {"modes": [row]})
+    assert sorted(counted) == ["ex", "kept", "own", "pub", "trial"]
+    row["status"] = "discarded"
+    assert admit.users("own") == admit.users("kept") == []
+    assert style_delete.uses("another", {"modes": [row]}) == counted
 
 
 def test_palettes_add_takes_several_maps_for_one_ledger_tally():

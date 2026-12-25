@@ -119,7 +119,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from fractal_wallpapers import storage
+from fractal_wallpapers import jsonl, storage
 from fractal_wallpapers.models import head, roster
 from fractal_wallpapers.paths import repo_root, tracked_name, under
 
@@ -819,33 +819,31 @@ def write_population(corpus: str = CORPUS, log=say) -> tuple[Path, dict]:
     units, record = population(corpus=corpus, log=log)
     path = population_path(corpus)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for unit in units:
-            handle.write(
-                json.dumps(
-                    {
-                        "schema": SCHEMA,
-                        "key": unit.key,
-                        "location": unit.location,
-                        "picture": tracked_name(unit.path),
-                        "grade": unit.score,
-                        "batch": unit.batch,
-                        "block": unit.block,
-                        "sheet": unit.sheet,
-                        "place": unit.place,
-                        "partition": unit.partition,
-                        "mode": unit.mode,
-                        "leveled": unit.leveled,
-                        "seated": unit.seated,
-                        "label_p_ge3": unit.label_p_ge3,
-                        "label_p_ge4": unit.label_p_ge4,
-                        "candidate_p_ge3": unit.candidate_p_ge3,
-                        "candidate_p_ge4": unit.candidate_p_ge4,
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
+    jsonl.write(
+        path,
+        (
+            {
+                "schema": SCHEMA,
+                "key": unit.key,
+                "location": unit.location,
+                "picture": tracked_name(unit.path),
+                "grade": unit.score,
+                "batch": unit.batch,
+                "block": unit.block,
+                "sheet": unit.sheet,
+                "place": unit.place,
+                "partition": unit.partition,
+                "mode": unit.mode,
+                "leveled": unit.leveled,
+                "seated": unit.seated,
+                "label_p_ge3": unit.label_p_ge3,
+                "label_p_ge4": unit.label_p_ge4,
+                "candidate_p_ge3": unit.candidate_p_ge3,
+                "candidate_p_ge4": unit.candidate_p_ge4,
+            }
+            for unit in units
+        ),
+    )
     (root() / f"{qualified('population', corpus)}.json").write_text(
         json.dumps({"schema": SCHEMA, **record}, indent=2) + "\n",
         encoding="utf-8",

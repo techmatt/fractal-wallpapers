@@ -108,7 +108,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from fractal_wallpapers import engine
+from fractal_wallpapers import engine, jsonl
 from fractal_wallpapers.discovery import boundary
 from fractal_wallpapers.supply.partitions import (
     CLASSIC_PHOENIX,
@@ -903,12 +903,7 @@ def build(
 def write(rows: list[dict], path: Path) -> Path:
     """Emit a drawn set as a seed file's exact bytes, so it can be read or diffed."""
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
-        encoding="utf-8",
-        newline="\n",
-    )
+    jsonl.write(path, rows)
     return path
 
 

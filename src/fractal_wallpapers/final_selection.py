@@ -50,9 +50,12 @@ from __future__ import annotations
 
 import json
 import shutil
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Any
+
+from fractal_wallpapers import jsonl
 
 #: The selection's folder in `fractal-drive-sync/`, flat.
 ROOT_NAME = "final-selection"
@@ -72,6 +75,10 @@ TIERS = ("better", "okay")
 CLOSE = 0.35
 
 
+#: Seconds before `prune` tries once more to remove a folder the Drive client held.
+HELD_PAUSE = 1.0
+
+
 class SelectionError(ValueError):
     """Inputs the selection cannot read."""
 
@@ -85,12 +92,6 @@ def root() -> Path:
 
 def _read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _read_jsonl(path: Path) -> list[dict[str, Any]]:
-    if not path.is_file():
-        return []
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 def redo_picks(root: Path, picks: Path) -> dict[str, list[dict[str, Any]]]:
@@ -411,7 +412,8 @@ def option_picture(option: dict[str, Any], finals: Path) -> Path:
 
 def hues(picture: Path) -> list[float]:
     """A picture's colour: a chroma-weighted CIELAB hue histogram (`HUE_BINS`), then a
-    last bin for its grey pixels (each weighted `GREY_CHROMA`), summing to 1."""
+    last bin for its grey pixels (each weighted `GREY_CHROMA`), summing to 1: do two
+    palettes read alike? `repalette.look` adds texture, for whether two pictures do."""
     import numpy as np
 
     from fractal_wallpapers import colour_match
@@ -502,8 +504,7 @@ def _log(out_root: Path) -> Path:
 
 
 def _append(out_root: Path, row: dict[str, Any]) -> None:
-    with _log(out_root).open("a", encoding="utf-8", newline="\n") as out:
-        out.write(json.dumps(row) + "\n")
+    jsonl.append(_log(out_root), [row])
 
 
 def _added(entry: dict[str, Any]) -> dict[str, Any]:
@@ -602,7 +603,7 @@ def alternate_row(entry: dict[str, Any], finals: Path) -> dict[str, Any]:
             row["recipe"]["colormap_file"] = (
                 folder / "maps" / f"{full['colormap']}.json"
             ).as_posix()
-    for planned in _read_jsonl(folder / "plan.jsonl"):
+    for planned in jsonl.read(folder / "plan.jsonl"):
         if planned.get("id") == entry["id"]:
             row["location"] = planned["location"]
     return row
@@ -630,22 +631,20 @@ def redraw_alternate(row: dict[str, Any], folder: Path, stage: str = "draft", lo
     (folder / "recipe.json").write_text(text, encoding="utf-8", newline="\n")
     plan_row = {"id": row["id"], "seed": 0, "source": f"alternate:{row['file']}"}
     plan_row["location"] = row["location"]
-    (folder / "plan.jsonl").write_text(json.dumps(plan_row) + "\n", encoding="utf-8", newline="\n")
+    jsonl.write(folder / "plan.jsonl", [plan_row])
     return palette_fit.redraw(folder, [row["id"]], stage, log=log)
 
 
 def write_alternates(rows: list[dict[str, Any]], out_root: Path) -> Path:
-    out_root.mkdir(parents=True, exist_ok=True)
     path = out_root / ALTERNATES
-    text = "".join(json.dumps(r) + "\n" for r in rows)
-    path.write_text(text, encoding="utf-8", newline="\n")
+    jsonl.write(path, rows)
     return path
 
 
 def plan(chosen: list[dict[str, Any]], out_root: Path):
     """What a run still owes: `(to copy, to draw)`, the chosen options whose file is not
     yet in `out_root`'s log, split by `copies`."""
-    done = {r["picture"] for r in _read_jsonl(_log(out_root))}
+    done = {r["picture"] for r in jsonl.read(_log(out_root))}
     left = [e for e in chosen if file_name(e) not in done]
     to_copy = [e for e in left if e["kind"] == "original" and copies(e["master"])]
     to_draw = [e for e in left if e not in to_copy]
@@ -656,7 +655,7 @@ def refresh(chosen: list[dict[str, Any]], out_root: Path) -> int:
     """Rewrite each logged file's selection fields (`_added`) from the current choice, so
     a row made by an earlier run carries today's tier, scene and why. Rows changed."""
     by_name = {file_name(e): _added(e) for e in chosen}
-    rows = _read_jsonl(_log(out_root))
+    rows = jsonl.read(_log(out_root))
     changed = 0
     for r in rows:
         now = by_name.get(r["picture"])
@@ -664,8 +663,7 @@ def refresh(chosen: list[dict[str, Any]], out_root: Path) -> int:
             r.update(now)
             changed += 1
     if changed:
-        text = "".join(json.dumps(r) + "\n" for r in rows)
-        _log(out_root).write_text(text, encoding="utf-8", newline="\n")
+        jsonl.write(_log(out_root), rows)
     return changed
 
 
@@ -673,14 +671,13 @@ def prune(chosen: list[dict[str, Any]], out_root: Path) -> list[str]:
     """Drop every logged file no longer chosen: its png, its map folder and its log row.
     The names dropped."""
     wanted = {file_name(e) for e in chosen}
-    rows = _read_jsonl(_log(out_root))
+    rows = jsonl.read(_log(out_root))
     gone = [r["picture"] for r in rows if r["picture"] not in wanted]
     for name in gone:
         (out_root / name).unlink(missing_ok=True)
         shutil.rmtree(out_root / "maps" / Path(name).stem, ignore_errors=True)
     if gone:
-        text = "".join(json.dumps(r) + "\n" for r in rows if r["picture"] in wanted)
-        _log(out_root).write_text(text, encoding="utf-8", newline="\n")
+        jsonl.write(_log(out_root), (r for r in rows if r["picture"] in wanted))
     # (a map folder a killed drawing left for a file no longer chosen goes too, and a
     # killed probe's scratch folder; the synced folder can hold an emptied folder a
     # while, refusing its removal: it is named as kept, and the next prune takes it)
@@ -691,6 +688,9 @@ def prune(chosen: list[dict[str, Any]], out_root: Path) -> list[str]:
     for folder in leftovers:
         if folder.is_dir():
             shutil.rmtree(folder, ignore_errors=True)
+            if folder.exists():
+                time.sleep(HELD_PAUSE)
+                shutil.rmtree(folder, ignore_errors=True)
             where = folder.relative_to(out_root).as_posix()
             gone.append(f"{where}/" if not folder.exists() else f"{where}/ (held, kept)")
     return gone
@@ -717,7 +717,7 @@ def spread(options: list[dict[str, Any]], near: dict[str, frozenset[str]]) -> li
 def summary(chosen: list[dict[str, Any]], out_root: Path) -> list[str]:
     """Printable lines: the chosen files against the folder (missing ones named), and the
     logged files' counts by tier, by palette and by spp."""
-    rows = {r["picture"]: r for r in _read_jsonl(_log(out_root))}
+    rows = {r["picture"]: r for r in jsonl.read(_log(out_root))}
     wanted = [file_name(e) for e in chosen]
     missing = [n for n in wanted if n not in rows or not (out_root / n).is_file()]
     extra = sorted(set(rows) - set(wanted))

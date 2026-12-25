@@ -38,6 +38,7 @@ import random
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.labeling import groups as group_module
 from fractal_wallpapers.labeling import registry as registry_module
 from fractal_wallpapers.labeling import store
@@ -201,9 +202,7 @@ def write(split: Split) -> tuple[Path, Path]:
     members = store.eval_split_path()
     recipe = store.split_recipe_path()
     members.parent.mkdir(parents=True, exist_ok=True)
-    with members.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows_of(split):
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    jsonl.write(members, rows_of(split))
     recipe.write_text(json.dumps(split.recipe(), indent=2) + "\n", encoding="utf-8", newline="\n")
     return members, recipe
 

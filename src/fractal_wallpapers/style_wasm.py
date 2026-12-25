@@ -35,6 +35,7 @@ style's change, `--member <name>` ([`knob_writers`]) after a name-list edit, `--
 from __future__ import annotations
 
 import contextlib
+import functools
 import hashlib
 import json
 import os
@@ -337,6 +338,45 @@ def start_node(
         + ([str(limit)] if limit else []),
         creationflags=process_control.child_priority_flags(),
     )
+
+
+#: A parity run prints its count of module jobs done at least this many jobs apart.
+PROGRESS_EVERY = 10
+#: Seconds between looks at Node's `results.jsonl` while waiting on it.
+PROGRESS_POLL = 2.0
+
+
+def jobs_done(folder: Path) -> int:
+    """How many jobs Node has finished in `folder`: `results.jsonl`'s whole rows."""
+    path = folder / "results.jsonl"
+    return path.read_bytes().count(b"\n") if path.is_file() else 0
+
+
+class Progress:
+    """A long module run's count, printed as it grows: `<done> of <total> module jobs`,
+    every `PROGRESS_EVERY` jobs."""
+
+    def __init__(self, folder: Path, total: int, log=None):
+        # Flushed: a parity run is backgrounded with its output to a log someone reads.
+        self.log = log or functools.partial(print, flush=True)
+        self.folder, self.total = folder, total
+        self.told, self.started = 0, time.monotonic()
+
+    def tell(self) -> None:
+        done = jobs_done(self.folder)
+        if done - self.told >= PROGRESS_EVERY:
+            self.told = done
+            minutes = (time.monotonic() - self.started) / 60
+            self.log(f"{done} of {self.total} module jobs in {minutes:.0f} min")
+
+    def wait(self, node: subprocess.Popen) -> None:
+        """Wait for `node` to end, telling the count as it goes."""
+        while True:
+            try:
+                node.wait(PROGRESS_POLL)
+                return
+            except subprocess.TimeoutExpired:
+                self.tell()
 
 
 def node_results(
@@ -674,6 +714,7 @@ def draw_both(
     native pictures named in `held_to`; the native bytes and seconds, and Node's rows."""
     queued = longest_first(jobs, folder)
     node = start_node(queued, folder, workers)
+    progress = Progress(folder, len(queued))
     drawn_natively = {}
     try:
         with native_threads():
@@ -686,6 +727,8 @@ def draw_both(
                     raise subprocess.CalledProcessError(node.returncode, node.args)
                 output = folder / f"{ident}.native.png"
                 drawn_natively[ident] = timed_native(native, resolution, supersample, output)
+                progress.tell()
+        progress.wait(node)
     except BaseException:
         node.kill()
         node.wait()

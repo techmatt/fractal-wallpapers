@@ -22,6 +22,7 @@ import argparse
 import json
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.cli.common import (
     bundle_flag,
     declared_ledgers,
@@ -239,10 +240,7 @@ def curate_reach(args: argparse.Namespace) -> int:
         rows = intake.key_manifest(
             {"key": key, "partition": pool.get(key, "")} for key in cell["keys"]
         )
-        where.parent.mkdir(parents=True, exist_ok=True)
-        with where.open("w", encoding="utf-8", newline="\n") as handle:
-            for row in rows:
-                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+        jsonl.write(where, rows)
         print(f"wrote {len(rows)} unreachable key(s) to {display_path(where)}")
     print(
         f"{report['judged']} judged locations; {report['admitted']} are in the admitted "
@@ -484,19 +482,16 @@ def _free_slots(args: argparse.Namespace) -> int:
     if not args.out:
         return 0
     out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
     # Best-stocked first, so a manifest truncated to fit a budget keeps the places
     # with the most room rather than whichever the dict happened to hold first.
     ordered = sorted(by_place.items(), key=lambda item: (-item[1], item[0]))
-    with out.open("w", encoding="utf-8", newline="\n") as handle:
-        for place, count in ordered:
-            handle.write(
-                json.dumps(
-                    {"schema": depth.PLACES_SCHEMA, "key": place, "free_slots": count},
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
+    jsonl.write(
+        out,
+        (
+            {"schema": depth.PLACES_SCHEMA, "key": place, "free_slots": count}
+            for place, count in ordered
+        ),
+    )
     print(f"{display_path(out)}  {len(ordered):,} place(s)")
     return 0
 

@@ -22,6 +22,7 @@ import json
 from pathlib import Path
 from typing import NamedTuple
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.cli.common import (
     device_flag,
     display_path,
@@ -757,10 +758,7 @@ def _near_places(args: argparse.Namespace) -> int:
     if not args.out:
         return 0
     out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with out.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    jsonl.write(out, rows)
     print(f"{display_path(out)}  {len(rows):,} place(s)")
     return 0
 

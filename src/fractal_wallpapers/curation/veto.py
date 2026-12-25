@@ -84,6 +84,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import page as page_module
 from fractal_wallpapers.paths import Tiers, rehome, under
 
@@ -514,9 +515,7 @@ def write_plan(directory: Path, units: list[dict], record: dict) -> tuple[Path, 
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     where = directory / PLAN_NAME
-    with where.open("w", encoding="utf-8", newline="\n") as handle:
-        for unit in units:
-            handle.write(json.dumps(unit, ensure_ascii=False) + "\n")
+    jsonl.write(where, units)
     document = directory / RECORD_NAME
     document.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
     return where, document

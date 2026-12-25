@@ -34,6 +34,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from fractal_wallpapers import jsonl
+
 #: The render log's name, beside the pictures it describes.
 LOG_NAME = "renders.jsonl"
 
@@ -190,9 +192,7 @@ def append_log(rows: list[dict[str, Any]], directory: Path) -> Path:
     # Built beside and swapped in: the whole log is rewritten after every picture, and a
     # run killed mid-write would otherwise leave every picture in the folder unrecorded.
     scratch = writing_path(path)
-    with scratch.open("w", encoding="utf-8", newline="\n") as handle:
-        for name in sorted(held):
-            handle.write(json.dumps(held[name], ensure_ascii=False) + "\n")
+    jsonl.write(scratch, (held[name] for name in sorted(held)))
     scratch.replace(path)
     return path
 
@@ -288,9 +288,7 @@ def build(plan: dict[str, Any], folder: Path, base: Path, resolve=None) -> dict[
     with manifest_path.open("w", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     renders_path = folder / SIDECAR_NAME
-    with renders_path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in sidecar:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    jsonl.write(renders_path, sidecar)
     return {
         "manifest": manifest_path,
         "renders": renders_path,

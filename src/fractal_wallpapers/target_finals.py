@@ -52,6 +52,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from fractal_wallpapers import jsonl
+
 #: The masters' folder in `fractal-drive-sync/`, flat.
 ROOT_NAME = "target-palette-finals"
 #: The render log, in the masters' folder.
@@ -122,9 +124,7 @@ def logged(folder: Path) -> list[dict[str, Any]]:
     layout) in name order."""
     rows = []
     for log in [folder / LOG_NAME, *sorted(folder.glob(f"*/{LOG_NAME}"))]:
-        if log.is_file():
-            with log.open(encoding="utf-8") as lines:
-                rows.extend(json.loads(line) for line in lines if line.strip())
+        rows.extend(jsonl.read(log))
     return rows
 
 
@@ -187,16 +187,13 @@ def _prepared(pick: dict[str, Any], out_root: Path) -> tuple[Any, dict[str, Any]
     """A pick's fit folder read and its map copied beside its master: a function drawing a
     spec at `(path, size, supersample)`, and what the log row needs (`folder`, `recipe`,
     `planned`, `maps`, `source_map`)."""
-    from fractal_wallpapers import locations, styles
+    from fractal_wallpapers import palette_fit
 
     folder = Path(pick["folder"])
     recipe = json.loads((folder / "recipe.json").read_text(encoding="utf-8"))
-    plan = {}
-    with (folder / "plan.jsonl").open(encoding="utf-8") as lines:
-        for line in lines:
-            if line.strip():
-                row = json.loads(line)
-                plan[row["id"]] = row
+    if not (folder / "plan.jsonl").is_file():
+        raise FinalsError(f"no plan {folder / 'plan.jsonl'}")
+    plan = {row["id"]: row for row in jsonl.read(folder / "plan.jsonl")}
     if recipe["mode"] != pick["mode"] or pick["id"] not in plan:
         raise FinalsError("mode or plan id does not match the folder")
     planned = plan[pick["id"]]
@@ -207,24 +204,9 @@ def _prepared(pick: dict[str, Any], out_root: Path) -> tuple[Any, dict[str, Any]
         raise FinalsError(f"no map {source_map}")
     maps.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source_map, maps / source_map.name)
-    document = styles.load(recipe["mode"])
 
     def spec_at(path: Path, size: tuple[int, int], supersample: int) -> dict[str, Any]:
-        record = locations.one_location(planned["location"], pick["id"], drawing=True)
-        record["render"] = {
-            **record["render"],
-            "resolution": list(size),
-            "supersample": supersample,
-        }
-        return styles.spec_of(
-            record,
-            document,
-            path,
-            colormap=recipe["colormap"],
-            knobs=recipe.get("knobs") or None,
-            folder=maps,
-            sets=list(recipe["sets"].items()) or None,
-        )
+        return palette_fit.spec_at(recipe, planned, path, size, supersample, maps)
 
     facts = {
         "folder": folder,
@@ -353,8 +335,7 @@ def run(
             outcomes.append(outcome)
             if outcome["status"] == "ok":
                 row = outcome["row"]
-                with (out_root / LOG_NAME).open("a", encoding="utf-8", newline="\n") as out:
-                    out.write(json.dumps(row) + "\n")
+                jsonl.append(out_root / LOG_NAME, [row])
                 what = (
                     f"{row['spp']} spp {row['wall_seconds']:.0f}s (probe "
                     f"{row.get('probe_seconds')}s, est {row.get('estimate_seconds')}s) "

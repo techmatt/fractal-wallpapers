@@ -33,24 +33,14 @@ ghosts      an experiment: a Julia base, nearby-c ghosts drawn in its empty grou
 recurrence is `z^d + c + cubic·z³ + memory·z_prev` with a real `d`, iterated once per
 variant for the smooth count, a stripe average and a distance estimate together, then
 each output paints one of them across the variants by one operator. Its driver is
-`src/fractal_wallpapers/variant_composites.py`. Its cycle check is looser than the
-families' (`CYCLE`, a squared distance of at most `1e-18`, and a thousandth of a sample
-spacing on a finer frame): at `1e-24` a near-parabolic Julia basin ran every interior
-sample to the cap, 2.6x slower for the same interior share. With a spec `base` (the
+`src/fractal_wallpapers/variant_composites.py`, whose docstring has what running it
+taught. With a spec `base` (the
 index of the variant that is the location itself), `base` writes that variant alone
 through a palette and the detail operators of `src/variants/detail.rs` lay over it a
 layer built only where the others differ from it, so agreeing samples are the base's bit
 for bit (but beside a struck one under `relief`, which lights both sides of a ridge, the
 set's edge included); the report then carries `base_change` and each composite its
-`changed` share. What 176 learned running it: at a 2-5% neighbour change the differing
-samples sit mostly in the filaments, where any layer reads as grit, so the driver sets
-`calm` (0.7: the layer strikes only the calmest share of the escaped frame);
-`interference` counts its fringes per the farthest variant's median shift over calm
-ground, so one epsilon reads alike on every frame; the count stays `f64` (in `f32` a deep
-frame's shift was a few rounding steps and the layer drew the lattice); `z0` steps
-one-sided and enters as `z0^d`, so even steps changed each pair more than the last (5%
-then 28% at `bold`) and its steps go as `k^(1/d)`; and a deep frame's `memory` axis can
-want an epsilon below `1e-13`, so the tuning ladder starts at `1e-16`.
+`changed` share.
 
 `ghosts` (`src/ghosts.rs`) is the second experiment: its base is a render spec (a Julia
 through one field coloring, no style) drawn exactly as `render` draws it, and its
@@ -60,20 +50,7 @@ from the flat ground; the base's structure, grown by a halo and feathered, is a 
 ghost crosses, so the base's pixels there are `render`'s bit for bit. With a `search`
 it scores candidate `c`s and picks a few greedily; with `outputs` it draws chosen
 ghosts behind the base, nearest first, in `dim`, `edges`, `glow` or `phase`. Its driver
-is `src/fractal_wallpapers/ghost_variants.py`. What 177 learned running it: measured on
-the base's ground, a far ghost's own ground moved and the whole frame read as detail,
-so a ghost's detail is read off its own ground, and only where textured (its plateaus
-drew as flat patches); unpenalised, the search chose `c`s a width or more away whose
-Julias fill the frame wall to wall, hence `excess_area`; picks bunched in one direction
-until `separation`; additive glow burnt light grounds white, so glow adds the ghost's
-signed step off the ground, softly clipped; and on a dusty Julia the distance estimate's
-zero line fills whole clusters, so `edges` draws the line a few pixels out. A faint speck
-under `core` was only partly masked, so a textured base sample past `speck` is structure
-too; a lower `core` instead cut three bases' ghosts along their grounds' gentle
-gradients, which `speck`'s texture test leaves as ground. By eye over
-thirty bases, one ghost in `dim` or `glow` read best; `glow` with two or three ghosts can
-stack into dark blots, and `phase` earns its place only where the palette's other half
-contrasts with the base.
+is `src/fractal_wallpapers/ghost_variants.py`, whose docstring has what running it taught.
 
 The pipeline is `spec → family → iterate → field → coloring → resample`, one module a stage
 (`src/lib.rs`). `src/spec.rs` documents the JSON; `FORMATS.md`'s *The render spec* lists

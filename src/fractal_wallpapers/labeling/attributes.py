@@ -80,6 +80,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.labeling import registry as registry_module
 from fractal_wallpapers.labeling import store
 from fractal_wallpapers.paths import repo_root
@@ -479,9 +480,7 @@ def write_pin(name: str, rows: list[dict], recipe_document: dict) -> tuple[Path,
     """Ship the reserved evaluation side and the record of how it was drawn."""
     members = eval_split_path(name)
     members.parent.mkdir(parents=True, exist_ok=True)
-    with members.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    jsonl.write(members, rows)
     document = split_recipe_path(name)
     document.write_text(
         json.dumps(recipe_document, indent=2) + "\n", encoding="utf-8", newline="\n"

@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from fractal_wallpapers import picker_sources
 from fractal_wallpapers.cli import main
 
@@ -41,6 +43,26 @@ def test_the_command_prints_rates_from_a_choices_file(tmp_path, capsys):
     assert "spiral band by row" in out and "source by spiral band" in out
     assert "'a/target'" in out  # (a kept key no tile names is listed, never counted)
     assert "do not list" not in out
+
+
+def test_the_exact_test_sums_each_rows_own_law():
+    """One row is Fisher's exact test (4 of 4 against 0 of 4: 2/70); two rows multiply."""
+    row = [("a", True, False, True)] * 4 + [("a", False, True, False)] * 4
+    assert picker_sources.stratified_exact(row) == ([4, 4], [0, 4], pytest.approx(2 / 70))
+    both = row + [("b", *tile[1:]) for tile in row]
+    assert picker_sources.stratified_exact(both)[2] == pytest.approx(2 / 70**2)
+    # a tile both chose, or a row only one side drew in, moves nothing
+    idle = [*row, ("a", True, True, True), ("c", True, False, True)]
+    assert picker_sources.stratified_exact(idle)[2] == pytest.approx(2 / 70)
+
+
+def test_the_command_prints_the_exact_test_when_asked(tmp_path, capsys):
+    choices, sources = tmp_path / "c.json", tmp_path / "s.json"
+    choices.write_text(json.dumps(CHOICES), encoding="utf-8")
+    sources.write_text(json.dumps(SOURCES), encoding="utf-8")
+    assert main(["style", "keep-rates", str(choices), str(sources), "--exact"]) == 0
+    out = capsys.readouterr().out
+    assert "eye, the rest" in out and "learned, random" in out and "p = " in out
 
 
 def test_rows_listed_twice_keep_both_keys():

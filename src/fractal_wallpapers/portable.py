@@ -79,6 +79,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.paths import (
     ARCHIVE,
     ARTIFACTS_NAME,
@@ -621,9 +622,7 @@ def export(to: Path, roster=ROSTER, pictures: bool = True, log=print) -> dict:
     if pictures:
         listed = pool_pictures(log=log)
         path = to / PICTURES_NAME
-        with path.open("w", encoding="utf-8", newline="\n") as handle:
-            for row in listed:
-                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+        jsonl.write(path, listed)
         picture_summary = {
             "file": PICTURES_NAME,
             "sha256": sha256_of(path),

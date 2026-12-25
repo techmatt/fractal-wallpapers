@@ -595,29 +595,14 @@ def run(
 def users(name: str) -> list[str]:
     """What still draws in a map: a catalog palette entry with keeps, a mode's
     `public.palette` or shown Example, or a style not discarded that suggests it or has a
-    keep rendered in it. The members `style_delete.uses` counts, but a keep-less entry
-    (which [`remove`] drops with the map) and a discarded style's suggested map and keeps."""
-    from fractal_wallpapers import style_keeps, styles
+    keep rendered in it. `style_palettes.map_uses`, as `style_delete.uses` reads, but for a
+    keep-less entry (which [`remove`] drops with the map) and a discarded style's suggested
+    map and keeps."""
+    from fractal_wallpapers import style_palettes, styles
 
-    rows = {row["style"]: row for row in styles.catalog_rows()}
-    found = []
-    for row in rows.values():
-        for entry in row.get("palettes", []):
-            if entry["colormap"] == name and entry.get("keeps"):
-                found.append(f"{row['style']}'s kept palette")
-        if (row.get("public") or {}).get("palette") == name:
-            found.append(f"{row['style']}'s public palette")
-        if any(shown.get("colormap") == name for shown in row.get("show", [])):
-            found.append(f"{row['style']}'s shown example")
-    for style in styles.names():
-        if (rows.get(style) or {}).get("status") == "discarded":
-            continue
-        if styles.load(style)["suggested_colormap"] == name:
-            found.append(f"style {style}'s suggested map")
-        keeps = style_keeps.read_record(style).get("keeps", [])
-        if any((keep.get("render") or {}).get("colormap") == name for keep in keeps):
-            found.append(f"a keep of {style}")
-    return found
+    uses = style_palettes.map_uses(styles.catalog_rows())
+    drawn = (u.what for u in uses if u.colormap == name and not u.unkept and not u.discarded)
+    return list(dict.fromkeys(drawn))
 
 
 def group_refusal(

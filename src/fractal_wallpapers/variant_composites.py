@@ -45,6 +45,17 @@ its base's, and the share of pixels the layer changed. `crisp` says the composit
 at least as sharp as its base. `matrix` draws every base's axes at every setting small
 (`LOW`); `finals` redraws chosen keys at `FINAL`; `picker` writes the manifest Matt picks
 from, a row per picture and one per base (`<base>__base`).
+
+**What 176 learned running it.** At a 2-5% neighbour change the differing samples sit
+mostly in the filaments, where any layer reads as grit, so `CALM` lets a layer strike only
+the calmest share of the escaped frame. `interference` counts its fringes per the farthest
+variant's median shift over calm ground, so one epsilon reads alike on every frame. The
+count stays `f64`: in `f32` a deep frame's shift was a few rounding steps and the layer
+drew the lattice. Under `relief` a base sample beside a struck one is not the base's bit for
+bit, since it lights both sides of a ridge, the set's edge included. The engine's cycle
+check is looser here than the families' (`CYCLE` in `engine/src/variants.rs`): at `1e-24` a
+near-parabolic Julia basin ran every interior sample to the cap, 2.6x slower for the same
+interior share.
 """
 
 from __future__ import annotations
@@ -54,7 +65,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from fractal_wallpapers import engine, final_selection
+from fractal_wallpapers import engine, final_selection, jsonl
 
 SCHEMA = 2
 #: Variants per composite, the base among them.
@@ -627,9 +638,7 @@ def draw_group(
 
 def append(rows: list[dict[str, Any]], folder: Path, name: str = RECORD) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    with (folder / name).open("a", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row) + "\n")
+    jsonl.append(folder / name, rows)
 
 
 def read(folder: Path, name: str = RECORD) -> dict[str, dict[str, Any]]:

@@ -14,6 +14,10 @@ none, detail or dominant); a tile without one is banded from `spiral`, the spira
 reading of the shown picture (`SPIRAL_BANDS`). The saved choices are conductor's
 `<name>.choices.json`: a row's kept keys under `rows[].keys`, every row listed.
 
+Whether one source's rate beats the others' by more than chance is `exact_lines`
+(`--exact`): Fisher's exact test stratified by row (`stratified_exact`), since rows differ
+in how much of anything is kept.
+
 A picker that keeps at most one tile per group in a row (one render per palette, say)
 gives each tile a `group` instead of `sources`; `style keep-clashes` is its `on_pick`,
 listing every row where two kept keys share a group, since the picker itself cannot
@@ -22,11 +26,13 @@ limit picks."""
 from __future__ import annotations
 
 import json
+import math
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 #: The fallback bands by the probe's reading of the shown picture: under 0.1 low, from
-#: `palette_fit.DRAFT_SPIRAL` (0.3) spiral-dominated, mixed between.
+#: `palette_spirals.DRAFT_SPIRAL` (0.3) spiral-dominated, mixed between.
 SPIRAL_BANDS = ((0.1, "low"), (0.3, "mixed"), (float("inf"), "spiral"))
 
 
@@ -84,7 +90,60 @@ def table_lines(counts: dict[tuple[str, str], list[int]], first: str, second: st
     return lines
 
 
-def report(choices_path: Path, sources_path: Path) -> list[str]:
+def stratified_exact(
+    tiles: list[tuple[str, bool, bool, bool]],
+) -> tuple[list[int], list[int], float]:
+    """`([kept, shown] of A, [kept, shown] of B, p)` for tiles `(row, in A, in B, kept)`.
+
+    Each row's number kept is held fixed, so A's kept count in it is hypergeometric when A
+    and B keep alike, and the sum over rows has those laws' convolution; the two-sided `p`
+    is the chance of a sum no likelier than the one seen. A tile in both groups, or in
+    neither, says nothing between them and is left out."""
+    a, b = [0, 0], [0, 0]
+    law = {0: 1.0}
+    for row in sorted({tile[0] for tile in tiles}):
+        ours = [kept for r, in_a, in_b, kept in tiles if r == row and in_a and not in_b]
+        theirs = [kept for r, in_a, in_b, kept in tiles if r == row and in_b and not in_a]
+        a = [a[0] + sum(ours), a[1] + len(ours)]
+        b = [b[0] + sum(theirs), b[1] + len(theirs)]
+        kept, n, m = sum(ours) + sum(theirs), len(ours), len(theirs)
+        ways = math.comb(n + m, kept)
+        summed: dict[int, float] = {}
+        for k in range(max(0, kept - m), min(kept, n) + 1):
+            chance = math.comb(n, k) * math.comb(m, kept - k) / ways
+            for before, p in law.items():
+                summed[before + k] = summed.get(before + k, 0.0) + p * chance
+        law = summed
+    seen = law[a[0]]
+    return a, b, min(1.0, sum(p for p in law.values() if p <= seen * (1 + 1e-9)))
+
+
+def exact_lines(choices: dict[str, Any], sources: dict[str, Any]) -> list[str]:
+    """Each source against the tiles it did not choose, and each pair of sources, by
+    `stratified_exact`. The `p`s stand alone: none is corrected for how many are read."""
+    kept = kept_keys(choices)
+    held = [
+        (t["row"], frozenset(t["sources"]), t["key"] in kept.get(t["row"], set()))
+        for t in sources["tiles"]
+    ]
+    names = sorted({name for _, chose, _ in held for name in chose})
+
+    def line(title: str, in_a: Callable, in_b: Callable) -> str:
+        a, b, p = stratified_exact([(r, in_a(s), in_b(s), hit) for r, s, hit in held])
+        return f"{title:<28} {a[0]}/{a[1]} against {b[0]}/{b[1]}  p = {p:.3f}"
+
+    lines = ["exact test by row (two-sided, uncorrected)"]
+    for name in names:
+        lines.append(
+            line(f"{name}, the rest", lambda s, n=name: n in s, lambda s, n=name: n not in s)
+        )
+    for i, one in enumerate(names):
+        for two in names[i + 1 :]:
+            lines.append(line(f"{one}, {two}", lambda s, n=one: n in s, lambda s, n=two: n in s))
+    return lines
+
+
+def report(choices_path: Path, sources_path: Path, exact: bool = False) -> list[str]:
     choices = json.loads(Path(choices_path).read_text(encoding="utf-8"))
     sources = json.loads(Path(sources_path).read_text(encoding="utf-8"))
     if choices.get("name") and sources.get("name") and choices["name"] != sources["name"]:
@@ -101,6 +160,8 @@ def report(choices_path: Path, sources_path: Path) -> list[str]:
     lines += table_lines(counts["source"], "source", "row")
     lines += [""] + table_lines(counts["band"], "spiral band", "row")
     lines += [""] + table_lines(counts["source_band"], "source", "spiral band")
+    if exact:
+        lines += ["", *exact_lines(choices, sources)]
     if stray:
         lines += ["", f"kept keys no tile names (a reference, or another picker's): {stray}"]
     missing = sorted({t["row"] for t in sources["tiles"]} - set(kept_keys(choices)))

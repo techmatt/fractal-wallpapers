@@ -87,6 +87,7 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import fulls, page_order
 from fractal_wallpapers.curation import page as page_module
 from fractal_wallpapers.labeling import store as label_store
@@ -671,10 +672,7 @@ def write_recipes(stamp: str | None = None) -> tuple[Path, dict]:
     stamp = latest() if stamp is None else str(stamp)
     rows, readout = build_recipes(stamp)
     path = recipes_path(stamp)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    jsonl.write(path, rows)
     return path, {**readout, "bytes": path.stat().st_size, "wrote": tracked_name(path)}
 
 
@@ -983,9 +981,7 @@ def write(
     directory.mkdir(parents=True, exist_ok=True)
     rows_writing = directory / (ROWS_NAME + ".writing")
     manifest_writing = directory / (MANIFEST_NAME + ".writing")
-    with rows_writing.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    jsonl.write(rows_writing, rows)
     manifest_writing.write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
     )

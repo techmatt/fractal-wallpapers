@@ -47,14 +47,46 @@ def test_a_shown_keep_is_one_its_published_stack_draws():
     each id in it is still shown and still unreached."""
     catalog = style_catalog.load()
     assert style_catalog.check_reached(catalog) == []
-    flagged = set()
-    for row in published():
-        document = styles.load(row["style"])
-        for shown in style_catalog.shown_of(row):
-            if shown.get("keep") in style_catalog.UNREACHED_SHOWN:
-                assert style_catalog.unreached(row, document, shown), shown["keep"]
-                flagged.add(shown["keep"])
-    assert flagged == style_catalog.UNREACHED_SHOWN
+    assert style_catalog.stale_unreached(catalog) == []
+
+
+def test_the_unreached_list_names_every_id_that_left_it(monkeypatch):
+    """129's new knobs reached five at once and the ratchet named one a run: every id
+    reached, and every id shown nowhere, comes back together."""
+    row = next(row for row in published() if row.get("show") and "keep" in row["show"][0])
+    keeps = [shown["keep"] for shown in row["show"] if "keep" in shown]
+    reached = [keep for keep in keeps if keep not in style_catalog.UNREACHED_SHOWN][:2]
+    listed = style_catalog.UNREACHED_SHOWN | {*reached, "gone/keep"}
+    monkeypatch.setattr(style_catalog, "UNREACHED_SHOWN", listed)
+    stale = style_catalog.stale_unreached(style_catalog.load())
+    assert len(stale) == len(reached) + 1
+    assert all(any(keep in line for line in stale) for keep in [*reached, "gone/keep"])
+
+
+def test_knobs_check_prints_each_knobs_readings_and_fails_on_a_problem(monkeypatch, capsys):
+    row = next(row for row in published() if row["public"]["knobs"])
+    name, knob = row["style"], row["public"]["knobs"][0]
+    assert cli.main(["style", "knobs", name, "--check"]) == 0
+    out = capsys.readouterr().out
+    assert knob in out and "shown keeps at" in out and "entries at" in out
+    monkeypatch.setattr(style_catalog, "check_reached", lambda catalog: [f"{name}: a problem"])
+    assert cli.main(["style", "knobs", name, "--check"]) == 1
+    assert f"OUT OF STEP: {name}: a problem" in capsys.readouterr().out
+    assert cli.main(["style", "knobs", f"{name}.json", "--check"]) == 1
+    assert "name the mode" in capsys.readouterr().out
+
+
+def test_a_knob_check_blames_neither_a_misshapen_knob_nor_an_unruled_row():
+    row = next(row for row in published() if row["public"]["knobs"])
+    document = styles.load(row["style"])
+    unruled = {k: v for k, v in row.items() if k not in ("status", "level", "rank", "public")}
+    unruled.pop("score", None)
+    assert not any(
+        "public block" in line for line in style_catalog.knob_check(unruled, document)["problems"]
+    )
+    broken = {k: v for k, v in document["public"]["knobs"][0].items() if k != "set"}
+    draft = {**document, "public": {**document["public"], "knobs": [broken]}}
+    assert style_catalog.knob_check(row, draft) == {"problems": [], "readings": {}}
 
 
 def test_a_keep_at_a_knob_setting_is_reached_and_a_member_no_knob_writes_is_not():

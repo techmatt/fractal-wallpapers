@@ -55,6 +55,7 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.models import metrics, regime_acceptance, train
 from fractal_wallpapers.models import tiles as tile_module
 from fractal_wallpapers.paths import tracked_name, under
@@ -609,11 +610,7 @@ def score(
             "whatever the cells could fill."
         )
     study_dir().mkdir(parents=True, exist_ok=True)
-    draw_path().write_text(
-        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in drawn),
-        encoding="utf-8",
-        newline="\n",
-    )
+    jsonl.write(draw_path(), drawn)
     rows = drawn if limit is None else drawn[: int(limit)]
     log(f"[flips] {census['eligible']} eligible, {len(drawn)} drawn, {len(rows)} being read")
 

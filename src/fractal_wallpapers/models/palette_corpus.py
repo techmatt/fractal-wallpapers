@@ -78,7 +78,7 @@ import random
 import time
 from pathlib import Path
 
-from fractal_wallpapers import engine
+from fractal_wallpapers import engine, jsonl
 from fractal_wallpapers.labeling import pins, store
 from fractal_wallpapers.models import palette_sets, renders
 from fractal_wallpapers.palettes import space
@@ -369,10 +369,7 @@ def draw(
 
 def write_plan(rows: list[dict]) -> Path:
     path = plan_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    jsonl.write(path, rows)
     return path
 
 
@@ -652,11 +649,7 @@ def label(root: Path, set_rows: list[dict], device: str = "auto", log=print) -> 
     for stale in directory.glob("*.jsonl"):
         stale.unlink()
     for partition, records in sorted(by_partition.items()):
-        path = batch_path(partition)
-        with path.open("w", encoding="utf-8", newline="\n") as handle:
-            for record in records:
-                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-        written[partition] = len(records)
+        written[partition] = jsonl.write(batch_path(partition), records)
 
     pin = pin_holdout(set_rows)
     width = len(set_rows[0]["candidates"]) if set_rows else 0

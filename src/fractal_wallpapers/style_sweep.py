@@ -28,6 +28,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from fractal_wallpapers import jsonl
+
 #: The sweep's picture size: small enough that ~300 pictures take minutes, wide enough
 #: that a contact sheet tile reads.
 RESOLUTION = (320, 200)
@@ -390,9 +392,7 @@ def sweep(
             log(f"[{index}/{len(todo)}] {item['style']}/{item['variant']}: {mark}")
     compare(rows, todo)
     retry_dead(rows, todo, out, resolution, supersample, log)
-    with (out / "sweep.jsonl").open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    jsonl.write(out / "sweep.jsonl", rows)
     for name in dict.fromkeys(row["style"] for row in rows):
         pictures = [
             Path(row["picture"])

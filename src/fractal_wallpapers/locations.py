@@ -90,6 +90,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.paths import colormap_dir
 
 #: The schema a manifest of location records carries. A file whose rows say
@@ -582,10 +583,7 @@ def read_one(path: Path, *, drawing: bool = False) -> dict:
 def write(rows, path: Path) -> Path:
     """Write a manifest of location records, one per line."""
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps({"schema": SCHEMA, **row}, ensure_ascii=False) + "\n")
+    jsonl.write(path, ({"schema": SCHEMA, **row} for row in rows))
     return path
 
 

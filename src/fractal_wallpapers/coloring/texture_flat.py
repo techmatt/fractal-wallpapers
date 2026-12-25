@@ -66,7 +66,7 @@ import time
 from functools import partial
 from pathlib import Path
 
-from fractal_wallpapers import engine
+from fractal_wallpapers import engine, jsonl
 from fractal_wallpapers.labeling import store as label_store
 from fractal_wallpapers.paths import repo_root
 
@@ -260,10 +260,7 @@ def write(entries: dict, log=print) -> Path:
     of a file it only added to the end of.
     """
     here = path()
-    here.parent.mkdir(parents=True, exist_ok=True)
-    with here.open("w", encoding="utf-8", newline="\n") as handle:
-        for stored in rows_of(entries):
-            handle.write(json.dumps(stored, ensure_ascii=False) + "\n")
+    jsonl.write(here, rows_of(entries))
     log(f"[texture-flat] {len(entries):,} identities in {here}")
     global _REGISTER
     _REGISTER = None

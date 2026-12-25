@@ -82,6 +82,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import release
 from fractal_wallpapers.paths import under
 
@@ -827,8 +828,7 @@ def write(name: str, rows: list[dict], report: dict) -> dict:
     """The rows and the record of one pass. `newline="\\n"`, like everything here."""
     directory = pass_dir(name)
     directory.mkdir(parents=True, exist_ok=True)
-    body = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
-    rows_path(name).write_text(body, encoding="utf-8", newline="\n")
+    jsonl.write(rows_path(name), rows)
     record = {"schema": SCHEMA, "name": str(name), **report}
     record_path(name).write_text(
         json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"

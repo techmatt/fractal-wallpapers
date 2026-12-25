@@ -40,6 +40,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
+
 #: The four outcomes, in the order the ladder climbs.
 REFUSED = "refused"
 EXPANDABLE = "expandable"
@@ -259,11 +261,7 @@ def draw(
         records.append(frame_row(decision, row, picture, made, view))
 
     sidecar = directory / SIDECAR
-    sidecar.write_text(
-        "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records),
-        encoding="utf-8",
-        newline="\n",
-    )
+    jsonl.write(sidecar, records)
     return {
         "partition": partition,
         "head": head,

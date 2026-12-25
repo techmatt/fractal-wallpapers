@@ -70,6 +70,9 @@ THREADS_ENV = "RAYON_NUM_THREADS"
 #: The render pool (CLAUDE.md's *Storage and the box*): at most three engines, or
 #: sweeps sized like a leg, at once; more makes this desktop unusable. [`run`] sets
 #: the priority; every pool-sized default reads this count rather than restating it.
+#: Short on memory, lower this count, not the threads: each engine holds its own frame.
+#: One engine at `RAYON_NUM_THREADS=6` keeps memory flat, about three times as fast as
+#: one at two threads.
 POOL_WORKERS = 3
 
 #: Release first: a debug-built engine is ten times slower, so finding one is a
@@ -201,6 +204,9 @@ def run(
 
     `arguments` follow the subcommand on the command line, for the one subcommand
     that takes flags rather than a spec — `render-link`, whose input is a link.
+
+    The engine runs at the repository root, so a relative path in a spec is read from
+    there, wherever the caller stands; hand it an absolute one from anywhere else.
 
     Every call that hands the engine a spec or flags goes through here, so there
     is one place that knows how a spec is delivered, one place that decides what a

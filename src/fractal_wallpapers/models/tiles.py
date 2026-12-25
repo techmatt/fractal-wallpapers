@@ -57,7 +57,7 @@ import random
 from dataclasses import dataclass
 from pathlib import Path
 
-from fractal_wallpapers import engine
+from fractal_wallpapers import engine, jsonl
 from fractal_wallpapers.labeling import groups as group_module
 from fractal_wallpapers.labeling import pins, store
 from fractal_wallpapers.labeling import registry as registry_module
@@ -280,24 +280,19 @@ def plan(rows: list[dict], known: dict | None = None, seed: int = PLAN_SEED) -> 
 def write_plan(population: list[dict]) -> tuple[Path, Path]:
     """Write the engine's plan and the trainer's manifest. Returns both paths."""
     plan_file, locations_file = plan_path(), locations_path()
-    plan_file.parent.mkdir(parents=True, exist_ok=True)
-    with plan_file.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in population:
-            handle.write(
-                json.dumps(
-                    {
-                        "schema": SCHEMA,
-                        "location_id": row["location_id"],
-                        "family": row["family"],
-                        "viewport": row["viewport"],
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
-    with locations_file.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in population:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    jsonl.write(
+        plan_file,
+        (
+            {
+                "schema": SCHEMA,
+                "location_id": row["location_id"],
+                "family": row["family"],
+                "viewport": row["viewport"],
+            }
+            for row in population
+        ),
+    )
+    jsonl.write(locations_file, population)
     return plan_file, locations_file
 
 

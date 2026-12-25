@@ -45,6 +45,7 @@ import statistics
 import time
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import hunt, release
 from fractal_wallpapers.labeling.sheets import LABEL_RESOLUTION, LABEL_SUPERSAMPLE
 from fractal_wallpapers.paths import tracked_name, under
@@ -474,10 +475,7 @@ def measure(
     )
     pairs = reread(name, picked, ledger, workers=workers, device=device, log=log)
     path = pairs_path(name)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in pairs:
-            handle.write(json.dumps({"schema": SCHEMA, **row}, ensure_ascii=False) + "\n")
+    jsonl.write(path, ({"schema": SCHEMA, **row} for row in pairs))
     record = {
         "schema": SCHEMA,
         "name": name,

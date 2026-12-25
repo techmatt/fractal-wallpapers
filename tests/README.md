@@ -12,12 +12,9 @@ Run pytest with the checkout's `.venv` interpreter, on `.[dev,models]`, with a r
 engine built (`cargo build --release --manifest-path engine/Cargo.toml`); the walk tests
 skip without an engine.
 
-`cargo test` builds the crate at `opt-level = 2` (`[profile.test]` in
-`engine/Cargo.toml`): the tests render, and unoptimized they run eight times longer.
-
 ## The two lanes
 
-`--slow` is the whole suite; the default run holds back the ~160 tests that do real work.
+`--slow` is the whole suite; the default run holds back the slow-marked tests.
 What earns `@pytest.mark.slow`, and how a guard is weakened for speed, is `CLAUDE.md`'s
 *The two lanes*. The marker, the flag and the held-back line live in `conftest.py`; the
 line is the point, since a lane that went quiet would be guards nobody saw stop running.
@@ -30,6 +27,12 @@ entry names it: fix the table, never the guard.
 Guards share cached derivations (`absolute_paths_in_records`, `shipped_render_cache`,
 the engine fingerprint's probe set, any `functools.cache` in production code), so
 marking one slow can hand its cost to whichever sibling reads the cache next.
+
+### After a refactor across modules, run the slow tests of the files that guard them
+
+The fast lane passes over a `@slow` test that patches a name the refactor moved, and CI
+finds it after the push: run `pytest --slow <those test files>`. A test moving the clock
+patches its owner, `labeling.store.now`.
 
 ## A lane sharing the box with a render leg
 
@@ -88,7 +91,8 @@ Where the checkout holds a `.venv` and pytest is not running on it, `pytest_conf
 raises a `UsageError` naming the interpreter it wants (CI's `uv sync` creates the `.venv`
 and `uv run` runs on it). `FRACTAL_WALLPAPERS_ANY_INTERPRETER=1` measures on another on
 purpose. Without the check, `pythonpath = ["src"]` lets any interpreter pass a smaller
-suite.
+suite. A `git worktree` has no `.venv`, and the main checkout's `fractal-wallpapers.exe`
+run from one imports the **main checkout's** `src/`: a silent trap once the two differ.
 
 ### An extra reaches a lane two ways, and they are different faults
 
@@ -237,12 +241,12 @@ misses part of the store.
 CI runs `pytest --slow -rs` on Ubuntu, macOS (Apple silicon) and Windows after
 `uv sync --extra dev --extra models --extra solve`, so every job has torch and none has
 fetched weights or a store; a test that needs the shipped heads skips on a missing file
-rather than failing.
+instead.
 
 `gh run view <id> --log-failed` gives the failed steps' logs; `grep -E "_{5,} test"` over
 them names each failing test, one line per test per job. Without `gh`,
 `api.github.com/repos/techmatt/fractal-wallpapers/actions/runs/<id>/jobs` gives
-**step-level** conclusions only (job *logs* 403).
+**step-level** conclusions only.
 
 **Reproducing a failed Test step is a fresh clone with no store and no weights**, which
 is what a runner has: `git clone` the checkout into a scratch directory, copy the release

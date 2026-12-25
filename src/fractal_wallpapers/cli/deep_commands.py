@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.cli.common import (
     build_scorer,
     display_path,
@@ -29,10 +30,7 @@ def deep_roots(args: argparse.Namespace) -> int:
     )
     if args.out:
         path = resolve_output(args.out)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("w", encoding="utf-8", newline="\n") as handle:
-            for seat in seats:
-                handle.write(json.dumps(seat.record(), ensure_ascii=False) + "\n")
+        jsonl.write(path, (seat.record() for seat in seats))
         print(f"{len(seats)} seat(s) -> {display_path(path)}")
     print(json.dumps({"seats": [seat.record() for seat in seats], "sourcing": sourcing}, indent=2))
     return 0 if seats else 1

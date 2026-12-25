@@ -205,7 +205,8 @@ DRIVE_SYNC_NAME = "fractal-drive-sync"
 
 
 def drive_sync() -> Path:
-    """The `fractal-drive-sync/` folder beside this checkout (it may be absent)."""
+    """The `fractal-drive-sync/` folder beside this checkout (it may be absent);
+    `docs/drive-sync.md` says what each folder in it is."""
     return repo_root().parent / DRIVE_SYNC_NAME
 
 

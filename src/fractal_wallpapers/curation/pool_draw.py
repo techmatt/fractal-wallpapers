@@ -60,6 +60,7 @@ import json
 import random
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import candidate_ledger, headroom, solve
 from fractal_wallpapers.labeling import store as label_store
 from fractal_wallpapers.paths import Tiers, rehome
@@ -327,9 +328,7 @@ def write(directory: Path, units: list[dict], record: dict) -> tuple[Path, Path]
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     plan = directory / PLAN_NAME
-    with plan.open("w", encoding="utf-8", newline="\n") as handle:
-        for unit in units:
-            handle.write(json.dumps(unit, ensure_ascii=False) + "\n")
+    jsonl.write(plan, units)
     document = directory / RECORD_NAME
     document.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
     return plan, document

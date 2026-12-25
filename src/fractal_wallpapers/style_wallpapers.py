@@ -49,6 +49,7 @@ import json
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.paths import drive_sync, under
 from fractal_wallpapers.style_levels import LEVELS, choices_path, control_picks
 
@@ -356,9 +357,7 @@ def write_log(folder: Path, rows: dict[str, dict[str, Any]]) -> None:
 
     path = folder / LOG_NAME
     scratch = writing_path(path)
-    with scratch.open("w", encoding="utf-8", newline="\n") as handle:
-        for picture in sorted(rows):
-            handle.write(json.dumps(rows[picture], ensure_ascii=False) + "\n")
+    jsonl.write(scratch, (rows[picture] for picture in sorted(rows)))
     scratch.replace(path)
 
 

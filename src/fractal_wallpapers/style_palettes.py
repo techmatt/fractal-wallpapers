@@ -26,7 +26,9 @@ On an empty set it first lays in the mode's own map as entry 0 (`open_round`).
 from __future__ import annotations
 
 import copy
-from typing import Any
+import json
+from collections.abc import Iterator
+from typing import Any, NamedTuple
 
 #: The members of a colour value: a whole value, never compared member by member.
 COLOR_KEYS = {"rgb", "palette"}
@@ -164,7 +166,8 @@ def knob_readings(
             own = [None] * len(found)  # a value replaced a whole subtree: every member counts
         for (node, key), base in zip(found, own, strict=True):
             if _is_number(node[key]) and node[key] != base:
-                readings.append(float(f"{(node[key] - offset) / scale:.12g}"))
+                reading = styles.knob_setting(node[key], scale, offset)
+                readings.append(float(f"{reading:.12g}"))
     return readings
 
 
@@ -189,7 +192,7 @@ def knob_rest(stack: dict[str, Any], values: dict[str, Any], knob: dict[str, Any
     value, base = found[0][0][found[0][1]], own[0][0][own[0][1]]
     if not _is_number(value) or value == base:
         return knob["default"]
-    rest = float(f"{(value - offset) / scale:.12g}")
+    rest = float(f"{styles.knob_setting(value, scale, offset):.12g}")
     whole = all(
         path.rsplit("/", 1)[-1] in styles.INTEGER_MEMBERS
         for path, _, _ in styles.knob_targets(knob)
@@ -212,6 +215,51 @@ def knob_rests(
 def entry_for(row: dict[str, Any], colormap: str) -> dict[str, Any] | None:
     """The row's palette entry for `colormap`, or None."""
     return next((e for e in row.get("palettes", []) if e["colormap"] == colormap), None)
+
+
+class MapUse(NamedTuple):
+    """One thing that draws in a library map ([`map_uses`])."""
+
+    colormap: str
+    #: The mode or style it belongs to, and the use in words.
+    style: str
+    what: str
+    #: A palette entry no tile kept yet: `palettes remove` drops it with its map.
+    unkept: bool = False
+    #: A discarded style's own suggested map or keep: no longer drawn.
+    discarded: bool = False
+
+
+def map_uses(rows: list[dict[str, Any]]) -> Iterator[MapUse]:
+    """Everything that draws in a library map: each catalog row's palette entries,
+    `public.palette` and shown Examples (`rows`), then each style file's suggested map and
+    its keeps' renders. The one list `palettes remove` (`admit.users`) and `style delete`
+    (`style_delete.uses`) both read, each leaving out what it may let go."""
+    from fractal_wallpapers import style_keeps, styles
+
+    for row in rows:
+        name = row["style"]
+        for entry in row.get("palettes", []):
+            if entry.get("colormap"):
+                unkept = not entry.get("keeps")
+                yield MapUse(entry["colormap"], name, f"{name}'s palette set", unkept=unkept)
+        public = (row.get("public") or {}).get("palette")
+        if public:
+            yield MapUse(public, name, f"{name}'s public palette")
+        for shown in row.get("show", []):
+            if shown.get("colormap"):
+                yield MapUse(shown["colormap"], name, f"{name}'s shown example")
+    gone = {row["style"] for row in rows if row.get("status") == "discarded"}
+    for name in styles.names():
+        out = name in gone
+        path = styles.styles_dir() / f"{name}.json"
+        suggested = json.loads(path.read_text(encoding="utf-8")).get("suggested_colormap")
+        if suggested:
+            yield MapUse(suggested, name, f"style {name}'s suggested map", discarded=out)
+        for keep in style_keeps.read_record(name).get("keeps", []):
+            drawn = (keep.get("render") or {}).get("colormap")
+            if drawn:
+                yield MapUse(drawn, name, f"a keep of {name}", discarded=out)
 
 
 def is_score(value: Any) -> bool:

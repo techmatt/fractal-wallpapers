@@ -53,6 +53,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.paths import (
     ARCHIVE,
     POOL_NAME,
@@ -228,20 +229,18 @@ def archive(log=print) -> dict:
     # what was copied, and written whole: it is the mirror's list, not this run's.
     record = moved_path(tiers)
     temporary = record.with_name(f"{record.name}.writing")
-    with temporary.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in moving:
-            handle.write(
-                json.dumps(
-                    {
-                        "schema": SCHEMA,
-                        "key": row["key"],
-                        "picture": row["picture"],
-                        "bytes": row["bytes"],
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
+    jsonl.write(
+        temporary,
+        (
+            {
+                "schema": SCHEMA,
+                "key": row["key"],
+                "picture": row["picture"],
+                "bytes": row["bytes"],
+            }
+            for row in moving
+        ),
+    )
     temporary.replace(record)
 
     report = verify(tiers, log=log)

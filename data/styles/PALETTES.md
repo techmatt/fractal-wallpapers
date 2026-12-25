@@ -27,14 +27,13 @@ values, the entry moved first with none, the old map an entry with the old value
 `suggested_colormap`, for a published row). An existing entry taking a lever's values is
 written by hand. **Moving the stack's own constants** moves every entry that leaves those
 members to the stack: write each other entry the old value of every member moved, so it
-draws what it drew (`style_palettes.apply` before and after proves it). **A round-one
+draws what it drew (`style_palettes.apply` before and after proves it).
+`style knobs <name> --check` then holds the knobs to every entry and shown keep. **A round-one
 re-tune of the default is an entry, not a moved default**: `style keep <mode> <choices>
 --as <map>` files one kept reading under `<map>`, a copy of the map it was drawn in
 (admitted as `palettes add` would), its values read off its drawn stack; move the default
-only once Matt keeps it over the old reading (106 moved teal's early and pinned eleven
-entries; 108 kept both, `soft_veils_teal_echoes`). 111's try-again read "over" as: kept in
-the default's map where the old tile sat beside it and was kept at no cell (scaled_folds'
-`lift_more`). A reading differing in structure (a channel's `transform`) is no entry: Matt
+only once Matt keeps it over the old reading: kept in the default's map where the old tile
+sat beside it and was kept at no cell (111). A reading differing in structure (a channel's `transform`) is no entry: Matt
 made 111's log readings modes of their own, whose keeps `style keep <mode> <choices>
 --mode-as <new>` files once the new style file exists; 129 merged them back (Matt,
 2026-11-28: a `_log` variant merges into its base, keeping every keep and Example): the
@@ -68,12 +67,12 @@ and its rows in `carriers.jsonl` (the method header's `maps`, `carriers` and `un
 recounted), `groups.jsonl` (its `admitted` row; no group id moves) and
 `palette_family_shares.csv`: `palettes remove <map>` does this map half once the mode's
 files are gone, refusing a map the grouping's cut placed or another map joined.
-Its kept pictures stay in `fractal-drive-sync/style-keeps/<mode>/`; a test or doc naming
-the mode is repointed. The deleted mode's shown keeps leave the parity run with it.
+A test or doc naming the mode is repointed; its shown keeps leave the parity run with it.
 `style delete <mode>` (`--dry-run` first) runs this recipe and lists what still names it.
 
-`style gallery` rebuilds `fractal-drive-sync/custom-modes/`, one card per mode; `style
-bundle` (the website's `custom-modes.json`) carries each published mode's kept entries.
+`style gallery` builds one card per mode from the kept pictures (`docs/drive-sync.md`:
+cleared, so it stops until they are redrawn); `style bundle` (the website's
+`custom-modes.json`) carries each published mode's kept entries.
 **Re-drawing a shown keep** under a changed default is a one-row picker
 (`style_keeps.py`'s docstring has the steps).
 
@@ -95,12 +94,11 @@ through to scored drafts best-first on contact sheets, for any mode and target (
 pairs). It plans unused locations (`--avoid` any JSONL of them), and adds two levers:
 every fixed `{"rgb": …}` paint moves to the target's colour at its own lightness, and a
 target of two hues (blue and orange) drawn by a mode whose map has two (teal and orange)
-gets that map recoloured hue for hue, with `tint_hues` (`STACK.md`). A target of two hues
+gets that map recoloured hue for hue, with `tint_hues` (`STACK.md`). Such a target
 also brings its own ramps and the chroma pass (`/tone/ramps`, `/tone/chroma` 1.0, tint
 0.7; `--chroma` and `--tint` override), and every draft is scored per hue group (share,
 lightness, chroma at each lightness: `colour_match.group_scores`): one whose hue reads
-under 0.8 of the target's chroma is `DULL` and sheets last (136: 135's Cobalt row read
-0.45 to 0.68, every other 135 row 0.89 or more). `--redraw IDS` draws picks larger from the folder's recipe.
+under 0.8 of the target's chroma is `DULL` and sheets last. `--redraw IDS` draws picks larger from the folder's recipe.
 Two levers of item 137 are set from the target alone. **The light end**: `/tone/p90` is
 the target's (`--no-highlights` leaves it off), and every draft is scored for both ends
 (`colour_match.ends`: its share of pixels as light as the target's 90th percentile, and
@@ -110,18 +108,15 @@ target** gets `/tone/split` (`--split`, default `de`): the far ground, by the di
 estimate's rank, in the smaller hue at the target's share, the set's structure in the
 larger, and the tint at 0.9. `near` puts the set's near field in the smaller hue instead;
 `lightness` blotches a smooth mode's ground, and a stripe or bubble channel splits into
-stripes or speckle (137's trial on soft_veils and bronze_packing); `near` on soft_veils
-loses its blue at 1280 ss2, the lace's near field too fine to hold a colour. The light
-end only lifts, so it is on for every target: of 135's five fits, Orchid's soft_veils
-(already lighter than its target) draws as before and the other four move to the
-target's light end, their colour distance equal or lower. Spirals are limited, not
+stripes or speckle; `near` on soft_veils loses its blue at 1280 ss2, the lace's near field
+too fine to hold a colour. The light end only lifts, so it is on for every target. Spirals are limited, not
 purged (Matt, 2026-12-08): every seat is weighed away from them (138), one read over 0.05
 kept at a chance falling to a quarter at 0.2, and spiral-dominated seats (`p_spiral` over
 0.2) fill at most a quarter of a plan (`SPIRAL_CAP`); a seat no record scores (one nudged
 off a keep) is read by the probe off its neutral render, so each plan row carries its
 `p_spiral`. The place's reading
 misses some spirals a mode draws (copper_webs' four at 0.03 to 0.11), so the probe also
-reads each draft itself: one well over its mode's own median (`palette_fit.spiral_cut`;
+reads each draft itself: one well over its mode's own median (`palette_spirals.spiral_cut`;
 stirred_ink's curls read 0.4 to 0.9 everywhere) is captioned `SPIRAL` and sheets after
 its kind; picks are still checked by eye, a row's 8 holding at most two spirals, good
 ones (`--allow-spirals` plans as 137 did, passing over every seat over 0.2). Two default rules of item 138 read the calibration
@@ -132,18 +127,16 @@ tone, the step bisected on two 12-draft calibrations to where the dark end reads
 feather_plumes and veil_star in 138's sweep. The step is interpolated linearly on a
 steep curve, so it can overshoot (light_shafts: aimed at 1, its 64 drafts read 2.5).
 In Cobalt Furnace (144) it lost the mid blue and the orange (30, 31 of 36 drafts);
-`--no-reaim` kept both but lost the near-black (28), the near-white missing either way.
+`--no-reaim` kept both but lost the near-black (28).
 In a one-hue target (Midnight Cobalt 143, Orchid Furnace 145, Coral Flame 148) light_shafts
 draws flat two-tone lace with no beams, re-aimed or not: skip it (`target_ledger.UNSUITED`). feather_plumes re-aimed in Coral Flame (145) drew 6 of its 16 best drafts as
-plain veil with no set; `--no-reaim` scored better (mean 18.4 against 22.8), most drafts still
-short of a red or gold (the best two only of the dark end). A split or banded target already has chroma 1.0
+plain veil with no set; `--no-reaim` scored better (mean 18.4 against 22.8). A split or banded target already has chroma 1.0
 and tint 0.9, so `--chroma 1 --tint 0.9` redraws the same drafts.
 **A hue left short** by a two-hue mode's
 recoloured map in over a third of drafts brings the split as for a one-hue mode (lace_holes in
 Cobalt Furnace: blue short in 41 of 64, none of 32 split). `--avoid` the
-locations earlier rounds *showed* and the accepted wallpapers, not every earlier draft:
-by 137 the published records held about 150 seats no earlier draft had used. A near
-twin is the same place (`palette_fit.same_place`: one family, within 200 widths and
+locations earlier rounds *showed* and the accepted wallpapers, not every earlier draft. A near
+twin is the same place (`palette_places.same_place`: one family, within 200 widths and
 0.002, widths within 8x; 139's four frost_stipple tiles were neighbour minibrots), and a
 whole Julia set is one family across `c` within 2% of the frame's width.
 The gates read drafts at 640x360 ss2 (item 143): at ss1 they were optimistic, a thin
@@ -157,7 +150,10 @@ The plan draws on every published seat, degree 6 included (30 of 720 drafts in i
 139): a picker shown for keeps leaves `multibrot6` and `julia:multibrot6` drafts out
 (`supply.partitions.NEVER_LABELLED`), since its choices become training data.
 `style fit --redraw IDS` reads only the folder's `recipe.json`, `plan.jsonl` and `maps/`,
-so those three are what to keep to redraw a pick later; the redraw is exact.
+so those three are what to keep to redraw a pick later; the redraw is exact. `recipe.json`
+holds the run's seed; a `drafts.jsonl` row says whether the draft is `passing` and a `spiral`.
+Whether two palettes look alike is read on rendered frames (`final_selection.palette_looks`),
+never on the target pictures, which misjudge it.
 
 **A target of many colours** (item 142: neutrals, three or more hues, a small accent)
 is read as `colour_match.colour_groups`: a neutral group (chroma under 12, at 8% of the
@@ -166,26 +162,27 @@ and a hue holding a dull and a vivid colour split by chroma (commons' tans and s
 gold). Each group gets its own ramp (`group_ramps`: beyond its own lightness the
 target's dominant colour there, and never more vivid than the target at a lightness),
 and the frame is cut into bands of one field, a group's ramp per band at its share
-(`/tone/split`'s `bands`, `STACK.md`). Which way is `style fit`'s call, made on 12
-calibration places per way beside the recipe without bands (`band_trials`, `--bands`):
+(`/tone/split`'s `bands`, `STACK.md`). `style fit` picks the way on 12
+calibration places each, beside the recipe without bands (`band_trials`, `--bands`):
 the distance estimate's rank with the darkest group nearest the set (`de_dark`) or the
 lightest (`de_light`), with the largest group as the far ground (`de_share`), or the
 toned lightness (`lightness`); the lowest colour distance wins, two points added per
 target colour missing. A score that only averages misses a 3% accent, so every draft
 also reads the target's eight colours (`colour_reads`): one of 2% or more drawn under a
 quarter of its share with under 1% of pixels within 10 of it is missing, captioned by
-hex, and a draft missing 8% of the target or more (`MISSING_SHARE`, item 143 on Matt's
-142 verdicts) sheets after the passing ones. The first five
-targets have no neutral group and at most two hues: they never reach any of this.
+hex, and a draft missing 8% of the target or more (`MISSING_SHARE`) sheets after the
+passing ones. The first five targets (their pictures are the accepted wallpapers of the same
+names, `NNN <name>.jpg`) have no neutral group and at most two hues, so none of this.
 A vivid group (a chroma split's vivid half) ramps at its own 75th chroma percentile,
-uncapped (`VIVID_QUANTILE`): at its median, shadalu's 4% dark gold (chroma 51 in a group
-of median 39) was missing from every draft of 240.
+uncapped (`VIVID_QUANTILE`): at its median, shadalu's 4% dark gold was missing everywhere.
 
-**`style ledger`** (`target_ledger.py`) prints the pass's mode x target slots, filled,
-tried or pending, derived from the `target_palette_*` pickers and their saved choices
+**`style ledger`** (`target_ledger.py`) prints each mode x target slot, filled, tried or
+pending, from the `target_palette_*` pickers and their saved choices
 (Matt's exceptions in `NOT_KEEPS` and `REPLACES`); `--next N --seed S` proposes a round.
 
 **`style keep-rates <choices> <sources>`** (`picker_sources.py`) reads a blind picker that
 compares ways of choosing: its saved choices and a separate file naming each key's sources
 and spiral band, it prints the keep rate (kept/shown) by source and row, by spiral band and
-row, and by source and band. A tile two sources chose counts once for each.
+row, and by source and band. A tile two sources chose counts once for each. `--exact` tests
+whether a gap between sources is more than chance. The sources file is in the building item's
+`out/keep/<item>/`, main checkout.

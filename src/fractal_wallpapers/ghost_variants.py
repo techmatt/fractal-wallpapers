@@ -36,6 +36,20 @@ opacity: a depth stack.
 join: the base's render spec, the ghosts' `c` and their offsets, the style and its
 parameters, the size, and the engine's reading. `searches.jsonl` keeps each base's
 search (every candidate's score and the picks), `screen.jsonl` the bases' screen.
+
+**What 177 learned running it.** Measured on the base's ground, a far ghost's own ground
+moved and the whole frame read as detail, so a ghost's detail is read off its own ground,
+and only where textured (its plateaus drew as flat patches). Unpenalised, the search chose
+`c`s a width or more away whose Julias fill the frame wall to wall, hence `excess_area`;
+picks bunched in one direction until `separation`. Additive glow burnt light grounds white,
+so `glow` adds the ghost's signed step off the ground, softly clipped; on a dusty Julia the
+distance estimate's zero line fills whole clusters, so `edges` draws the line a few pixels
+out. A faint speck under `core` was only partly masked, so a textured base sample past
+`speck` is structure too; a lower `core` instead cut three bases' ghosts along their
+grounds' gentle gradients, which `speck`'s texture test leaves as ground. By eye over thirty
+bases, one ghost in `dim` or `glow` read best; `glow` with two or three can stack into dark
+blots, and `phase` earns its place only where the palette's other half contrasts with the
+base.
 """
 
 from __future__ import annotations
@@ -46,7 +60,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from fractal_wallpapers import engine
+from fractal_wallpapers import engine, jsonl
 
 SCHEMA = 1
 #: The seed base (Matt's, item 177): the `smooth` mode through `visionary-spires-25`.
@@ -394,9 +408,7 @@ def run(names, folder: Path, final: bool = False, styles=None, log=print) -> lis
 
 def append(rows: list[dict[str, Any]], folder: Path, name: str = RECORD) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    with (folder / name).open("a", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row) + "\n")
+    jsonl.append(folder / name, rows)
 
 
 def read(folder: Path, name: str = RECORD) -> dict[str, dict[str, Any]]:

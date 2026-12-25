@@ -146,6 +146,7 @@ import json
 import math
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import flatness, records
 from fractal_wallpapers.labeling import store as label_store
 
@@ -740,31 +741,27 @@ def fit(rows=None, log=print) -> dict:
     artifact_path().write_text(
         json.dumps(document, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
-    with population_path().open("w", encoding="utf-8", newline="\n") as handle:
-        for entry in sorted(consumed, key=lambda item: (item["kind"], item["recipe_key"])):
-            handle.write(
-                json.dumps(
-                    {
-                        "schema": SCHEMA,
-                        "kind": entry["kind"],
-                        "recipe_key": entry["recipe_key"],
-                        "location_key": entry["location_key"],
-                        "batch": entry["batch"],
-                        "file": entry["file"],
-                        "line": entry["line"],
-                        "recorded_at": entry["recorded_at"],
-                        "tier": entry["tier"],
-                        "mode": entry["mode"],
-                        "lineage_group": entry["group"],
-                        "fold": entry["fold"],
-                        "features": {
-                            name: round(float(entry["features"][name]), 6) for name in COLUMNS
-                        },
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
+    jsonl.write(
+        population_path(),
+        (
+            {
+                "schema": SCHEMA,
+                "kind": entry["kind"],
+                "recipe_key": entry["recipe_key"],
+                "location_key": entry["location_key"],
+                "batch": entry["batch"],
+                "file": entry["file"],
+                "line": entry["line"],
+                "recorded_at": entry["recorded_at"],
+                "tier": entry["tier"],
+                "mode": entry["mode"],
+                "lineage_group": entry["group"],
+                "fold": entry["fold"],
+                "features": {name: round(float(entry["features"][name]), 6) for name in COLUMNS},
+            }
+            for entry in sorted(consumed, key=lambda item: (item["kind"], item["recipe_key"]))
+        ),
+    )
     log(f"[rank-key] {artifact_path()}")
     log(f"[rank-key] {population_path()} — {len(consumed):,} label rows on record")
     return document

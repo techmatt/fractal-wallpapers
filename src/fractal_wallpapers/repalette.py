@@ -190,7 +190,9 @@ def _gray_features(rgb) -> list[float]:
 
 def look(picture: Path) -> list[float]:
     """A picture's look: colour (lightness and chroma percentiles, mean hue as a unit
-    vector weighted by chroma) and texture (`_gray_features`), read at 320x180."""
+    vector weighted by chroma) and texture (`_gray_features`), read at 320x180: do two
+    wallpapers repeat each other? `final_selection.hues` is colour alone, for whether two
+    palettes read alike."""
     import numpy as np
     from PIL import Image
 

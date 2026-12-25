@@ -580,6 +580,8 @@ def write_pin(head: str, rows: list[dict], recipe_document: dict) -> tuple[Path,
     """Ship the pinned evaluation side and the record of how it was decided."""
     members = eval_split_path(head)
     members.parent.mkdir(parents=True, exist_ok=True)
+    # Opened here rather than through `jsonl.write`: `tests/test_label_durability.py` reads
+    # every way this store opens a file, and a call elsewhere would hide this one.
     with members.open("w", encoding="utf-8", newline="\n") as handle:
         for row in rows:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")

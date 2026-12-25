@@ -105,6 +105,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.paths import repo_root
 
 #: The schema every record row carries.
@@ -597,14 +598,11 @@ def upsert_file(path: Path, rows) -> tuple[int, int]:
     before = set(merged)
     for row in rows:
         merged[row["key"]] = _carry(merged.get(row["key"]), row)
-    path.parent.mkdir(parents=True, exist_ok=True)
     # Read a line at a time and written a row at a time, rather than through one
     # string apiece. The candidate ledger is a gigabyte and this is the writer it
     # is merged with: building the whole output first held the merged rows AND a
     # second full copy of them as text, which is the peak nothing needed.
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for key in sorted(merged):
-            handle.write(json.dumps(merged[key], ensure_ascii=False) + "\n")
+    jsonl.write(path, (merged[key] for key in sorted(merged)))
     return len(merged), len(set(merged) - before)
 
 

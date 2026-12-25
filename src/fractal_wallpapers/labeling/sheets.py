@@ -112,7 +112,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from fractal_wallpapers import engine
+from fractal_wallpapers import engine, jsonl
 from fractal_wallpapers.labeling import attributes, finished, store
 from fractal_wallpapers.paths import colormap_dir
 from fractal_wallpapers.supply.partitions import UnlabelledPartition, refuse_unlabelled
@@ -2189,13 +2189,9 @@ def build(
         # be able to tell them apart a month later.
         manifest["screen"] = screen.record(excluded, measured)
     (directory / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    with (directory / ROWS_NAME).open("w", encoding="utf-8", newline="\n") as handle:
-        for row in written:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    jsonl.write(directory / ROWS_NAME, written)
     if excluded:
-        with (directory / EXCLUDED_NAME).open("w", encoding="utf-8", newline="\n") as handle:
-            for record in excluded:
-                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+        jsonl.write(directory / EXCLUDED_NAME, excluded)
     return Sheet(directory=directory, manifest=manifest, rows=written, excluded=excluded)
 
 

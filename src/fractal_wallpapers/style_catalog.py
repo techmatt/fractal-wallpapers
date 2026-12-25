@@ -38,7 +38,9 @@ with no pass was deleted unless `held` for a later try-again (a mode with passes
 held too); each picked cell is a keep, shown after the mode's earlier keeps. A mode's
 showcase group (`showcase_g1`..`g8`) is the `picker` of those keeps in
 `<style>.keeps.json`; a cell's drawn stack is its row in that picker's renders sidecar
-(`artifacts/pickers/showcase_g<N>/renders.jsonl`). The modes of one group:
+(`artifacts/pickers/showcase_g<N>/renders.jsonl`), its PNG as first drawn
+`artifacts/showcase/g<N>/<mode>/finals/<cell>.png` (deleted modes' cells included, whose
+style and maps are gone). The modes of one group:
 `git grep -l showcase_g<N> -- data/styles/*.keeps.json`.
 
 `show` is what the website lists as a mode's **Examples** (the bundle's `shown`); each
@@ -46,7 +48,8 @@ shown keep must be one the published stack draws ([`check_reached`]). What the s
 shows, field by field: the mode's name is `public.name` (the row's `style` is the file
 name only); a shown `keep` is a `keeps[].id` in `<style>.keeps.json`, whose picture is the
 record's `folder` (`fractal-drive-sync/style-keeps/<style>`) plus `keeps[].image`; the
-caption is the `show` item's own `caption`.
+caption is the `show` item's own `caption`. To draw an Example again, `shown_of(row)`
+gives each one's `location`, `colormap` and `stack`, whichever of the two forms it has.
 
 `public` is a published mode's alone, and its knobs are named here and defined in the
 style file (`data/styles/README.md`'s *Public knobs*), so `check` holds the two to
@@ -324,6 +327,77 @@ UNREACHED_SHOWN = frozenset(
 )
 
 
+def stale_unreached(catalog: dict[str, Any]) -> list[str]:
+    """Each id in [`UNREACHED_SHOWN`] that no longer belongs there: a published row's stack
+    now draws it (a new knob reached it), or no published row shows it. All of them at
+    once, since one new knob can reach several; the website's `UNREACHED` moves with it."""
+    from fractal_wallpapers import styles
+
+    unshown, reached = set(UNREACHED_SHOWN), []
+    for row in catalog["modes"]:
+        listed = [s for s in row.get("show", []) if s.get("keep") in UNREACHED_SHOWN]
+        if row.get("status") != "publish" or not listed:
+            continue
+        document = styles.load(row["style"])
+        for shown in shown_of(row):
+            if shown.get("keep") in unshown:
+                unshown.discard(shown["keep"])
+                if not unreached(row, document, shown):
+                    reached.append(f"{row['style']}: '{shown['keep']}' is reached now")
+    return reached + [f"'{keep}' is shown by no published row" for keep in sorted(unshown)]
+
+
+def knob_check(row: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]:
+    """What someone writing a mode's knobs reads after each edit: `problems` ([`check`] and
+    [`check_reached`] on the one row, its knobs taken from the style file, so a knob is
+    checked before the catalog names it) and per knob its `readings`, the settings its
+    shown keeps and its palette entries sit at, which its range has to hold."""
+    from fractal_wallpapers import style_keeps, style_palettes, styles
+
+    knobs = (document.get("public") or {}).get("knobs") or []
+    if any(styles.knob_shape(knob) is not None for knob in knobs):
+        return {"problems": [], "readings": {}}  # `styles.check_public` names what is wrong
+    row = dict(row)
+    if row.get("public") or row.get("status") == "publish":
+        row["public"] = {**(row.get("public") or {}), "knobs": [k["name"] for k in knobs]}
+    if "rank" in row:
+        row["rank"] = 1  # alone in its level: its place among the others is not asked
+    alone = {"schema": SCHEMA, "modes": [row]}
+    problems = check(alone) + check_reached(alone)
+    record = style_keeps.read_record(row["style"])
+    keeps = {entry["id"]: entry["render"] for entry in record["keeps"]}
+    stacks = [
+        record["stacks"][keeps[shown["keep"]]["stack"]]
+        for shown in row.get("show", [])
+        if keeps.get(shown.get("keep"), {}).get("stack") in record["stacks"]
+    ]
+    readings = {}
+    for knob in knobs:
+        pointer, scale, offset = styles.knob_targets(knob)[0]
+        members = [found[0] for stack in stacks if (found := styles.targets(stack, pointer))]
+        values = [node[key] for node, key in members]
+        entries = row.get("palettes", [])
+        readings[knob["name"]] = {
+            "shown": sorted(
+                {
+                    round(styles.knob_setting(value, scale, offset), 4)
+                    for value in values
+                    if isinstance(value, int | float) and not isinstance(value, bool)
+                }
+            ),
+            "entries": sorted(
+                {
+                    round(reading, 4)
+                    for entry in entries
+                    for reading in style_palettes.knob_readings(
+                        document["style"], entry.get("values") or {}, knob
+                    )
+                }
+            ),
+        }
+    return {"problems": problems, "readings": readings}
+
+
 def _as_read(stack: dict[str, Any]) -> dict[str, Any]:
     """A stack as the site compares it: each layer's `blend` ("normal") and `opacity`
     (1.0), and each post stage's `opacity` (1.0), filled where left out. A knob on a post
@@ -391,7 +465,7 @@ def unreached(row: dict[str, Any], document: dict[str, Any], shown: dict[str, An
         if isinstance(theirs, bool) or not isinstance(theirs, int | float):
             continue
         if theirs != first(base, pointer):
-            value = (theirs - offset) / scale
+            value = styles.knob_setting(theirs, scale, offset)
             if knob["range"][0] <= value <= knob["range"][1]:
                 settings[knob["name"]] = value
     turned = styles.with_knobs({**document, "style": base}, settings)["style"]

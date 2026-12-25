@@ -14,6 +14,7 @@ import time
 from functools import partial
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import release
 from fractal_wallpapers.curation.candidate_ledger import rows as rows_module
 from fractal_wallpapers.curation.candidate_ledger import store
@@ -176,10 +177,7 @@ def bare_varied(out=None, log=FLUSHED) -> dict:
             continue
         by_leg[leg] = by_leg.get(leg, 0) + 1
         named.append({"schema": SCHEMA, "key": str(row["key"]), "leg": leg})
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with out.open("w", encoding="utf-8", newline="\n") as handle:
-        for held in named:
-            handle.write(json.dumps(held, ensure_ascii=False) + "\n")
+    jsonl.write(out, named)
     log(f"[bare-varied] {len(named):,} of {varied:,} varied row(s) — {tracked_name(out)}")
     return {
         "schema": SCHEMA,

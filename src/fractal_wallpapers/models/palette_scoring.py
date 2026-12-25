@@ -46,6 +46,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.models import head, metrics, palette_corpus, palette_head, palette_sets
 
 #: The schema every score row carries.
@@ -206,12 +207,7 @@ def write(rows: list[dict], which: str = "best", run: str | None = None) -> list
     for stale in sorted(where.glob("*/*.jsonl")):
         stale.unlink()
     for path, part in sorted(shards.items()):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
-            "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in part),
-            encoding="utf-8",
-            newline="\n",
-        )
+        jsonl.write(path, part)
     for stale in sorted(where.glob("*")):
         if stale.is_dir() and not any(stale.iterdir()):
             stale.rmdir()

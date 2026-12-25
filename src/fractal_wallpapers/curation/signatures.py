@@ -121,7 +121,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from fractal_wallpapers import engine
+from fractal_wallpapers import engine, jsonl
 from fractal_wallpapers.curation import candidate_ledger, durability
 from fractal_wallpapers.labeling import store as label_store
 
@@ -327,10 +327,7 @@ def write(rows) -> tuple[Path, int, int]:
     before = len(held)
     for entry in rows:
         held[str(entry["recipe_key"])] = entry
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for key in sorted(held):
-            handle.write(json.dumps(held[key], ensure_ascii=False) + "\n")
+    jsonl.write(path, (held[key] for key in sorted(held)))
     return path, len(held), len(held) - before
 
 

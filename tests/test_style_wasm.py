@@ -583,3 +583,30 @@ def test_the_shared_measure_and_the_recolour_draw_the_plain_picture(tmp_path):
     assert plain != (tmp_path / "before.rgba").read_bytes(), "the entry is another picture"
     for job in ("shared", "recoloured"):
         assert (tmp_path / f"{job}.rgba").read_bytes() == plain, job
+
+
+def test_a_parity_run_tells_its_count_every_few_jobs(tmp_path, monkeypatch):
+    """The whole run was silent for an hour and a half: it says how many jobs are done as
+    Node's rows land, at most once every `PROGRESS_EVERY` of them."""
+    import subprocess
+
+    monkeypatch.setattr(style_wasm, "PROGRESS_EVERY", 2)
+    results = tmp_path / "results.jsonl"
+
+    class Node:
+        """Three jobs' rows, one more at each look, then done."""
+
+        looks = 0
+
+        def wait(self, seconds):
+            self.looks += 1
+            if self.looks == 5:
+                return 0
+            results.write_text('{"id": "x"}\n' * self.looks, encoding="utf-8")
+            raise subprocess.TimeoutExpired("node", seconds)
+
+    lines = []
+    progress = style_wasm.Progress(tmp_path, 9, lines.append)
+    progress.tell()  # before Node's first row there is nothing to say
+    progress.wait(Node())
+    assert [line.split(" module")[0] for line in lines] == ["2 of 9", "4 of 9"]

@@ -142,13 +142,13 @@ def test_next_round_skips_unsuited_pairs_and_ranks_empty_modes_last():
     del slots[("light_shafts", "Coral Flame")]
     ledger = {"slots": slots, "unread": []}
     for seed in range(8):
-        pairs = target_ledger.next_round(ledger, 9, seed)
+        pairs = target_ledger.next_round(ledger, len(target_ledger.TARGETS), seed)
         assert pairs[0][0] == "light_shafts"
         assert not set(pairs) & set(target_ledger.UNSUITED)
     # tried and empty, it ranks below every mode that is filling, though it has fewer
     slots[("light_shafts", "Coral Flame")] = {"keeps": [], "tried": ["p"], "pending": []}
     for seed in range(8):
-        pairs = target_ledger.next_round(ledger, 9, seed)
+        pairs = target_ledger.next_round(ledger, len(target_ledger.TARGETS), seed)
         assert "light_shafts" not in {m for m, _ in pairs}
 
 

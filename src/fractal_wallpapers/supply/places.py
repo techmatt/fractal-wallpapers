@@ -27,6 +27,8 @@ import json
 import statistics
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
+
 #: The flat file `export` writes, beside the run's own ledger.
 EXPORT_NAME = "locations.jsonl"
 
@@ -111,9 +113,7 @@ def export(run_dir: Path) -> tuple[Path, list[dict]]:
     """Write `<run>/locations.jsonl` whole and return `(path, rows)`."""
     held = rows(run_dir)
     path = export_path(run_dir)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in held:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    jsonl.write(path, held)
     return path, held
 
 

@@ -129,24 +129,25 @@ that line alone never proves a round finished.
 other pairs' plans, so a round's rows draw the same seats: picked without seeing the
 other rows' picks, 13 of 153's 74 tiles shared a place across rows. Choose each row
 against the picks already made (dropping its drafts at their places), and sweep every
-pick with `palette_fit.same_place` before redrawing. Unshown seats are
-running out: at 153's launch 438 of the 4,649 published seats were unshown, 107 of them
-degree 6, so a quarter of each plan (50 of 192 places) was degree 6, which no picker shows.
-At 154's launch 352 were unshown, still 107 of them degree 6: 90 of its 233 rendered drafts
-(39%) were degree 6, and 22 more, in nine of ten pairs, sat at earlier rows' picks; picking
-rows in run order against the picks so far left no repeat to sweep. Four rows got five tiles
-or fewer. At 155's launch 274 were unshown, still 107 of them degree 6: half its 262 rendered
-drafts (130) were degree 6, and six rows got five tiles or fewer. At 156's launch 216 were
-unshown, still 107 of them degree 6: 110 of its 187 rendered drafts (59%) were degree 6,
-and `palette_fit.plan` found only 28 unused places for copper_webs' 32 drafts, the full
-pass's first plan to come up short (`RuntimeError`): the next round asks for 16 a pair.
+pick with `palette_places.same_place` before redrawing. Unshown seats ran out over the
+pass: 438 of the 4,649 published at 153's launch, 216 at 156's, 107 of them degree 6
+throughout, which no picker shows, so degree 6 grew from a quarter of the drafts to 59% and
+six of 155's rows got five tiles or fewer. A plan that finds too few places raises
+`RuntimeError`: ask for 16 a pair.
+
+**Cutting a fit round to the clock** (151), cheapest loss first: drafts a pair, 36 to 16
+(`--drafts`); the probes, 12 places by default, to 6 or 3
+(`palette_fit.BAND_PROBE`, `REAIM_PROBE`); then
+showing 640x360 drafts in place of 1280 redraws. A redraw is about two minutes a tile per
+thread, so an 80-tile picker is about half an hour on six. The flame_wisp modes fit slowest.
+Try a changed rule on 12 drafts, or on stored calibration drafts, before a full pass (138).
 
 **When the unshown seats run out** (158): 176 published seats were unshown, 107 of them
 degree 6, and 43 of the other 69 carried the spiral flag (`p_spiral` 1), several twice
-(one place in two records): 19 usable. A fresh place is then a `palette_fit.nudged`
+(one place in two records): 19 usable. A fresh place is then a `palette_places.nudged`
 neighbour, 1.1 to 1.6 widths off a place Matt kept (the masters' and the accepted
 wallpapers' `renders.jsonl`) or off a low-spiral published seat, checked by
-`palette_fit.same_place` against every shown tile and the pool itself. About half of such
+`palette_places.same_place` against every shown tile and the pool itself. About half of such
 a pool is plain far field (bands, no set): draft the pool once in a fast mode
 (paper_layers, 139 drafts in four minutes on three engines), keep the framed half by eye,
 and draft the slow modes only there. A seat with a fifth of its frame interior takes 85 to
@@ -154,7 +155,7 @@ and draft the slow modes only there. A seat with a fifth of its frame interior t
 159 seeded its two plans (`plan.jsonl` written before `style fit` runs, the fit filling the
 rest) with the 30 still unshown, so the next round drafts a fresh pool.
 
-**The target's colours on the escape bands** (`style fit --cycle`, `palette_fit.cycled`;
+**The target's colours on the escape bands** (`style fit --cycle`, `palette_recipe.cycled`;
 158, off by default): bands of the smooth count's rank, turn after turn through the
 target's colours, in place of the split's one patch per colour (Matt on 144's and 145's
 patches: "childish", "forced"). It reads on a mode that draws the smooth count's bands

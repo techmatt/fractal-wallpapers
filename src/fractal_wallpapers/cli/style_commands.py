@@ -48,9 +48,14 @@ def show_style(args: argparse.Namespace) -> int:
 
 
 def list_knobs(args: argparse.Namespace) -> int:
-    """Print a style's public knobs: name, default, range and what each turns."""
-    from fractal_wallpapers import styles
+    """Print a style's public knobs: name, default, range and what each turns; with
+    `--check`, where its shown keeps and palette entries sit on each, and the catalog's
+    problems with the mode."""
+    from fractal_wallpapers import style_catalog, styles
 
+    if args.check and args.name.endswith(".json"):
+        print("--check reads the library's own style file and catalog row: name the mode")
+        return 1
     document = styles.load(args.name)
     knobs = (document.get("public") or {}).get("knobs") or []
     if not knobs:
@@ -61,12 +66,24 @@ def list_knobs(args: argparse.Namespace) -> int:
     own = document if document["name"] == args.name else styles.load(document["name"])
     warnings: list[str] = []
     problems = styles.check_public(own, warnings)
+    readings = {}
+    if args.check:
+        row = next((r for r in styles.catalog_rows() if r["style"] == own["name"]), None)
+        if row is None:
+            print(f"{own['name']} has no catalog row to check its knobs against")
+            return 1
+        checked = style_catalog.knob_check(row, own)
+        readings = checked["readings"]
+        problems += [problem for problem in checked["problems"] if problem not in problems]
     for knob in knobs:
         if styles.knob_shape(knob) is not None:
             continue  # check_public names what is wrong with it, below
         low, high = knob["range"]
         print(f"{knob['name']:<16} {knob['default']:>8g}  {low:g}..{high:g}  {knob['label']}")
         print(f"{'':<16} {knob['what']}")
+        if knob["name"] in readings:
+            at = readings[knob["name"]]
+            print(f"{'':<16} shown keeps at {at['shown']}, entries at {at['entries']}")
     for problem in problems:
         print(f"OUT OF STEP: {problem}")
     for warning in warnings:
@@ -851,7 +868,7 @@ def keep_rates(args: argparse.Namespace) -> int:
 
     from fractal_wallpapers import picker_sources
 
-    for line in picker_sources.report(Path(args.choices), Path(args.sources)):
+    for line in picker_sources.report(Path(args.choices), Path(args.sources), args.exact):
         print(line)
     return 0
 
@@ -1106,7 +1123,7 @@ def final_selection(args: argparse.Namespace) -> int:
 def fit_target(args: argparse.Namespace) -> int:
     """Draw a mode in a target picture's colours through to scored drafts (palette_fit.py),
     or redraw chosen drafts from the folder's recipe."""
-    from fractal_wallpapers import palette_fit, styles
+    from fractal_wallpapers import palette_fit, palette_recipe, styles
 
     folder = resolve_output(args.out)
     if args.redraw:
@@ -1150,7 +1167,7 @@ def fit_target(args: argparse.Namespace) -> int:
             split=args.split,
             spirals=not args.allow_spirals,
             reaim=not args.no_reaim,
-            bands={"auto": palette_fit.BAND_KINDS, "none": ()}.get(args.bands, (args.bands,)),
+            bands={"auto": palette_recipe.BAND_KINDS, "none": ()}.get(args.bands, (args.bands,)),
             cycle=args.cycle,
         )
     except (styles.StyleError, RuntimeError) as refusal:
@@ -1418,7 +1435,7 @@ VERBS = {
 
 def add_commands(subcommands) -> None:
     """Register this group's commands, in the order they ship in."""
-    from fractal_wallpapers import palette_fit, style_sheet, style_sweep
+    from fractal_wallpapers import palette_recipe, style_sheet, style_sweep
 
     group = subcommands.add_parser(
         "style",
@@ -1516,16 +1533,16 @@ def add_commands(subcommands) -> None:
     )
     fit_colours.add_argument(
         "--split",
-        choices=("auto", *palette_fit.SPLITS),
+        choices=("auto", *palette_recipe.SPLITS),
         default="auto",
         help="how a mode of one hue is drawn in a target's two (/tone/split): by the "
         "distance estimate (de: the far ground in the smaller hue; near: the set's near "
         "field in it), the smooth count, or lightness; auto (default): "
-        f"{palette_fit.SPLIT_AUTO}",
+        f"{palette_recipe.SPLIT_AUTO}",
     )
     fit_colours.add_argument(
         "--bands",
-        choices=("auto", "none", *palette_fit.BAND_KINDS),
+        choices=("auto", "none", *palette_recipe.BAND_KINDS),
         default="auto",
         help="how a target of many colours (a neutral group, or over two hues) is laid in "
         "bands of /tone/split: auto (default) tries every way on calibration places and "
@@ -1535,14 +1552,14 @@ def add_commands(subcommands) -> None:
     fit_colours.add_argument(
         "--cycle",
         action="store_true",
-        help="the target's colours ride the escape bands (palette_fit.cycled): bands of "
+        help="the target's colours ride the escape bands (palette_recipe.cycled): bands of "
         "the smooth count's rank, turn after turn through the target's colours, in place "
         "of --split and --bands (off by default; a target of two hues or more)",
     )
     fit_places.add_argument(
         "--allow-spirals",
         action="store_true",
-        help="plan as item 137 did: only a record's seats over palette_fit.MAX_P_SPIRAL "
+        help="plan as item 137 did: only a record's seats over palette_spirals.MAX_P_SPIRAL "
         "skipped (default: every seat weighed away from spirals, an unscored one read by "
         "the spiral probe)",
     )
@@ -1551,7 +1568,7 @@ def add_commands(subcommands) -> None:
         action="store_true",
         help="keep the target's median and p10 even when most calibration drafts miss its "
         "dark end (default: such a mode is drawn between its own tone and the target's, "
-        "palette_fit.reaimed)",
+        "palette_recipe.reaimed)",
     )
     fit_calibration.add_argument(
         "--calibrate", type=int, default=24, help="drafts the map correction reads (0: none)"
@@ -1673,6 +1690,12 @@ def add_commands(subcommands) -> None:
     )
     rates.add_argument("choices", help="the picker's saved <name>.choices.json")
     rates.add_argument("sources", help="the sources file mapping each key to its sources")
+    rates.add_argument(
+        "--exact",
+        action="store_true",
+        help="also test each source against the rest, and each pair, by row (whether a "
+        "difference in rate is more than chance)",
+    )
 
     clash = verbs.add_parser(
         "keep-clashes",
@@ -1873,6 +1896,12 @@ def add_commands(subcommands) -> None:
         "knobs", help="a style's public knobs: default, range, and what each one turns"
     )
     knobs.add_argument("name", help="a style name `style list` prints, or a draft .json")
+    knobs.add_argument(
+        "--check",
+        action="store_true",
+        help="also print where the mode's shown keeps and palette entries sit on each knob, "
+        "and every problem the catalog has with the mode; exits 1 on one",
+    )
 
     palettes = verbs.add_parser(
         "palettes",

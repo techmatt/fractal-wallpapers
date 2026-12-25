@@ -84,6 +84,7 @@ import json
 import time
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import page
 from fractal_wallpapers.models import renders
 from fractal_wallpapers.paths import under
@@ -377,10 +378,7 @@ def population(device: str = "auto", rebuild: bool = False, log=print) -> tuple[
                 "label_p_ge4": round(float(probabilities[at][2]), 6),
             }
         )
-    cached.parent.mkdir(parents=True, exist_ok=True)
-    with cached.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in out:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    jsonl.write(cached, out)
     log(f"[top-slice] {cached} — {len(out):,} rows")
     # The jobs are already in hand on this path; [`_rehydrate`] exists for the
     # cached one, and calling it here would sweep both stores a second time for

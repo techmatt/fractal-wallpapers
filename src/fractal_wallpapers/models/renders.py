@@ -53,7 +53,7 @@ import random
 import time
 from pathlib import Path
 
-from fractal_wallpapers import engine
+from fractal_wallpapers import engine, jsonl
 from fractal_wallpapers.engine_spec import (
     RenderCacheError,
     catalog,
@@ -272,10 +272,7 @@ def plan(head: str, seed: int = SEED) -> list[dict]:
 
 def write_plan(head: str, jobs: list[dict], seed: int = SEED) -> Path:
     path = plan_path(head)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for job in jobs:
-            handle.write(json.dumps({**job, "seed": seed}, ensure_ascii=False) + "\n")
+    jsonl.write(path, ({**job, "seed": seed} for job in jobs))
     return path
 
 

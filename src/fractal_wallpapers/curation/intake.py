@@ -116,6 +116,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.curation import binding, floors
 from fractal_wallpapers.models import location_view, tiles
 from fractal_wallpapers.paths import under
@@ -791,10 +792,7 @@ def _upsert_scores(minted: list[dict], scoped) -> tuple[Path, dict]:
     merged = dict(kept)
     for row in minted:
         merged[row["key"]] = row
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for key in sorted(merged):
-            handle.write(json.dumps(merged[key], ensure_ascii=False) + "\n")
+    jsonl.write(path, (merged[key] for key in sorted(merged)))
     return path, {
         "scoped_ledgers": sorted(scoped),
         "rows_scored": len(minted),

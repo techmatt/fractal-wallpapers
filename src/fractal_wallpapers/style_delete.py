@@ -57,29 +57,12 @@ def maps_of(row: dict[str, Any] | None, style: dict[str, Any] | None) -> list[st
 
 def uses(mode: str, catalog: dict[str, Any] | None) -> dict[str, list[str]]:
     """`{map: [what draws in it]}` over everything that survives deleting `mode`."""
-    from fractal_wallpapers import style_keeps, styles
+    from fractal_wallpapers import style_palettes
 
     found: dict[str, list[str]] = {}
-
-    def note(name: str | None, what: str) -> None:
-        if name:
-            found.setdefault(name, []).append(what)
-
-    for row in (catalog or {}).get("modes", []):
-        if row["style"] == mode:
-            continue
-        for entry in row.get("palettes", []):
-            note(entry.get("colormap"), f"{row['style']}'s palette set")
-        note((row.get("public") or {}).get("palette"), f"{row['style']}'s public palette")
-        for shown in row.get("show", []):
-            note(shown.get("colormap"), f"{row['style']}'s shown example")
-    for style in styles.names():
-        if style == mode:
-            continue
-        document = json.loads((styles.styles_dir() / f"{style}.json").read_text(encoding="utf-8"))
-        note(document.get("suggested_colormap"), f"style {style}'s suggested map")
-        for keep in style_keeps.read_record(style).get("keeps", []):
-            note((keep.get("render") or {}).get("colormap"), f"a keep of {style}")
+    for use in style_palettes.map_uses((catalog or {}).get("modes", [])):
+        if use.style != mode:
+            found.setdefault(use.colormap, []).append(use.what)
     return {name: list(dict.fromkeys(what)) for name, what in found.items()}
 
 

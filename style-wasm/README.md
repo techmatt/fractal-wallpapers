@@ -86,9 +86,8 @@ workers, the render pool's count and its cap (six threads with the native side; 
 398 module jobs in 85 minutes on an idle box, the longest jobs first, against 107's 71
 minutes for 357): a detached run of its own, too long for
 a 2 h item beside its code, so owe it only where
-nothing cheaper covers the change. It prints nothing until the end: its progress is the
-rows of `<out>/results.jsonl` (one per module job done) against `jobs.json`'s count. What a
-change owes, after its last code edit:
+nothing cheaper covers the change. It prints how many module jobs are done as it goes,
+and `<out>/results.jsonl` has a row per job. What a change owes, after its last code edit:
 
 | The change | Owed |
 |---|---|

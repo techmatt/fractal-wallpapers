@@ -61,6 +61,7 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.labeling import finished
 from fractal_wallpapers.palettes import library_import
 from fractal_wallpapers.paths import colormap_dir, repo_root
@@ -334,9 +335,7 @@ def candidate_row(set_row: dict, colormap: str, cyclic_maps: set[str]) -> dict:
 def write(rows: list[dict], pool: dict) -> tuple[Path, Path]:
     """Ship the vendored sets and the pool they were drawn from."""
     store_dir().mkdir(parents=True, exist_ok=True)
-    with sets_path().open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    jsonl.write(sets_path(), rows)
     pool_path().write_text(json.dumps(pool, indent=2) + "\n", encoding="utf-8", newline="\n")
     return sets_path(), pool_path()
 

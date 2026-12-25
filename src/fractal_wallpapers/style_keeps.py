@@ -7,8 +7,10 @@ picker's choices and writes two things:
 - `data/styles/<name>.keeps.json` (tracked): the style's reference picture and, per kept
   render, everything needed to draw it again: the location record, the colormap, the
   stack it was drawn with, the size, and Matt's note.
-- the pictures themselves, full size, with the reference beside them, in
-  `fractal-drive-sync/style-keeps/<name>/`, a sibling of this checkout and never git.
+- the picker's own images of them (its JPEGs, not the PNGs drawn), with the reference
+  beside them, in `fractal-drive-sync/style-keeps/<name>/`, a sibling of this checkout and
+  never git. Those saved up to 2026-12-13 were deleted with the folder (Matt, item 171;
+  `docs/drive-sync.md`): the record is what is left, and draws any of them again.
 
 The picker manifest says which picture each kept key was; what it was *drawn from* is
 the **renders sidecar**, a JSONL the picker's builder writes beside its manifest, one

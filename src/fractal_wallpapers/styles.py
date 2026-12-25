@@ -386,6 +386,13 @@ def knob_writes(knob: dict[str, Any], value: float) -> list[tuple[str, float]]:
     return out
 
 
+def knob_setting(written: float, scale: float, offset: float) -> float:
+    """The setting at which a knob's target (`knob_targets`) writes `written`: the inverse
+    of `knob_writes`, but for a target's `min`, which it cannot see (a member held at its
+    floor reads back the setting that would reach the floor exactly)."""
+    return (written - offset) / scale
+
+
 #: Fewer pictures than this across a knob's whole range reads as a switch, not a slider:
 #: [`stepped`]'s warning.
 STEPPED_FEWEST = 3
