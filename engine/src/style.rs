@@ -4230,9 +4230,11 @@ fn tone_of(linear: &[[f64; 3]], tone: &Tone, width: usize, ss: usize) -> Option<
             aim.p10 = aim
                 .p10
                 .map(|low| (low + low_miss).clamp(0.0, aim.median - 0.01));
+            // The median's own ceiling is within 0.01 of the light end's, so the floor
+            // under the light end stops at that ceiling.
             aim.p90 = aim
                 .p90
-                .map(|top| (top + high_miss).clamp(aim.median + 0.01, 0.999));
+                .map(|top| (top + high_miss).clamp((aim.median + 0.01).min(0.999), 0.999));
             (b, g) = tone_curve(median, p10, &aim);
             high = solve_high(b, g, aim.p90);
         }
@@ -6252,6 +6254,35 @@ mod tests {
         };
         assert!(style(0.8).validate().is_ok());
         assert!(style(0.5).validate().is_err() && style(1.0).validate().is_err());
+    }
+
+    #[test]
+    fn a_tone_the_picture_cannot_reach_still_draws() {
+        // Every pixel half black samples and half white, which no curve moves: each
+        // re-solve misses by as much again and walks the aims to their ends.
+        let (width, ss) = (40, 2);
+        let frame: Vec<[f64; 3]> = (0..width * 20).map(|k| [(k % 2) as f64; 3]).collect();
+        for (median, p10, p90) in [
+            (0.97, Some(0.9), Some(0.98)),
+            (0.97, None, Some(0.98)),
+            (0.995, Some(0.99), Some(0.9995)),
+            (0.03, Some(0.02), Some(0.05)),
+            (0.005, Some(0.001), Some(0.9995)),
+        ] {
+            let tone = Tone {
+                median,
+                p10,
+                log_density: None,
+                tint: None,
+                tint_hues: None,
+                ramps: None,
+                chroma: None,
+                p90,
+                split: None,
+            };
+            let out = toned(frame.clone(), &tone, width, ss);
+            assert!(out.iter().flatten().all(|c| c.is_finite()), "{median}");
+        }
     }
 
     #[test]
