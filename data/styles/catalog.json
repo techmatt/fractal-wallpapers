@@ -162,7 +162,7 @@
       "score": 4,
       "status": "publish",
       "level": "good",
-      "rank": 1,
+      "rank": 3,
       "item": "019",
       "reference": "blessed-by-the-night-25.jpg",
       "references": [
@@ -243,7 +243,7 @@
       "score": 3,
       "status": "publish",
       "level": "good",
-      "rank": 2,
+      "rank": 4,
       "item": "002",
       "reference": "floating-on-dreams-25.jpg",
       "references": [
@@ -542,7 +542,7 @@
       "score": 3,
       "status": "publish",
       "level": "good",
-      "rank": 3,
+      "rank": 5,
       "item": "020",
       "reference": "carnival-25.jpg",
       "references": [
@@ -973,7 +973,7 @@
       "score": 2,
       "status": "publish",
       "level": "good",
-      "rank": 4,
+      "rank": 6,
       "item": "028",
       "reference": "bluebird-25.jpg",
       "references": [
@@ -1033,7 +1033,7 @@
       "score": 2,
       "status": "publish",
       "level": "good",
-      "rank": 5,
+      "rank": 7,
       "item": "028",
       "reference": "cipher-25.jpg",
       "references": [
@@ -1331,7 +1331,7 @@
       "score": 2,
       "status": "publish",
       "level": "good",
-      "rank": 6,
+      "rank": 8,
       "item": "032",
       "reference": "convocation-dragons-25.jpg",
       "references": [
@@ -1385,7 +1385,7 @@
       "score": 2,
       "status": "publish",
       "level": "great",
-      "rank": 2,
+      "rank": 16,
       "item": "032",
       "reference": "cosmic-forces-25.jpg",
       "references": [
@@ -1454,7 +1454,7 @@
       "score": 4,
       "status": "publish",
       "level": "great",
-      "rank": 3,
+      "rank": 4,
       "item": "032",
       "reference": "creeping-frost-25.jpg",
       "references": [
@@ -1529,7 +1529,7 @@
       "score": 4,
       "status": "publish",
       "level": "good",
-      "rank": 7,
+      "rank": 2,
       "item": "033",
       "reference": "consequences-25.jpg",
       "references": [
@@ -1644,7 +1644,7 @@
       "score": 3,
       "status": "publish",
       "level": "good",
-      "rank": 8,
+      "rank": 9,
       "item": "033",
       "reference": "corporeal-25.jpg",
       "references": [
@@ -2083,7 +2083,7 @@
       "score": 3,
       "status": "publish",
       "level": "good",
-      "rank": 9,
+      "rank": 10,
       "item": "031",
       "reference": "council.jpg",
       "references": [
@@ -2292,7 +2292,7 @@
       "score": 3,
       "status": "publish",
       "level": "great",
-      "rank": 4,
+      "rank": 5,
       "item": "037",
       "reference": "devilfish-25.jpg",
       "references": [
@@ -2517,7 +2517,7 @@
       "score": 5,
       "status": "publish",
       "level": "great",
-      "rank": 5,
+      "rank": 6,
       "item": "041",
       "reference": "fish-head-25.jpg",
       "references": [
@@ -2932,7 +2932,7 @@
       "score": 2,
       "status": "publish",
       "level": "great",
-      "rank": 6,
+      "rank": 9,
       "item": "043",
       "reference": "forbidden-borders-25.jpg",
       "references": [
@@ -3048,7 +3048,7 @@
       "score": 2,
       "status": "publish",
       "level": "good",
-      "rank": 10,
+      "rank": 11,
       "item": "052",
       "reference": "giger-esque-25.jpg",
       "references": [
@@ -3206,7 +3206,7 @@
       "score": 3,
       "status": "publish",
       "level": "great",
-      "rank": 7,
+      "rank": 10,
       "item": "054",
       "reference": "horror-25.jpg",
       "references": [
@@ -3370,7 +3370,7 @@
       "score": 3,
       "status": "publish",
       "level": "great",
-      "rank": 8,
+      "rank": 11,
       "item": "054",
       "reference": "interstellar-25.jpg",
       "references": [
@@ -3443,7 +3443,7 @@
       "score": 3,
       "status": "publish",
       "level": "great",
-      "rank": 9,
+      "rank": 12,
       "item": "057",
       "reference": "wallhaven_wallhaven-47k2py.jpg",
       "references": [
@@ -3567,7 +3567,7 @@
       "score": 4,
       "status": "publish",
       "level": "good",
-      "rank": 11,
+      "rank": 12,
       "item": "058",
       "reference": "meditation-25.jpg",
       "references": [
@@ -3716,7 +3716,7 @@
       "score": 4,
       "status": "publish",
       "level": "great",
-      "rank": 10,
+      "rank": 13,
       "item": "061",
       "reference": "no-mans-land-25.jpg",
       "references": [
@@ -3804,7 +3804,7 @@
       "score": 4,
       "status": "publish",
       "level": "good",
-      "rank": 12,
+      "rank": 13,
       "item": "062",
       "reference": "sear-the-sky-25.jpg",
       "references": [
@@ -3870,8 +3870,8 @@
       "style": "frost_stipple",
       "score": 4,
       "status": "publish",
-      "level": "good",
-      "rank": 13,
+      "level": "great",
+      "rank": 3,
       "item": "064",
       "reference": "molemou.jpg",
       "references": [
@@ -3939,8 +3939,8 @@
       "style": "grain_fans",
       "score": 4,
       "status": "publish",
-      "level": "good",
-      "rank": 14,
+      "level": "great",
+      "rank": 2,
       "item": "064",
       "reference": "touch.jpg",
       "references": [
@@ -4002,7 +4002,7 @@
       "score": 4,
       "status": "publish",
       "level": "good",
-      "rank": 15,
+      "rank": 14,
       "item": "064",
       "reference": "underworld-25.jpg",
       "references": [
@@ -4171,8 +4171,8 @@
       "style": "dew_bloom",
       "score": 3,
       "status": "publish",
-      "level": "good",
-      "rank": 16,
+      "level": "great",
+      "rank": 7,
       "item": "072",
       "reference": "wallhaven_wallhaven-45pqz1.png",
       "references": [
@@ -4448,7 +4448,7 @@
       "score": 4,
       "status": "publish",
       "level": "great",
-      "rank": 11,
+      "rank": 14,
       "item": "075",
       "reference": "wallhaven_wallhaven-0w8gpp.png",
       "references": [
@@ -4629,7 +4629,7 @@
       "score": 3,
       "status": "publish",
       "level": "good",
-      "rank": 17,
+      "rank": 15,
       "item": "077",
       "reference": "thermal-pockets-25.jpg",
       "references": [
@@ -4706,7 +4706,7 @@
       "score": 3,
       "status": "publish",
       "level": "great",
-      "rank": 12,
+      "rank": 15,
       "item": "077",
       "reference": "wallhaven_wallhaven-45oz58.jpg",
       "references": [
@@ -4842,7 +4842,7 @@
       "score": 2,
       "status": "publish",
       "level": "good",
-      "rank": 18,
+      "rank": 16,
       "item": "078",
       "reference": "visions-25.jpg",
       "references": [
@@ -5029,7 +5029,7 @@
       "score": 2,
       "status": "publish",
       "level": "good",
-      "rank": 19,
+      "rank": 18,
       "item": "078",
       "reference": "wallhaven_wallhaven-398e39.png",
       "references": [
@@ -5203,7 +5203,7 @@
       "score": 3,
       "status": "publish",
       "level": "great",
-      "rank": 13,
+      "rank": 17,
       "item": "088",
       "reference": "wallhaven_wallhaven-nrl8ym.png",
       "references": [
@@ -5438,7 +5438,7 @@
       "score": 4,
       "status": "publish",
       "level": "good",
-      "rank": 20,
+      "rank": 17,
       "item": "089",
       "reference": "wallhaven_wallhaven-exqwvk.jpg",
       "references": [
@@ -5527,7 +5527,7 @@
       "score": 5,
       "status": "publish",
       "level": "good",
-      "rank": 22,
+      "rank": 1,
       "item": "090",
       "reference": "wallhaven_wallhaven-r7ev9m.png",
       "references": [
@@ -5659,8 +5659,8 @@
       "style": "veil_star",
       "score": 5,
       "status": "publish",
-      "level": "good",
-      "rank": 21,
+      "level": "great",
+      "rank": 8,
       "item": "090",
       "reference": "wallhaven_wallhaven-wqg52p.png",
       "references": [
@@ -5819,7 +5819,7 @@
       "score": 3,
       "status": "publish",
       "level": "great",
-      "rank": 14,
+      "rank": 18,
       "item": "093",
       "reference": "wallhaven_wallhaven-8xz1mk.jpg",
       "references": [
@@ -5880,7 +5880,7 @@
       "score": 4,
       "status": "publish",
       "level": "great",
-      "rank": 15,
+      "rank": 19,
       "item": "094",
       "reference": "zulu-25.jpg",
       "references": [
