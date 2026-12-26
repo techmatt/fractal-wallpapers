@@ -199,7 +199,7 @@ GRADED_STORES: tuple[str, ...] = ("labels", "smooth_render", "strange_render")
 GRADED_FLOOR = 3
 
 
-def graded_rows(log=print):
+def graded_rows():
     """Every human label row at [`GRADED_FLOOR`] or above, over the three stores.
 
     Yields `(place key text, row)`. One pass per store file, streamed rather than
@@ -265,7 +265,7 @@ def graded_backlog(log=print) -> list[dict]:
     seen: dict[str, dict] = {}
     disagreed: set[str] = set()
     graded = 0
-    for text, row in graded_rows(log=log):
+    for text, row in graded_rows():
         graded += 1
         made = seen.get(text)
         if made is None:

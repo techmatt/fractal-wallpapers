@@ -903,6 +903,43 @@ def test_merging_a_hunt_twice_writes_the_same_ledger(monkeypatch, tmp_path):
     assert candidate_ledger.rows_path().read_bytes() == written
 
 
+@pytest.mark.parametrize(
+    ("leg", "refused", "noun"),
+    [
+        ("hunt", "HuntRefused", "A hunt"),
+        ("mine", "MineRefused", "A mine"),
+        ("depth", "DepthRefused", "A depth run"),
+    ],
+)
+def test_the_three_legs_share_one_merge_and_each_keeps_its_own_name_on_it(
+    monkeypatch, tmp_path, leg, refused, noun
+):
+    """One body, so one report shape; the exception, the noun and the tag are the leg's."""
+    import importlib
+
+    module = importlib.import_module(f"fractal_wallpapers.curation.{leg}")
+    monkeypatch.setattr(module, "rows_path", lambda _name: tmp_path / "rows.jsonl")
+    monkeypatch.setattr(module, "scores_path", lambda _name: tmp_path / "scores.jsonl")
+    with pytest.raises(getattr(module, refused), match=f"{noun} writes its rows"):
+        module.merge("one", log=lambda *_: None)
+    (tmp_path / "rows.jsonl").write_text('{"key": "a"}\n', encoding="utf-8", newline="\n")
+    written = {
+        "ledger": {"rows": 7, "new": 1},
+        "scores": {},
+        "recorded": {},
+        "repeat_draws": {},
+        "pruned": 0,
+        "locations": {"in_leg": 1, "new": 1},
+    }
+    monkeypatch.setattr(candidate_ledger, "merge", lambda rows, scores, log: written)
+    said: list = []
+    report = module.merge("one", log=said.append)
+    assert (report["name"], report["merged"], report["schema"]) == ("one", 1, module.SCHEMA)
+    assert (report["locations_in_leg"], report["locations_new"]) == (1, 1)
+    assert said[0].startswith(f"[{leg}] merged 1 row(s)")
+    assert (tmp_path / hunt.MERGE_NAME).is_file()
+
+
 def test_merging_a_hunt_that_made_nothing_is_refused_rather_than_reported(monkeypatch, tmp_path):
     """An empty file means no candidate landed, which is not a successful merge."""
     monkeypatch.setattr(hunt, "hunt_dir", lambda name: tmp_path / str(name))
@@ -1054,17 +1091,19 @@ def test_a_merge_report_is_written_beside_the_leg_and_names_itself(tmp_path):
 def test_all_four_legs_that_come_through_the_door_write_their_merge_report():
     """The wiring, and it is the point rather than any one leg's body.
 
-    Four modules build the same report off `candidate_ledger.merge` and returned
-    it to a caller that printed it. A fifth will be written; this is what says the
-    report has to land somewhere.
+    Three modules merge through `hunt.merge_leg` and `remode` builds its own report.
+    A fifth will be written; this is what says the report has to land somewhere.
     """
     import inspect
 
     from fractal_wallpapers.curation import depth, mine, remode
 
+    assert "merge_report(" in inspect.getsource(hunt.merge_leg)
     for module in (hunt, mine, depth, remode):
         source = inspect.getsource(module.merge)
-        assert "merge_report(" in source, f"{module.__name__}.merge keeps no record of itself"
+        assert "merge_leg(" in source or "merge_report(" in source, (
+            f"{module.__name__}.merge keeps no record of itself"
+        )
 
 
 # --------------------------------------------------------------------------- #

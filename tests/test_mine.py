@@ -166,7 +166,7 @@ def test_ranked_orders_on_the_head_inside_a_partition_and_never_across_one():
         "phoenix-1": {"p_ge3": 0.8},
         "phoenix-2": {"p_ge3": 0.4},
     }
-    drawn = [row["key"] for row in mine.ranked_places(held, head, seed=1, count=4)]
+    drawn = [row["key"] for row in mine.ranked_places(held, head, count=4)]
     # Round-robin over partitions, best-first inside each: a pooled sort would
     # have taken mandelbrot-1, phoenix-1, mandelbrot-2 in that order and left
     # the second partition's turn to the third round.
@@ -175,7 +175,7 @@ def test_ranked_orders_on_the_head_inside_a_partition_and_never_across_one():
 
 def test_a_location_the_head_cannot_score_sorts_last_rather_than_being_dropped():
     held = pools({"mandelbrot": 2})
-    drawn = mine.ranked_places(held, {"mandelbrot-1": {"p_ge3": 0.3}}, seed=1, count=2)
+    drawn = mine.ranked_places(held, {"mandelbrot-1": {"p_ge3": 0.3}}, count=2)
     assert [row["key"] for row in drawn] == ["mandelbrot-1", "mandelbrot-0"]
 
 
@@ -189,7 +189,7 @@ def test_both_breadth_arms_here_run_under_the_standing_partition_weights():
 
     held = pools({"mandelbrot": 40, "phoenix": 40})
     head = {str(row["key"]): {"p_ge3": 0.5} for rows in held.values() for row in rows}
-    drawn = mine.ranked_places(held, head, seed=1, count=20, weights=draw_weights.table())
+    drawn = mine.ranked_places(held, head, count=20, weights=draw_weights.table())
     tally = {name: sum(1 for row in drawn if row["partition"] == name) for name in held}
     assert tally["phoenix"] > 0, "a weight is never a gate"
     assert tally["phoenix"] * 2 < tally["mandelbrot"], tally
@@ -198,7 +198,7 @@ def test_both_breadth_arms_here_run_under_the_standing_partition_weights():
 def test_an_unweighted_mine_draw_is_the_round_robin_it_always_was():
     held = pools({"mandelbrot": 3, "phoenix": 3})
     head = {str(row["key"]): {"p_ge3": 0.5} for rows in held.values() for row in rows}
-    drawn = [row["partition"] for row in mine.ranked_places(held, head, seed=1, count=4)]
+    drawn = [row["partition"] for row in mine.ranked_places(held, head, count=4)]
     assert drawn == ["mandelbrot", "phoenix", "mandelbrot", "phoenix"]
 
 
@@ -605,7 +605,7 @@ def carried(mine_store, monkeypatch, tmp_path):
     """A leg packaged out of one tree, and the tree emptied as a second box's would be."""
     import shutil
 
-    monkeypatch.setattr(mine, "_live_engine", lambda: "e1")
+    monkeypatch.setattr(mine.candidate_ledger, "live_engine", lambda: "e1")
     _leg(mine_store, "far")
     out = tmp_path / "package"
     manifest = mine.package("far", out, log=lambda *_: None)
@@ -638,7 +638,7 @@ def test_a_package_drops_displaced_rows_as_their_own_bytes_and_only_after_a_merg
     mine_store, monkeypatch, tmp_path
 ):
     """A pictureless row is a prune only when the leg merged; its survivors pack verbatim."""
-    monkeypatch.setattr(mine, "_live_engine", lambda: "e1")
+    monkeypatch.setattr(mine.candidate_ledger, "live_engine", lambda: "e1")
     _leg(mine_store, "far")
     merged = mine.package("far", tmp_path / "merged", log=lambda *_: None)
     source_line = (mine_store / "far" / mine.ROWS_NAME).read_text(encoding="utf-8").splitlines()[0]

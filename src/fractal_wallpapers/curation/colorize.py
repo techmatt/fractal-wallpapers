@@ -9,7 +9,7 @@ somewhere else, wired together here:
 3. **The picture is rendered** in a mode the paying head owns, through the picked
    map, and the autolevel operator either moves its tone onto the band or hands
    back the render's own bytes.
-4. **The finished-render judge for that mode scores it**, and the whole row —
+4. **The one finished-render judge scores it**, and the whole row —
    verdict, recipe, provenance — is one record.
 
 ## The candidate set: a neighbourhood, not a flavour
@@ -41,9 +41,9 @@ twice over — it is thirty times cheaper, and asking a head distilled on smooth
 renders to rank a direct-trap picture would be asking it about a distribution
 nobody trained it on.
 
-## The mode is drawn inside the paying head's roster
+## The mode is drawn inside the paying kind's roster
 
-The smooth judge owns the one smooth coloring; the strange judge owns every other
+The smooth kind owns the one smooth coloring; the strange kind owns every other
 **production** mode the engine knows. The roster is read out of the engine's own
 catalog at call time, so a mode cannot exist on one side of the boundary and not
 the other, and the draw is seeded per attempt and recorded.
@@ -94,8 +94,8 @@ SUPERSAMPLE = recipes.CANDIDATE_REGIME.supersample
 #: were trained on.
 CURVE = "linear"
 
-#: The one mode the smooth judge owns. Every other mode the engine knows belongs
-#: to the strange judge, which is how both corpora were collected.
+#: The one mode the smooth kind owns. Every other mode the engine knows belongs
+#: to the strange kind, which is how both corpora were collected.
 SMOOTH_MODE = "smooth"
 
 #: What an id carries when the seating leg asked for the render rather than the
@@ -147,18 +147,18 @@ def modes_for(kind: str) -> list[str]:
 
 
 def modes_drawn_for(plan, seed) -> list[str]:
-    """The modes one location is tried in by the head that is paying for it.
+    """The modes one location is tried in by the kind that is paying for it.
 
     Drawn **without replacement, per location** rather than per attempt: the
-    strange judge takes two draws at a location and a second draw that could
+    strange kind takes two draws at a location and a second draw that could
     repeat the first buys the same picture twice. So the sample is taken once,
     off the location and the head, and each attempt takes its own element — which
     is what lets the two attempts stay independent of each other and of the order
     they run in, and lets a resumed run re-derive the same pair.
 
     A head planned more modes than it owns is refused rather than served a
-    repeat. It cannot happen with the shipped roster — the smooth judge is asked
-    for one and the strange judge owns every other production mode — and a
+    repeat. It cannot happen with the shipped roster — the smooth kind is asked
+    for one and the strange kind owns every other production mode — and a
     silently duplicated draw would be the one outcome that spends the attempt and
     buys nothing, which is precisely what a second draw exists to avoid.
     """
@@ -367,10 +367,6 @@ def anchors(members: list[str], count: int, seed: int) -> list[str]:
 # --------------------------------------------------------------------------- #
 # The field, dumped once per (location, mode).
 # --------------------------------------------------------------------------- #
-#: The one coloring kind that has a single scalar field behind it, and therefore
-#: the only one a dump can serve. The engine's own word — `renders.catalog` reads
-#: it out of the catalog — and the composites, the modulate and the direct traps
-#: are the other three. See [`shareable`].
 #: The blend a drawn texture weight is spent on. `threads` is the one composite
 #: that adds rather than screens, and its lower settled weight is a different dial.
 SCREENED = "screen"
@@ -438,6 +434,10 @@ def draw_texture_weights(intended: list, span: tuple, seed: int, log=print) -> t
     return out, {**tally, "span": [low, high], "seed": int(seed)}
 
 
+#: The one coloring kind that has a single scalar field behind it, and therefore
+#: the only one a dump can serve. The engine's own word — `renders.catalog` reads
+#: it out of the catalog — and the composites, the modulate and the direct traps
+#: are the other three. See [`shareable`].
 FIELD_KIND = "field"
 
 #: The kind a **palette pass cannot reach**: a trap figure over a flat ground,

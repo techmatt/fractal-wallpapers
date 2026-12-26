@@ -514,7 +514,7 @@ def probe_cell(cell: dict, maps: list[str], workdir: Path) -> list[dict]:
     `log` where everything else names `linear` — so a recolor that left
     `transform` off its spec measured, for that one mode, a picture production
     never makes. Three of the shipped panel's sixteen cells are `trap_circle`,
-    which is what the omission was worth. `manufacture.render_through` states it
+    which is what the omission was worth. `manufacture._leveled_recolor` states it
     for the same reason and is the site this now matches.
     """
     from fractal_wallpapers import engine, paths

@@ -545,7 +545,7 @@ def test_the_route_spends_the_best_band_first_and_says_when_it_runs_out():
         }
     }
     world = {"pools": {"mandelbrot": [{}] * 100}, "best": {}}
-    route = depth.route_to(rank, {}, world, target=6, bands=2)
+    route = depth.route_to(rank, world, target=6, bands=2)
     assert route["legs"][0]["band"] == "band00"
     assert route["reaches_target"]
     assert route["locations_to_open"] == 12
@@ -562,9 +562,7 @@ def test_the_route_counts_the_bands_it_was_cut_at_and_not_the_ones_it_reached():
         }
     }
     world = {"pools": {"mandelbrot": [{}] * 100}, "best": {}}
-    assert (
-        depth.route_to(rank, {}, world, target=1, bands=10)["legs"][0]["locations_available"] == 10
-    )
+    assert depth.route_to(rank, world, target=1, bands=10)["legs"][0]["locations_available"] == 10
 
 
 def test_a_route_whose_stock_cannot_reach_the_target_says_so_rather_than_extrapolating():
@@ -576,7 +574,7 @@ def test_a_route_whose_stock_cannot_reach_the_target_says_so_rather_than_extrapo
         }
     }
     world = {"pools": {"mandelbrot": [{}] * 10}, "best": {}}
-    route = depth.route_to(rank, {}, world, target=1000, bands=1)
+    route = depth.route_to(rank, world, target=1000, bands=1)
     assert not route["reaches_target"]
     assert route["primed_expected"] < 1000
 

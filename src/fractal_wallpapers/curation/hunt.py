@@ -504,7 +504,8 @@ def frames(margin: float = framing.MARGIN, rebuild: bool = False, log=print) -> 
             if float(row.get("margin", -1.0)) != float(margin):
                 raise HuntRefused(
                     f"{tracked_name(path)} was indexed at margin {row.get('margin')} and this "
-                    f"hunt draws at {margin}. Rebuild it with `--rebuild-frames`."
+                    f"hunt draws at {margin}. It cannot be rebuilt, because the refinement scan "
+                    f"it was cut from is gone: restore it with `curate frames restore`."
                 )
             out[str(row["key"])] = row
     return out
@@ -1350,11 +1351,12 @@ def recorded_prices(band: str, unit: str = "depth", newest: int = 40) -> tuple[d
     **Cached, and it has to be.** This walks the leg records and parses a
     `sequence.jsonl` of a few thousand rows for each band it cannot answer from a
     `bands` block — 0.65 s a band, 3.35 s for the five [`curation.depth.DRAWS`],
-    and `depth.plan` asks for all five. Uncached that is 3.35 s per plan call
-    charged to every guard that plans a leg, which is `tests/README.md`'s rule
-    about production code reaching a store. The answer cannot change inside one
-    leg: a leg reads it before it renders and the records it reads are finished
-    ones. A test that redirects the tree calls [`forget_recorded_prices`] first.
+    and `depth.build_plan` asks for four of them, every draw but the aimed one.
+    Uncached that is seconds per plan call charged to every guard that plans a
+    leg, which is `tests/README.md`'s rule about production code reaching a
+    store. The answer cannot change inside one leg: a leg reads it before it
+    renders and the records it reads are finished ones. A test that redirects
+    the tree calls [`forget_recorded_prices`] first.
     """
     root = under("curation", unit)
     if not root.is_dir():
@@ -1999,17 +2001,47 @@ def merge(name: str, log=print) -> dict:
     Through [`candidate_ledger.merge`] and never the two writers under it, so the
     manifests move with the rows. `recorded` on the report is what they now say.
     """
-    rows = _read(rows_path(name))
-    scores = _read(scores_path(name))
+    return merge_leg(
+        name,
+        rows_file=rows_path(name),
+        scores_file=scores_path(name),
+        refused=HuntRefused,
+        schema=SCHEMA,
+        tag="hunt",
+        noun="A hunt",
+        log=log,
+    )
+
+
+def merge_leg(
+    name: str,
+    *,
+    rows_file: Path,
+    scores_file: Path,
+    refused: type[Exception],
+    schema: int,
+    tag: str,
+    noun: str,
+    log=print,
+) -> dict:
+    """The one merge body [`merge`], [`mine.merge`] and [`depth.merge`] are.
+
+    The three write the same two files, so a leg differs only in where they are
+    and in what it is called: `refused` is the module's own exception, `noun` opens
+    its refusal's second sentence and `tag` its log line. The report lands beside
+    the rows, through [`merge_report`].
+    """
+    rows = _read(rows_file)
+    scores = _read(scores_file)
     if not rows:
-        raise HuntRefused(
-            f"{tracked_name(rows_path(name))} holds no row, so there is nothing to merge. "
-            f"A hunt writes its rows as it makes them; an empty file means none landed."
+        raise refused(
+            f"{tracked_name(rows_file)} holds no row, so there is nothing to merge. "
+            f"{noun} writes its rows as it makes them; an empty file means none landed."
         )
     written = candidate_ledger.merge(rows, scores, log=log)
     total, new = written["ledger"]["rows"], written["ledger"]["new"]
     report = {
-        "schema": SCHEMA,
+        "schema": schema,
         "name": name,
         "merged": len(rows),
         "ledger": written["ledger"],
@@ -2024,10 +2056,10 @@ def merge(name: str, log=print) -> dict:
         "locations_new": written["locations"]["new"],
     }
     log(
-        f"[hunt] merged {len(rows):,} row(s): the ledger holds {total:,} recipes, "
+        f"[{tag}] merged {len(rows):,} row(s): the ledger holds {total:,} recipes, "
         f"{new:,} of them new"
     )
-    return merge_report(rows_path(name), report, log=log)
+    return merge_report(rows_file, report, log=log)
 
 
 def _read(path: Path) -> list:
@@ -2074,8 +2106,9 @@ def contact_sheet(name: str, record: dict, output: Path | None = None, rows: int
         f"{(record.get('coverage') or {}).get('locations', 0):,} location(s) that carried no "
         f"ledger recipe before. Every one is recorded; no quality bar admitted any of them. "
         f"Rendered at the frame the refinement scan chose at margin "
-        f"{(record.get('config') or {}).get('margin')}.</p>",
-        _legs_html(record.get("legs") or {}, record.get("config") or {}),
+        f"{(record.get('config') or {}).get('margin')}, or at the place's own frame where "
+        f"the index has no row for it.</p>",
+        _legs_html(record.get("legs") or {}),
     ]
     for leg, heading, lede in (
         (
@@ -2110,7 +2143,7 @@ def contact_sheet(name: str, record: dict, output: Path | None = None, rows: int
     return output
 
 
-def _legs_html(legs: dict, config: dict) -> str:
+def _legs_html(legs: dict) -> str:
     import html
 
     if not legs:

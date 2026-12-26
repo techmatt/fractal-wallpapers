@@ -3,8 +3,8 @@
 A leg makes pictures. That is what these have in common and why they are one
 module: each of them plans a batch, renders it three-wide at below-normal
 priority through [`engine.run`], and merges what it made into the pool — so each
-carries the same `--workers`, `--seed` and `--limit` shape, and the shared draw
-helpers ([`depth_leg_flags`], [`mine_draw_flags`], [`hunt_draw_flags`],
+carries the same `--workers` and `--seed` shape, and the shared draw helpers
+([`depth_leg_flags`], [`mine_draw_flags`], [`hunt_draw_flags`],
 [`SWEEP_WORKERS`], [`SWEEP_EVERY_ROW`]) are the reason the shape stays one shape.
 
 `hunt` and `mine` find candidates; `depth`, `rotate`, `remode`, `repetition`,
@@ -175,7 +175,7 @@ def curate_distinct(args: argparse.Namespace) -> int:
 
 
 def curate_hunt(args: argparse.Namespace) -> int:
-    """Plan a hunt, run one, merge one into the ledger, or rebuild the frame index."""
+    """Plan a hunt, run one, merge one into the ledger, or redraw its contact sheet."""
     from fractal_wallpapers.curation import depth as depth_module
     from fractal_wallpapers.curation import embeddings as embeddings_module
     from fractal_wallpapers.curation import hunt
@@ -451,6 +451,7 @@ def curate_phase_response(args):
 
 def curate_rotate(args):
     """Price the passing set, rotate it, or put the decisions in the store."""
+    from fractal_wallpapers.curation import depth as depth_module
     from fractal_wallpapers.curation import rotation
 
     try:
@@ -462,8 +463,6 @@ def curate_rotate(args):
             print(json.dumps({**record.get("population", {}), **record["counts"]}, indent=2))
             return 0
         if args.what == "mine":
-            from fractal_wallpapers.curation import depth as depth_module
-
             record = rotation.mine(
                 args.name,
                 seed=args.seed,
@@ -493,7 +492,11 @@ def curate_rotate(args):
                 draw_cells=args.draw_cells,
                 draw_cutoff=args.draw_cutoff,
                 floor_modes=args.floor_modes,
-                floor_untried=args.floor_untried,
+                floor_untried=(
+                    None
+                    if args.floor_untried is None
+                    else (args.floor_untried or depth_module.dear_modes())
+                ),
                 floor_places=(
                     depth_module.read_places(args.floor_places) if args.floor_places else None
                 ),
@@ -525,9 +528,7 @@ def curate_rotate(args):
             # is `run`'s first act - so `rotations` here is what the draw intends
             # rather than what survives the dedupe.
             world = rotation.population(args.bar, owed=args.owed)
-            _groups, shape = rotation.plan_of(
-                world["sources"], args.seed, world["known"], args.rotations
-            )
+            _groups, shape = rotation.plan_of(world["sources"], args.seed, args.rotations)
             print(
                 json.dumps(
                     {
@@ -557,7 +558,10 @@ def curate_rotate(args):
             groups=args.groups,
             take_owed=args.owed,
         )
-    except rotation.RotationRefused as refusal:
+    except (rotation.RotationRefused, depth_module.DepthRefused) as refusal:
+        print(refusal)
+        return 1
+    except hunt_refused() as refusal:
         print(refusal)
         return 1
     print(json.dumps({**record["counts"], **record["budget"]}, indent=2))
@@ -908,11 +912,15 @@ def _hunt_modes(named):
     return named[0] if len(named) == 1 else tuple(named)
 
 
-def hunt_refused():
-    """[`hunt.HuntRefused`], reached without importing the module at parse time."""
-    from fractal_wallpapers.curation import hunt
+def hunt_refused() -> tuple:
+    """What reading the hunt's population refuses with, for an `except` clause.
 
-    return hunt.HuntRefused
+    [`hunt.HuntRefused`], and [`embeddings.StoreRefused`] from the vectors that
+    [`hunt.scanned`] joins on. Reached without importing either at parse time.
+    """
+    from fractal_wallpapers.curation import embeddings, hunt
+
+    return hunt.HuntRefused, embeddings.StoreRefused
 
 
 def _work_order(text: str) -> tuple:
@@ -947,14 +955,14 @@ MINE_SEED = "the seed every draw here is taken under (default {seed})"
 
 
 def depth_leg_flags(parser, *, device: bool):
-    """The twenty-four flags that describe a depth leg, in five argument groups.
+    """The flags that describe a depth leg, in five argument groups.
 
     `plan` and `run` take all of them and only `run` takes `--device`, on the
     same rule [`hunt_draw_flags`] states: a plan is the run with the rendering
     left out, so a flag the two did not share would be a plan pricing a leg
-    nobody can run. Grouped because twenty-five flags in one undivided block is
+    nobody can run. Grouped because that many flags in one undivided block is
     a reference nobody reads, and cut by what each group steers: the leg, how
-    the budget is split between the four draws, how wide each goes, what it may
+    the budget is split between the draws, how wide each goes, what it may
     stand on, and what it may colour with.
     """
     from fractal_wallpapers.curation import depth as depth_module
@@ -1305,7 +1313,7 @@ def mine_draw_flags(holder):
 
 
 def hunt_draw_flags(holder):
-    """The eight flags that describe a hunt's draw, which `plan` and `run` share.
+    """The flags that describe a hunt's draw, which `plan` and `run` share.
 
     `plan` IS the run with the rendering left out — it prints the shape the
     budget would be spent against — so the two take the same description of what
@@ -1384,7 +1392,9 @@ def hunt_draw_flags(holder):
     holder.add_argument(
         "--rebuild-frames",
         action="store_true",
-        help="derive the frame index off the scan record again before planning",
+        help="refuses: the refinement scan the frame index was cut from was deleted on "
+        "2026-09-02, so there is nothing to derive it off again. `curate frames restore` "
+        "brings back the index itself",
     )
 
 
@@ -1619,8 +1629,9 @@ def add_steps(steps) -> None:
             "colour: the maps come from the tracked carrier table for the cell a solve came "
             "up short in and the palette head is never asked, because it is offered those "
             "carriers as often as anything else and takes them at 0.17x the base rate. "
-            "Everything renders at the frame the pool-wide refinement scan chose, looked up "
-            "rather than recomputed. Rows land as candidates land, so a killed hunt is a "
+            "A place renders at the frame the pool-wide refinement scan chose, looked up "
+            "rather than recomputed, or at its own frame where the index has no row for it. "
+            "Rows land as candidates land, so a killed hunt is a "
             "usable partial; `merge` is what folds them into the ledger."
         ),
     )
@@ -1630,7 +1641,10 @@ def add_steps(steps) -> None:
     running_hunt = hunt_verbs.add_parser("run", help="run the hunt")
     merging_hunt = hunt_verbs.add_parser("merge", help="merge a hunt's rows into the ledger")
     hunt_sheet = hunt_verbs.add_parser("sheet", help="redraw a hunt's contact sheet")
-    hunt_frames = hunt_verbs.add_parser("frames", help="rebuild the frame index off the scan")
+    hunt_frames = hunt_verbs.add_parser(
+        "frames",
+        help="refuses: the scan the frame index was cut from was deleted on 2026-09-02",
+    )
     # --name first on every one of the five, and REQUIRED on every one of the
     # five: it was required by the group before the split, so `curate hunt
     # frames --name h1` is a line that works and a `frames` that had dropped the
@@ -1719,7 +1733,7 @@ def add_steps(steps) -> None:
         help=f"land a directory carrying no {mine_module.PACKAGE_NAME}, UNVERIFIED and said "
         "so — for a leg packed by hand before `mine package` existed",
     )
-    # --name first and required on all five, as it was on the group before the
+    # --name first and required on each, as it was on the group before the
     # split; `merge`, `bench` and `sheet` read it and `bench` writes beside it.
     for a_mine in (planning_mine, running_mine, merging_mine, benching, mine_sheet, packaging):
         a_mine.add_argument(

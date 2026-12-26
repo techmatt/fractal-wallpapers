@@ -142,7 +142,7 @@ def test_the_draw_moves_the_phase_and_leaves_the_repeat_at_the_identity():
     that ruled on one.
     """
     incumbent = an_incumbent()
-    groups, shape = rotation.plan_of([incumbent], seed=3, known=set())
+    groups, shape = rotation.plan_of([incumbent], seed=3)
     ((_source, made),) = groups[0]
     assert shape["rotations"] == rotation.ROTATIONS
     for rotation_of in made:
@@ -165,7 +165,7 @@ def test_a_rotation_carries_the_knobs_its_incumbents_pass_carries():
     tuned = a_recipe(palette=finished.recipe(mirror=True, gamma=1.2778, reverse=True))
     incumbent = an_incumbent(recipe=tuned)
     assert incumbent.pass_knobs() == {"gamma": 1.2778, "reverse": True}
-    groups, _shape = rotation.plan_of([incumbent], seed=3, known=set())
+    groups, _shape = rotation.plan_of([incumbent], seed=3)
     ((_source, made),) = groups[0]
     for rotation_of in made:
         assert rotation_of.palette == {
@@ -216,7 +216,7 @@ def test_the_plan_cuts_at_the_pair_and_keeps_store_order():
         an_incumbent(key="c", place="p0", p_fine=0.5),
         an_incumbent(key="d", place="p0", mode="stripe", p_fine=0.2),
     ]
-    groups, shape = rotation.plan_of(rows, seed=0, known=set())
+    groups, shape = rotation.plan_of(rows, seed=0)
     assert [[source.key for source, _made in group] for group in groups] == [
         ["a", "c"],
         ["b"],
@@ -1265,3 +1265,56 @@ def test_the_fine_head_refuses_by_name_when_the_run_checkpoints_are_absent(monke
     monkeypatch.setattr(grade, "run_dir", lambda arm, seed: tmp_path / f"{arm}_seed{seed}")
     with pytest.raises(rotation.RotationRefused, match="storage export"):
         rotation.score_fine([tmp_path / "a.jpg"])
+
+
+def rotate_mine(*typed):
+    """`curate rotate mine` through the shipped parser and its own handler."""
+    from fractal_wallpapers import cli
+    from fractal_wallpapers.cli import curate_mine_commands
+
+    args = cli.build_parser().parse_args(["curate", "rotate", "mine", "--name", "x", *typed])
+    return curate_mine_commands.curate_rotate(args)
+
+
+@pytest.mark.parametrize(
+    ("typed", "wanted"),
+    [
+        ([], None),
+        (["--floor-untried"], ["dear"]),
+        (["--floor-untried", "stripe"], ["stripe"]),
+    ],
+)
+def test_a_bare_floor_untried_is_the_dear_half_and_an_unsaid_one_is_nothing(
+    monkeypatch, typed, wanted
+):
+    """`build_plan` reads an empty list as unsaid, so the handler fills it in."""
+    from fractal_wallpapers.curation import depth
+
+    asked = {}
+
+    def planned(_name, **knobs):
+        asked.update(knobs)
+        raise rotation.RotationRefused("far enough")
+
+    monkeypatch.setattr(depth, "dear_modes", lambda: ["dear"])
+    monkeypatch.setattr(rotation, "mine", planned)
+    assert rotate_mine(*typed) == 1
+    assert asked["floor_untried"] == wanted
+
+
+def test_a_refusal_from_under_a_rotate_mine_is_printed_and_not_raised(
+    monkeypatch, capsys, tmp_path
+):
+    """The arm plans through `depth` and `hunt`, and neither's refusal is its own."""
+    from fractal_wallpapers.curation import embeddings, hunt
+
+    assert rotate_mine("--floor-places", str(tmp_path / "missing.jsonl")) == 1
+    assert "is not a file" in capsys.readouterr().out
+    for refusal in (hunt.HuntRefused, embeddings.StoreRefused):
+
+        def refuse(_name, refusal=refusal, **_knobs):
+            raise refusal("nothing to draw")
+
+        monkeypatch.setattr(rotation, "mine", refuse)
+        assert rotate_mine() == 1
+        assert capsys.readouterr().out == "nothing to draw\n"

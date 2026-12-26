@@ -106,9 +106,9 @@ Each makes a column mean less than it looks:
   `label_migration` store is named, its staged reading is shown instead and
   marked as **the migration's** rather than the pool's.
 - **`p_fine` is recognition on this page, for every row on it.** The population
-  *is* the fine head's own corpus — [`FINE_TRAIN`] fitted on and
-  [`FINE_STOPPING`] in its stopping slice, summing to the whole of it — so the
-  column that sorts the page is the head reading rows it was fitted to. The human
+  *is* the fine head's own corpus — its train and stopping sides, off the
+  shipped corpus's split ([`_corpus_sides`]) — so the column that sorts the page
+  is the head reading rows it was fitted to. The human
   grade beside it is the only independent thing on a card, and the page says that
   once and plainly rather than in a footnote. It is also why this is a page about
   **fate** and not about the head's accuracy: what a card shows is which rule
@@ -236,19 +236,6 @@ STORE = gallery_grade.NAME
 #: naming them; every other subtree went through `mine.make`, or has not been
 #: checked, and is flagged. **Adding a name here is a claim somebody measured.**
 SETTINGS_AWARE_SUBTREES = ("hunt", "label_migration")
-
-#: How much of this population the fine head was **fitted on**, measured rather
-#: than assumed and carried here rather than recomputed per page. The gallery-grade
-#: grade-4 rows by side, off `artifacts/gallery_grade_head/split.json`. They sum to
-#: **every** row on the page, which is the point and is the page's one caveat:
-#: that store *is* the fine head's corpus, so `p_fine` here is recognition and
-#: never a reading of an unseen picture.
-#:
-#: `JUDGE_TRAIN` sat beside these until 2026-09-09 and was 1,271 — how many
-#: finished-render label-4 rows were inside the shipped render judge's own train
-#: side. It went with the finished stores: no row on this page comes from one.
-FINE_TRAIN = 245
-FINE_STOPPING = 67
 
 #: The rungs, in the order a picture meets them, with what each says on the page.
 #: A row stops at the first that holds it, and the page counts them.
@@ -1397,7 +1384,7 @@ def page(store=None, migration_store=None, repaired_seats_of=None, against=None,
 
     counts = _counted(rows)
     moved = movement(rows, against)
-    legend = _legend(rows, counts, staged, repaired, moved)
+    legend = _legend(rows, counts, repaired, moved)
     slices = _slices(rows)
     missing = {"graded": 0, "against": 0}
     for one in slices:
@@ -1612,15 +1599,20 @@ def _against(row: dict) -> tuple:
 
     A folded place is a third caption and not a wording tweak: nothing *beat* the
     row, its whole place was absorbed before a seat existed, so the caption says
-    that and carries the distance the fold was taken at.
+    that and carries the distance the fold was taken at. **Only `solve.SAME_PLACE`
+    is that.** A `location` card [`_fold`] decorated carries distances too, and
+    there a seat at a sibling place did beat the row.
     """
+    from fractal_wallpapers.curation import solve
+
     if row.get("rung") == REFUSED:
         rival = row.get("competitor")
         if rival is None:
             return None, None
-        if rival.get("distance") is not None:
+        if rival["why"] == solve.SAME_PLACE and rival.get("distance") is not None:
             return str(rival["key"]), f"absorbed this place · {rival['distance']:.4f} apart"
-        return str(rival["key"]), f"beat it · {rival['why']}"
+        sibling = " at a sibling place" if rival.get("cluster") else ""
+        return str(rival["key"]), f"beat it{sibling} · {rival['why']}"
     seat = row.get("seat") or {}
     if not seat.get("key"):
         return None, None
@@ -1879,7 +1871,16 @@ def _card(row: dict, left, right, repaired: set, caption=None) -> str:
                 )
                 + "</span>"
             )
-        if against.get("distance") is not None:
+        if against.get("cluster"):
+            # Two spokes of one cluster and never the gap between the two places,
+            # which nothing measured. See [`_fold`].
+            beside.append(
+                '<span><span class="lab">neutral distance</span> this place '
+                f'<span class="gap">{against["distance"]:.4f}</span> and that place '
+                f'<span class="gap">{against["competitor_distance"]:.4f}</span> '
+                '<span class="lab">from the place the cluster is seated under</span></span>'
+            )
+        elif against.get("distance") is not None:
             # The number that actually decided this card. It is a NEUTRAL cosine
             # distance between two places and not a margin between two scores, so
             # it is named in full rather than left to read as one.
@@ -1998,7 +1999,19 @@ def _moved_table(moved) -> str:
     )
 
 
-def _legend(rows, counts: dict, staged: dict, repaired: set, moved=None) -> str:
+def _corpus_sides() -> tuple[int, int]:
+    """`(fitted on, in the stopping slice)`: the shipped fine head's rows at [`GRADE`].
+
+    Off the tracked split of [`gallery_grade_train.CORPUS`], so a re-fit on a larger
+    corpus moves the page with it.
+    """
+    from fractal_wallpapers.models import gallery_grade_train
+
+    grades = gallery_grade_train.read_split()["grades"]
+    return int(grades["train"][str(GRADE)]), int(grades["stopping"][str(GRADE)])
+
+
+def _legend(rows, counts: dict, repaired: set, moved=None) -> str:
     flagged = [row for row in rows if drawn_bare(row, repaired)]
     borrowed = sum(1 for row in rows if row.get("p_fine_from") == "migration")
     gallery = sum(1 for row in rows if gallery_grade.NAME in (row.get("stores") or ()))
@@ -2008,12 +2021,21 @@ def _legend(rows, counts: dict, staged: dict, repaired: set, moved=None) -> str:
     # the column is recognition for every row, because the population is the head's
     # own corpus. A page that buried that would be inviting `p_fine` to be read as
     # a verdict.
+    #
+    # Rows graded since the shipped fit are the exception, and are counted rather
+    # than claimed.
+    fitted, stopping = _corpus_sides()
+    since = max(0, gallery - fitted - stopping)
+    inside = "Every row" if not since else f"All but {since:,} of the rows"
     lines.append(
-        '<span class="warn">Every row on this page is inside the fine head’s own '
-        f"corpus.</span> All <b>{gallery:,}</b> of them — <b>{FINE_TRAIN}</b> the head was "
-        f"fitted on and <b>{FINE_STOPPING}</b> in its stopping slice — so <b>p_fine</b> "
-        "here is <b>recognition and not a reading of an unseen picture</b>. It is what "
-        "orders the page and it is not a verdict; the human grade beside it is the only "
+        f'<span class="warn">{inside} on this page {"is" if not since else "are"} inside '
+        f"the fine head’s own corpus.</span> All <b>{gallery:,}</b> of them — "
+        f"<b>{fitted:,}</b> the head was fitted on and <b>{stopping:,}</b> in its stopping "
+        "slice"
+        + (f", and <b>{since:,}</b> graded since, which it has never read" if since else "")
+        + " — so <b>p_fine</b> here is <b>recognition and not a reading of an unseen "
+        "picture</b>. It is what orders the page and it is not a verdict; the human "
+        "grade beside it is the only "
         "independent thing on a card. <b>p_ge4</b> is the render judge on the candidate "
         "and is a different head on a different question."
     )
@@ -2080,8 +2102,6 @@ __all__ = [
     "STYLE",
     "SETTINGS_AWARE_SUBTREES",
     "STORE",
-    "FINE_TRAIN",
-    "FINE_STOPPING",
     "FateRefused",
     "drawn_bare",
     "leg_of",

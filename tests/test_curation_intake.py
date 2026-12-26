@@ -440,7 +440,7 @@ def graded(monkeypatch):
     monkeypatch.setattr(
         intake,
         "graded_rows",
-        lambda log=print: iter(
+        lambda: iter(
             [(location_module.text_of_row(row), row) for row in list(rows)],
         ),
     )
@@ -502,7 +502,7 @@ def test_graded_rows_reads_all_three_stores_and_only_the_paid_human_verdicts(
         json.dumps(machine) + "\n", encoding="utf-8"
     )
 
-    held = [row for _text, row in intake.graded_rows(log=lambda *_args: None)]
+    held = [row for _text, row in intake.graded_rows()]
 
     assert sorted(row["viewport"]["center_re"] for row in held) == ["-0.1", "-0.3", "-0.4"]
 
@@ -517,7 +517,7 @@ def test_a_store_that_is_not_there_is_not_an_error(tmp_path, monkeypatch) -> Non
     directory.mkdir(parents=True)
     (directory / "batch.jsonl").write_text(json.dumps(graded_row("-0.1")) + "\n", encoding="utf-8")
 
-    assert len(list(intake.graded_rows(log=lambda *_args: None))) == 1
+    assert len(list(intake.graded_rows())) == 1
 
 
 def test_the_graded_pass_skips_a_place_the_sidecar_already_holds(score, graded) -> None:

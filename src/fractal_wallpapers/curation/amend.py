@@ -264,11 +264,9 @@ def refresh(
 
     clock = time.monotonic()
     pictures: list[Path] = []
-    drawn = 0
     for index, (row, _want, _why) in enumerate(stale, start=1):
-        picture, made = location_view.render_view(row, colormap, cyclic, directory, regime)
+        picture, _ = location_view.render_view(row, colormap, cyclic, directory, regime)
         pictures.append(picture)
-        drawn += int(made)
         if index % PROGRESS == 0:
             rate = index / max(1e-9, time.monotonic() - clock)
             left = (len(stale) - index) / max(1e-9, rate)

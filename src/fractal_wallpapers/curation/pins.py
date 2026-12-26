@@ -406,7 +406,7 @@ def resolve(links=None, rows=None, fine=None, seatable=None, log=print) -> dict:
                 found[at].append(row)
     matched = [row for rows_at in found.values() for row in rows_at]
     if seatable is None:
-        seatable = seatable_keys(matched, log=log)
+        seatable = seatable_keys(matched)
     fine_read = distinct.fine_scores() if fine is None else dict(fine)
 
     pins = []
@@ -467,7 +467,7 @@ def _digest_of(links) -> str:
     return hashlib.sha256("\n".join(sorted(links)).encode("utf-8")).hexdigest()
 
 
-def seatable_keys(rows, log=print) -> set:
+def seatable_keys(rows) -> set:
     """`{key}` of the rows [`solve.pool`] would admit, asked of these rows alone.
 
     The veto is read from its store, because a pool over handed-in rows reads none

@@ -3103,7 +3103,7 @@ def run(
         "scores_path": tracked_name(scores_file),
         "sequence_path": tracked_name(sequence_file),
     }
-    record["route"] = route_to(record["rank"], record["curves"], world, bands=int(bands))
+    record["route"] = route_to(record["rank"], world, bands=int(bands))
     path = record_path(name)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -3114,41 +3114,20 @@ def run(
 def merge(name: str, log=print) -> dict:
     """Upsert one depth run's two files into the ledger and its sidecar.
 
-    [`mine.merge`]'s body over this module's paths: the rows are a hunt's rows
+    [`hunt.merge_leg`] over this module's paths: the rows are a hunt's rows
     byte for byte, the upsert keys on the recipe, and merging a killed run's
     partial is the same operation as merging a finished one's.
     """
-    rows = hunt._read(rows_path(name))
-    scores = hunt._read(scores_path(name))
-    if not rows:
-        raise DepthRefused(
-            f"{tracked_name(rows_path(name))} holds no row, so there is nothing to merge. "
-            f"A depth run writes its rows as it makes them; an empty file means none landed."
-        )
-    written = candidate_ledger.merge(rows, scores, log=log)
-    total, new = written["ledger"]["rows"], written["ledger"]["new"]
-    report = {
-        "schema": SCHEMA,
-        "name": name,
-        "merged": len(rows),
-        "ledger": written["ledger"],
-        "scores": written["scores"],
-        "recorded": written["recorded"],
-        # What this leg re-rendered because the retention rule had already
-        # deleted it: a floor, reported and never prevented. See
-        # [`retention.repeat_draws`].
-        "repeat_draws": written["repeat_draws"],
-        "pruned": written["pruned"],
-        "locations_in_leg": written["locations"]["in_leg"],
-        "locations_new": written["locations"]["new"],
-    }
-    log(
-        f"[depth] merged {len(rows):,} row(s): the ledger holds {total:,} recipes, "
-        f"{new:,} of them new"
+    return hunt.merge_leg(
+        name,
+        rows_file=rows_path(name),
+        scores_file=scores_path(name),
+        refused=DepthRefused,
+        schema=SCHEMA,
+        tag="depth",
+        noun="A depth run",
+        log=log,
     )
-    # Beside the leg, through [`hunt.merge_report`] — see [`hunt.MERGE_NAME`] for
-    # what was lost while this was a `print`.
-    return hunt.merge_report(rows_path(name), report, log=log)
 
 
 # --------------------------------------------------------------------------- #
@@ -3607,7 +3586,6 @@ def _band_index(band: str) -> int:
 
 def route_to(
     rank: dict,
-    curve: dict,
     world: dict,
     target: int = 1000,
     bar: float = PRIMED_BAR,
@@ -3680,12 +3658,6 @@ def route_to(
         "reaches_target": bool(got >= need),
         "legs": legs,
     }
-
-
-def rejects(made: list, rows: int = 24, bar: float = solve.Q4_BAR) -> list:
-    """The strongest of what neither gate admits, sorted by `P(>=4)`."""
-    held = [row for row in made if row["p_ge4"] < bar]
-    return sorted(held, key=lambda row: -row["p_ge4"])[: int(rows)]
 
 
 def contact_sheet(name: str, record: dict, output: Path | None = None, rows: int = mine.SHEET_ROWS):
@@ -3776,7 +3748,6 @@ __all__ = [
     "read_maps",
     "read_sequence",
     "record_path",
-    "rejects",
     "resolve_split",
     "route_to",
     "rows_path",

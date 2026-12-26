@@ -67,8 +67,7 @@ def add_steps(steps) -> None:
         choices=sorted(atlas_module.PLANES),
         default="mandelbrot",
         help="the plane the plate draws and whose places are dotted (default: mandelbrot). "
-        "The multibrot and phoenix planes are the same code with a different home view and "
-        "join the table when the search has places on them.",
+        "The multibrot planes carry their Julia twins; phoenix is the classic slice.",
     )
     making.add_argument(
         "--radius",

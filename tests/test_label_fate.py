@@ -26,12 +26,14 @@ and each one hands in its own rows.
 
 from __future__ import annotations
 
+import argparse
 import inspect
 import json
 
 import pytest
 
-from fractal_wallpapers.curation import distinct, label_fate, release, solve
+from fractal_wallpapers.cli import curate_commands
+from fractal_wallpapers.curation import distinct, label_fate, release, solve, tentative
 from fractal_wallpapers.labeling.sheets import LABEL_RESOLUTION, LABEL_SUPERSAMPLE
 
 
@@ -453,7 +455,7 @@ def test_a_refused_card_names_the_first_rule_and_the_page_says_it_is_the_first()
 
 def test_the_legend_counts_every_rung_even_the_empty_ones():
     rows = [population_row(rung=label_fate.SEATED)]
-    legend = label_fate._legend(rows, label_fate._counted(rows), {}, set())
+    legend = label_fate._legend(rows, label_fate._counted(rows), set())
     for name, _ in label_fate.RUNGS:
         assert label_fate._title(name) in legend
 
@@ -470,11 +472,12 @@ def test_the_legend_says_p_fine_is_recognition_for_every_row_and_says_it_first()
         population_row(stores=["gallery_grade"], rung=label_fate.SEATED),
         population_row(stores=["gallery_grade"], rung=label_fate.REFUSED),
     ]
-    legend = label_fate._legend(rows, label_fate._counted(rows), {}, set())
+    legend = label_fate._legend(rows, label_fate._counted(rows), set())
     caveat = legend.index("inside the fine head")
     assert caveat < legend.index("fate, not about accuracy")
     assert "recognition and not a reading of an unseen picture" in legend
-    assert f"<b>{label_fate.FINE_TRAIN}</b>" in legend
+    fitted, stopping = label_fate._corpus_sides()
+    assert f"<b>{fitted}</b> the head was fitted on and <b>{stopping}</b>" in legend
     assert "<b>2</b> of them" in legend
     assert "contaminated" not in legend
 
@@ -870,16 +873,26 @@ def test_the_finished_stores_are_off_the_page_and_the_lede_says_so():
     assert "recognition for every row here" in lede
 
 
-def test_the_fine_heads_two_sides_account_for_every_gallery_grade_row():
-    """The claim the legend makes: that store IS the fine head's corpus.
+def test_the_corpus_sides_are_the_shipped_splits_and_a_later_sitting_is_counted(monkeypatch):
+    """The legend's two figures come off the shipped corpus's own split, and a row
+    graded since that fit is named as one the head has never read."""
+    from fractal_wallpapers.models import gallery_grade_train
 
-    Stated as arithmetic so the day a sitting adds rows without a re-fit, this
-    fails rather than the page going on saying `every one`.
-    """
-    from fractal_wallpapers.labeling import gallery_grade
+    split = {"grades": {"train": {"4": 2}, "stopping": {"4": 1}}}
+    monkeypatch.setattr(gallery_grade_train, "read_split", lambda: split)
+    assert label_fate._corpus_sides() == (2, 1)
 
-    assert label_fate.FINE_TRAIN + label_fate.FINE_STOPPING == 312
-    assert gallery_grade.NAME == "gallery_grade"
+    def legend_of(count: int) -> str:
+        rows = [
+            population_row(key=str(at), stores=["gallery_grade"], rung=label_fate.SEATED)
+            for at in range(count)
+        ]
+        return label_fate._legend(rows, label_fate._counted(rows), set())
+
+    assert "Every row on this page is inside" in legend_of(3)
+    later = legend_of(5)
+    assert "All but 2 of the rows on this page are inside" in later
+    assert "<b>2</b> graded since" in later
 
 
 # --------------------------------------------------------------------------- #
@@ -964,7 +977,7 @@ def test_the_legend_says_how_many_moved_and_which_way(tmp_path):
     was = [population_row(key="a", rung=label_fate.REFUSED)]
     now = [population_row(key="a", rung=label_fate.SEATED)]
     moved = label_fate.movement(now, wrote_a_store(tmp_path / "before", was))
-    legend = label_fate._legend(now, label_fate._counted(now), {}, set(), moved)
+    legend = label_fate._legend(now, label_fate._counted(now), set(), moved)
     assert "<b>1 of these 1 wallpapers changed rung</b>" in legend
     assert "20260101T000000Z" in legend
     table = label_fate._moved_table(moved)
@@ -1017,6 +1030,46 @@ def test_two_absorbed_siblings_each_carry_their_own_spoke_and_never_a_gap():
         0.011,
     )
     assert "never compared with each other" in row["competitor"]["distance_is"]
+
+
+def test_a_row_whose_place_is_the_survivor_is_beaten_and_not_absorbed():
+    """The row's own place absorbed the competitor's, so `distance` is 0. The card
+    says a sibling beat it and prints both spokes, never a fold it was on the
+    winning side of."""
+
+    class Taker:
+        location = "b"
+
+    row = population_row(
+        location="a",
+        rung=label_fate.REFUSED,
+        explained="location",
+        competitor={"key": "b1", "why": "location"},
+    )
+    label_fate._fold(
+        row,
+        {"b1": Taker()},
+        {"b": {"location": "b", "lost_to": "a", "distance": 0.004}},
+        {"radius": 0.02},
+    )
+    key, caption = label_fate._against(row)
+    assert (key, caption) == ("b1", "beat it at a sibling place · location")
+    card = label_fate._card(row, None, "a.jpg", set(), caption)
+    assert "absorbed" not in card
+    assert "count as one place" not in card
+    assert "0.0000" in card and "0.0040" in card
+    assert "from the place the cluster is seated under" in card
+
+
+@pytest.mark.parametrize("refusal", [tentative.TentativeRefused, solve.SolveRefused])
+def test_a_record_that_is_not_here_is_a_refusal_and_not_a_traceback(monkeypatch, capsys, refusal):
+    def gone(*_args):
+        raise refusal("no such record")
+
+    monkeypatch.setattr(label_fate, "fates", gone)
+    args = argparse.Namespace(what="fates", stamp="a_stamp", store=None)
+    assert curate_commands.curate_label_fate(args) == 1
+    assert capsys.readouterr().out == "no such record\n"
 
 
 def test_a_seat_at_the_rows_own_place_is_not_dressed_as_a_fold():

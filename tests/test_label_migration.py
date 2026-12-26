@@ -340,8 +340,8 @@ def test_a_knob_nothing_moved_is_absent_rather_than_zero():
 
 
 def test_a_seat_at_a_plain_recipe_reads_as_expressible():
-    """The control on the cross-tab: every seat is a ledger row and every ledger
-    row was drawn by a leg spending the candidate path's own curve and palette."""
+    """The control on the cross-tab: a seat at the candidate path's own curve and
+    palette is inside, and one at another curve is counted outside and named."""
     plain = finished_recipe()
     read = label_migration.seat_expressibility(
         "a_stamp",

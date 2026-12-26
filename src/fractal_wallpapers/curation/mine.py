@@ -348,9 +348,7 @@ def deepen_places(best: dict, places: dict, band: tuple, seed: int, count: int) 
     return hunt.spread(pools, count, seed)
 
 
-def ranked_places(
-    pools: dict, head_scores: dict, seed: int, count: int, weights: dict | None = None
-) -> list:
+def ranked_places(pools: dict, head_scores: dict, count: int, weights: dict | None = None) -> list:
     """`count` never-opened locations, best-first **within** each partition.
 
     The rank is the location head's `P(>=3)` off the intake sidecar, which is what
@@ -919,7 +917,7 @@ def build_plan(
     # route costs, and the one thing it must not do is leave the table this
     # project's breadth legs are priced under.
     weights = draw_weights.table()
-    ranked = ranked_places(world["pools"], world["head_scores"], seed, ranked_wanted, weights)
+    ranked = ranked_places(world["pools"], world["head_scores"], ranked_wanted, weights)
     counts = draw_weights.tallied(
         world["pools"], collections.Counter(str(row["partition"]) for row in ranked)
     )
@@ -1238,44 +1236,23 @@ def _kind_of(mode: str) -> str:
 def merge(name: str, log=print) -> dict:
     """Upsert one mine's two files into the ledger and its sidecar.
 
-    [`hunt.merge`]'s body over this module's paths rather than a second
-    implementation of it: a mine's rows are a hunt's rows byte for byte, and the
-    upsert keys on the recipe, so merging a mine twice writes the same bytes and
-    merging a killed mine's partial is the same operation as merging a finished
-    one's. Separate from the run for the reason the hunt's is — the ledger is
-    rewritten whole on every upsert, and forty megabytes a candidate is not a
-    write.
+    [`hunt.merge_leg`] over this module's paths: a mine's rows are a hunt's rows
+    byte for byte, and the upsert keys on the recipe, so merging a mine twice
+    writes the same bytes and merging a killed mine's partial is the same
+    operation as merging a finished one's. Separate from the run for the reason
+    the hunt's is — the ledger is rewritten whole on every upsert, and forty
+    megabytes a candidate is not a write.
     """
-    rows = hunt._read(rows_path(name))
-    scores = hunt._read(scores_path(name))
-    if not rows:
-        raise MineRefused(
-            f"{tracked_name(rows_path(name))} holds no row, so there is nothing to merge. "
-            f"A mine writes its rows as it makes them; an empty file means none landed."
-        )
-    written = candidate_ledger.merge(rows, scores, log=log)
-    total, new = written["ledger"]["rows"], written["ledger"]["new"]
-    report = {
-        "schema": SCHEMA,
-        "name": name,
-        "merged": len(rows),
-        "ledger": written["ledger"],
-        "scores": written["scores"],
-        "recorded": written["recorded"],
-        # What this leg re-rendered because the retention rule had already
-        # deleted it: a floor, reported and never prevented. See
-        # [`retention.repeat_draws`].
-        "repeat_draws": written["repeat_draws"],
-        "pruned": written["pruned"],
-        "locations_in_leg": written["locations"]["in_leg"],
-        "locations_new": written["locations"]["new"],
-    }
-    log(
-        f"[mine] merged {len(rows):,} row(s): the ledger holds {total:,} recipes, "
-        f"{new:,} of them new"
+    return hunt.merge_leg(
+        name,
+        rows_file=rows_path(name),
+        scores_file=scores_path(name),
+        refused=MineRefused,
+        schema=SCHEMA,
+        tag="mine",
+        noun="A mine",
+        log=log,
     )
-    # Beside the leg, through [`hunt.merge_report`] — see [`hunt.MERGE_NAME`].
-    return hunt.merge_report(rows_path(name), report, log=log)
 
 
 # --------------------------------------------------------------------------- #
@@ -1394,7 +1371,7 @@ def package(name: str, out: Path, log=print) -> dict:
         "kind": UNIT,
         "name": str(name),
         "packed_at": label_store.now(),
-        "engine": _live_engine(),
+        "engine": candidate_ledger.live_engine(),
         "row_engines": _row_engines(rows),
         "source_ledger": {"rows": held.get("rows"), "sha256": held.get("sha256")},
         "counts": {
@@ -1416,15 +1393,6 @@ def package(name: str, out: Path, log=print) -> dict:
     )
     log(f"[package] {len(listed):,} file(s), {total / 2**20:.1f} MiB — {out / PACKAGE_NAME}")
     return manifest
-
-
-def _live_engine() -> str:
-    from fractal_wallpapers import engine_fingerprint
-
-    try:
-        return engine_fingerprint.current()
-    except Exception:  # noqa: BLE001 — an unbuilt engine is an answer here, not an error
-        return engine_fingerprint.UNKNOWN
 
 
 def unpack(
@@ -1553,7 +1521,7 @@ def unpack(
         raise
     keys = {str(row["key"]) for row in rows}
     on_disk = {path[len(PICTURES) + 1 : -len(".jpg")] for path in present if path.endswith(".jpg")}
-    live = _live_engine()
+    live = candidate_ledger.live_engine()
     record = {
         "schema": SCHEMA,
         "unpacked_at": label_store.now(),
@@ -1665,7 +1633,7 @@ def bench(
     try:
         for place, frame, mode in picks:
             out["locations"].append(
-                _bench_one(place, frame, mode, pool[:maps], scratch, world, ks=ks, log=log)
+                _bench_one(place, frame, mode, pool[:maps], scratch, ks=ks, log=log)
             )
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
@@ -1820,12 +1788,10 @@ def _bench_picks(world: dict, seed: int, kinds=BENCH_KINDS) -> list:
     return picks
 
 
-def _bench_one(place, frame, mode, maps, scratch: Path, world: dict, ks=BENCH_K, log=print) -> dict:
+def _bench_one(place, frame, mode, maps, scratch: Path, ks=BENCH_K, log=print) -> dict:
     """One location, one mode, `maps` maps, priced four ways."""
-    from fractal_wallpapers import engine
     from fractal_wallpapers.curation import colorize
 
-    del world, engine
     row = {
         "family": place["family"],
         "viewport": frame["viewport"],

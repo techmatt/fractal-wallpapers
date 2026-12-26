@@ -107,7 +107,7 @@ def _colours(count: int):
     return ["#8a8a8a"] + [ramp(0.12 + 0.78 * at / max(1, arms - 1)) for at in range(arms)]
 
 
-def _spread(held: dict, cells, rows, directory: Path, log) -> Path:
+def _spread(cells, rows, directory: Path, log) -> Path:
     """The control beside every arm, split into panels of [`PER_PANEL`] cells."""
     import matplotlib.pyplot as pyplot
 
@@ -148,7 +148,7 @@ def _spread(held: dict, cells, rows, directory: Path, log) -> Path:
     return where
 
 
-def _delta(held: dict, cells, rows, directory: Path, log) -> Path:
+def _delta(cells, rows, directory: Path, log) -> Path:
     """Each arm's membership minus the control's, ordered by the widest arm's fall."""
     import matplotlib.pyplot as pyplot
 
@@ -205,8 +205,8 @@ def draw(held: dict, directory: Path, log=print) -> list:
     cells = cells_of(held)
     rows = series(held, cells)
     return [
-        _spread(held, cells, rows, directory, log),
-        _delta(held, cells, rows, directory, log),
+        _spread(cells, rows, directory, log),
+        _delta(cells, rows, directory, log),
     ]
 
 

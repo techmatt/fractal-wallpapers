@@ -83,7 +83,7 @@ def _staging_store(parser) -> None:
 
 def curate_label_fate(args: argparse.Namespace) -> int:
     """What became of every wallpaper a person graded 4, one rung at a time."""
-    from fractal_wallpapers.curation import label_fate
+    from fractal_wallpapers.curation import label_fate, solve, tentative
 
     store = getattr(args, "store", None)
     doing = {
@@ -101,7 +101,13 @@ def curate_label_fate(args: argparse.Namespace) -> int:
     }[args.what]
     try:
         report = doing()
-    except (label_fate.FateRefused, OSError) as refusal:
+    except (
+        label_fate.FateRefused,
+        # A `--stamp` whose manifest or solve record is not on this box.
+        tentative.TentativeRefused,
+        solve.SolveRefused,
+        OSError,
+    ) as refusal:
         print(refusal)
         return 1
     if getattr(args, "out", None):

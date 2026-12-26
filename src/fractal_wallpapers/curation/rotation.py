@@ -696,7 +696,7 @@ def draws(key: str, seed: int, count: int = ROTATIONS) -> list[float]:
     return [round(rng.random(), 6) for _ in range(int(count))]
 
 
-def plan_of(sources: list, seed: int, known: set, count: int = ROTATIONS) -> tuple[list, dict]:
+def plan_of(sources: list, seed: int, count: int = ROTATIONS) -> tuple[list, dict]:
     """`(groups, shape)` — the pass's work, cut at the (location, mode) pair.
 
     One dump serves every rotation of every row under a pair, so the pair is the
@@ -705,12 +705,12 @@ def plan_of(sources: list, seed: int, known: set, count: int = ROTATIONS) -> tup
     store order: the prompt's ordering rule applies **within** the passing set,
     and taking the good rows of it first is exactly the selection being undone.
 
-    A rotation whose key the store already holds is dropped rather than rendered —
-    which on a continuous draw is all but unreachable, and is the same guard every
-    other leg here runs.
+    **Nothing is deduped here.** A rotation whose key the store already holds is
+    dropped by [`_resolve`], the first place a key exists, so the shape's
+    `already_in_ledger` is `None`.
     """
     order: dict = {}
-    shape = {"rows": 0, "rotations": 0, "already_in_ledger": 0, "held": 0}
+    shape = {"rows": 0, "rotations": 0, "already_in_ledger": None, "held": 0}
     for source in sources:
         shape["rows"] += 1
         shape["held"] += int(source.held_by is not None)
@@ -735,10 +735,6 @@ def plan_of(sources: list, seed: int, known: set, count: int = ROTATIONS) -> tup
     groups = list(order.values())
     shape["groups"] = len(groups)
     shape["rows_a_group"] = round(shape["rows"] / max(1, len(groups)), 3)
-    # The dedupe needs a resolved key and so lives in [`_resolve`], which is the
-    # first place one exists. `known` is taken here so the signature says what
-    # the plan is a plan against.
-    shape["already_in_ledger"] = None
     return groups, shape
 
 
@@ -1142,7 +1138,7 @@ def run(
     started = time.monotonic()
     began_at = label_store.now()
     world = population(bar, owed=bool(take_owed), log=log) if world is None else world
-    planned, shape = plan_of(world["sources"], seed, world["known"], rotations)
+    planned, shape = plan_of(world["sources"], seed, rotations)
     build = ledger.live_engine()
     artifact = hunt._artifact()
     maker = hunt.Maker(name, device=device, log=log, fields=fields_dir(name))

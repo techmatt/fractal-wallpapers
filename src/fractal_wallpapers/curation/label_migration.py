@@ -45,10 +45,10 @@ seed; nothing here acts on that intent.
 The candidate path spends `colorize.CURVE` and the plain palette recipe. **The
 corpora do not**: 6,420 of the 11,966 resolved rows carry palette knobs that path
 never produces and 868 read their field through `log`. So `colorize.render_row`
-grew a `curve` and a `palette` override, off by default, and this is its only
-caller. It also means the key-level overlap this leg measures is bounded above by
-the plain-recipe half of the corpora, which is a fact about the two stores rather
-than about the pool.
+grew a `curve` and a `palette` override, off by default. This was its first
+caller; the release path and every re-render pass them now. It also means
+the key-level overlap this leg measures is bounded above by the plain-recipe half
+of the corpora, which is a fact about the two stores rather than about the pool.
 
 ## The stages
 
@@ -1212,7 +1212,7 @@ def expressibility(derived: dict, cyclic=None, log=print) -> dict:
     # Read once and not per row. `palette_sets.cyclic` parses every tracked
     # colormap document on every call, so asking it inside the loop turns a second
     # of arithmetic into a quarter of an hour of JSON — the same mistake
-    # `_shared_field`'s `_CYCLIC` module global exists to avoid.
+    # `candidate_ledger.rerender`'s `_CYCLIC` module global exists to avoid.
     cyclic = colorize.cyclic() if cyclic is None else set(cyclic)
     by_class: dict = {}
     by_store: dict = {}
@@ -1294,11 +1294,10 @@ def _knob_shape(knob: str, held: dict) -> dict:
 def seat_expressibility(stamp: str, seats: list, ledger_rows: list, cyclic=None, log=print) -> dict:
     """Whether the recipes a recorded gallery seats are ones the candidate path makes.
 
-    It should be **all of them** — every seat is a candidate ledger row and every
-    ledger row was drawn by a leg that spends `colorize.CURVE` and the plain
-    palette. Asserting it rather than assuming it is the point: this is the control
-    on [`expressibility`], and a seat outside would mean a row reached the pool by
-    some path nobody has written down.
+    It should be **most of them**, and this is the control on [`expressibility`]. A
+    seat outside is a merged label recipe ([`merge`], since 2026-09-08) or a
+    varied-palette draw ([`curation.depth`], since 2026-09-11), both ordinary: see
+    [`colorize.is_candidate_path`].
     """
     from fractal_wallpapers.curation import colorize
 
@@ -1329,8 +1328,8 @@ def seat_expressibility(stamp: str, seats: list, ledger_rows: list, cyclic=None,
         "not_expressible": len(outside),
         "no_ledger_row": unknown,
         "the_ones_that_are_not": outside[:20],
-        "expected": "all of them — every seat is a ledger row and every ledger row was "
-        "drawn by a leg spending colorize.CURVE and the plain palette",
+        "expected": "most of them; a seat outside is a merged label recipe or a "
+        "varied-palette draw, both ordinary since 2026-09-08 and 2026-09-11",
     }
 
 
