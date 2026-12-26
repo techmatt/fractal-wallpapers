@@ -109,7 +109,7 @@ Matt's rulings for drawing a mode in a target picture's colours (`style fit`;
   publication, and the lane rules stay in `CLAUDE.md`.
 - **No copy of an item's report goes to Drive** (Matt, 2026-12-26; replaces 059's audit
   ruling of 2026-11-19 to keep one): conductor keeps the original, and its "Report written
-  to <path>" last line stands. A memory note that still asks for the copy is out of date.
+  to <path>" last line stands.
 
 ## The website and zoom videos
 
