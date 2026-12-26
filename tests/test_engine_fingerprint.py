@@ -402,6 +402,16 @@ def test_the_overlay_replaces_the_reading_and_says_what_it_was() -> None:
     assert out["k"]["partition"] == "mandelbrot"
 
 
+def test_an_amendment_another_head_read_never_replaces_the_standing_score() -> None:
+    """After a new location head re-scores the sidecar, the old head's readings are on
+    another scale."""
+    standing = {"k": {"key": "k", "p_ge4": 0.8, "head_sha256": "new"}}
+    old = amendment_row("k", "aaa", head_sha256="old")
+    assert amend.overlay(standing, {"k": old}) == standing
+    same = amend.overlay(standing, {"k": {**old, "head_sha256": "new"}})
+    assert same["k"]["p_ge4"] == 0.1
+
+
 def test_an_amendment_for_a_location_the_sidecar_does_not_hold_is_ignored() -> None:
     assert amend.overlay({}, {"k": amendment_row("k", "aaa")}) == {}
 

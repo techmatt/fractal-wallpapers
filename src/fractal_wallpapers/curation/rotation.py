@@ -2602,6 +2602,21 @@ def mine(
     return record
 
 
+def _held_since(removing: list, log=print) -> dict:
+    """`{recipe key: which protection}` for the rows a merge must leave alone today."""
+    wanted = {str(row["key"]) for row in removing}
+    held = protections(log=log)
+    out = {}
+    for row in candidate_ledger.stream():
+        key = str(row["key"])
+        holder = holder_of(row, held) if key in wanted else None
+        if holder is not None:
+            out[key] = holder
+    if out:
+        log(f"[rotation] {len(out):,} incumbent(s) protected since the run; each stays")
+    return out
+
+
 def merge(name: str, apply: bool = True, log=print) -> dict:
     """Put this pass's adoptions in the store, and take the rows they replace out.
 
@@ -2620,6 +2635,10 @@ def merge(name: str, apply: bool = True, log=print) -> dict:
     is why the door's own copy of that guard is not enough: the removal above runs
     first and is the irreversible half, so a swept pass caught only at the door
     would already have taken its 19 live rows out. See [`sweep.refuse_swept`].
+
+    **The protections are read again here**, because the run read them when it
+    started: an incumbent labelled or seated since then stays, and its rotation is
+    merged beside it, which is what a [`HELD`] verdict does.
     """
     from fractal_wallpapers.curation import hunt
     from fractal_wallpapers.curation.candidate_ledger import sweep
@@ -2635,14 +2654,16 @@ def merge(name: str, apply: bool = True, log=print) -> dict:
             f"nothing to merge. This pass writes both as it decides; two empty files mean "
             f"no row was decided."
         )
+    now_protected = _held_since(removing, log=log) if removing else {}
+    leaving = [str(row["key"]) for row in removing if str(row["key"]) not in now_protected]
     taken = (
         sweep.remove(
-            [str(row["key"]) for row in removing],
+            leaving,
             why=f"rotation/{name}",
             apply=apply,
             log=log,
         )
-        if removing
+        if leaving
         else None
     )
     written = candidate_ledger.merge(rows, scores, log=log) if rows and apply else None
@@ -2651,7 +2672,9 @@ def merge(name: str, apply: bool = True, log=print) -> dict:
         "name": name,
         "applied": bool(apply),
         "removed": taken,
-        "merged": len(rows),
+        "now_protected": now_protected,
+        "merged": len(rows) if apply else 0,
+        "would_merge": len(rows),
         "ledger": None if written is None else written["ledger"],
         "scores": None if written is None else written["scores"],
         "recorded": None if written is None else written["recorded"],
@@ -2663,9 +2686,10 @@ def merge(name: str, apply: bool = True, log=print) -> dict:
         merge_path(name).write_text(
             json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n"
         )
+    verbs = ("removed", "merged") if apply else ("would remove", "would merge")
     log(
-        f"[rotation] removed {0 if taken is None else taken['in_the_store']:,} row(s) and "
-        f"merged {len(rows):,}"
+        f"[rotation] {verbs[0]} {0 if taken is None else taken['in_the_store']:,} row(s) and "
+        f"{verbs[1]} {len(rows):,}"
     )
     return report
 

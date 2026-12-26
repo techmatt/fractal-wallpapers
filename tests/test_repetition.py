@@ -439,6 +439,24 @@ def test_a_score_row_with_no_columns_is_refused_rather_than_defaulted(tmp_path, 
 # --------------------------------------------------------------------------- #
 # The sweep has to be able to reach this leg's pictures.
 # --------------------------------------------------------------------------- #
+def test_the_store_answers_with_the_picture_of_every_tile_it_holds(monkeypatch) -> None:
+    """A repeat this leg never rendered has its picture nowhere else, and without it the
+    tile is drawn unlevelled and unread."""
+    rows = [
+        {"key": "c", "picture": "c.jpg"},
+        {"key": "r", "picture": "r.jpg"},
+        {"key": "other", "picture": "other.jpg"},
+    ]
+    monkeypatch.setattr(candidate_ledger, "stream", lambda: iter(rows))
+    pair = {"pair": "p0", "control": "c", "repeat": "r", "location": "here"}
+    gone = {"pair": "p1", "control": "c", "repeat": "pruned", "location": "there"}
+    kept, dropped, pictures = repetition._pairs_the_store_still_holds(
+        [pair, gone], log=lambda *_: None
+    )
+    assert (kept, dropped["pairs"]) == ([pair], 1)
+    assert pictures == {"c": "c.jpg", "r": "r.jpg"}
+
+
 def test_this_legs_subtree_is_one_the_orphan_sweep_walks() -> None:
     """A picture with no ledger row is garbage and there is a sweep for it —
     `curate candidate-ledger orphans` — and it looks at `<subtree>/<leg>/pictures`

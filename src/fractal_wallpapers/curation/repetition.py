@@ -152,7 +152,6 @@ SEQUENCE_NAME = "sequence.jsonl"
 DRAW_NAME = "draw.json"
 RECORD_NAME = "repetition.json"
 MERGE_NAME = "merge.json"
-PLAN_NAME = "plan.jsonl"
 SHEET_NAME = "sheet_plan.json"
 
 #: The tile counts a **cyclic** map is repeated at. Two and three: `cycles` is
@@ -225,10 +224,6 @@ def record_path(name: str) -> Path:
 
 def merge_path(name: str) -> Path:
     return repetition_dir(name) / MERGE_NAME
-
-
-def plan_path(name: str) -> Path:
-    return repetition_dir(name) / PLAN_NAME
 
 
 def sheet_plan_path(name: str) -> Path:
@@ -966,9 +961,9 @@ def merge(name: str, log=print) -> dict:
     its reason too — the ledger is rewritten whole on every upsert, so a merge per
     candidate is not a write.
 
-    **`gallery-grade score-pool` has to run after this.**
-    `pool_scores.jsonl` is a one-shot file, so a repeat merged and not scored
-    carries no `p_fine` — and `p_fine` is what the sheet is ordered in.
+    Run `gallery-grade score-pool` after this for the gallery's sake:
+    `pool_scores.jsonl` is a one-shot file, so a repeat merged and not scored has no
+    `p_fine` there. The sheet does not need it; [`fine_for`] reads its own tiles.
     """
     rows = hunt._read(rows_path(name))
     scores = hunt._read(scores_path(name))
@@ -1076,21 +1071,20 @@ def sheet_plan(name: str, device: str = "auto", log=print) -> dict:
     prefilling this page with it would put the wrong scale's number in the box a
     labeler corrects.
     """
+    from fractal_wallpapers.curation import pool_draw
     from fractal_wallpapers.models import gallery_grade_train as grade
 
     held = json.loads(draw_path(name).read_text(encoding="utf-8"))
-    pairs, dropped = _pairs_the_store_still_holds(held["pairs"], log=log)
+    pairs, dropped, pictures = _pairs_the_store_still_holds(held["pairs"], log=log)
     held = {**held, "pairs": pairs}
     coarse = repeat_readings(
         name,
         {entry["repeat"] for entry in held["pairs"] if entry.get("repeat")},
         log=log,
     )
-    # Every tile's own candidate picture: the control's off the draw, the repeat's
-    # off this leg's rows. The pool's bar-gated column is read too and the head's
-    # own reading wins where both exist — see [`fine_for`].
-    pictures = {entry["control"]: entry.get("control_picture") for entry in held["pairs"]}
-    pictures.update({str(row["key"]): row.get("picture") for row in hunt._read(rows_path(name))})
+    # `pictures` is every tile's own candidate picture off its ledger row, a repeat this
+    # leg never rendered included. The pool's bar-gated column is read too and the
+    # head's own reading wins where both exist — see [`fine_for`].
     fine = _fine_column(grade, log=log) | fine_for(pictures, device=device, log=log)
     by_head: dict = {}
     missing_fine = {"control": 0, "repeat": 0}
@@ -1120,7 +1114,10 @@ def sheet_plan(name: str, device: str = "auto", log=print) -> dict:
                     "curve": recipe["curve"],
                     "colormap": entry["colormap"],
                     "recipe": _palette_at(recipe["palette"], cycles),
-                    "leveled": _leveled_for(which, entry),
+                    # Each tile's own curve: without it a rebuild renders another
+                    # picture under the same identity (`curation/LEGS.md`'s *`curate
+                    # pool-draw`*).
+                    "leveled": pool_draw.leveled_dir(pictures.get(str(key))),
                     "order_score": reading["p_fine"],
                     "facts": [
                         CARD.format(
@@ -1183,8 +1180,9 @@ def sheet_plan(name: str, device: str = "auto", log=print) -> dict:
     return report
 
 
-def _pairs_the_store_still_holds(pairs: list, log=print) -> tuple[list, dict]:
-    """The pairs both of whose tiles are ledger rows, and what was dropped.
+def _pairs_the_store_still_holds(pairs: list, log=print) -> tuple[list, dict, dict]:
+    """The pairs both of whose tiles are ledger rows, what was dropped, and
+    `{key: picture}` for the tiles that are there.
 
     One streaming pass. A repeat can be merged and pruned in the same act — the
     door upserts and then applies the retention rule — so *this leg made it* is
@@ -1193,7 +1191,11 @@ def _pairs_the_store_still_holds(pairs: list, log=print) -> tuple[list, dict]:
     """
     wanted = {str(entry["control"]) for entry in pairs}
     wanted |= {str(entry["repeat"]) for entry in pairs if entry.get("repeat")}
-    present = {str(row["key"]) for row in candidate_ledger.stream() if str(row["key"]) in wanted}
+    present = {
+        str(row["key"]): row.get("picture")
+        for row in candidate_ledger.stream()
+        if str(row["key"]) in wanted
+    }
     kept, lost = [], []
     for entry in pairs:
         absent = [
@@ -1218,7 +1220,7 @@ def _pairs_the_store_still_holds(pairs: list, log=print) -> tuple[list, dict]:
             f"[repetition] {len(lost):,} pair(s) dropped: the store no longer holds both "
             f"tiles ({', '.join(one['pair'] for one in lost)})"
         )
-    return kept, dropped
+    return kept, dropped, present
 
 
 def _reading_of(key: str, entry: dict, which: str, fine: dict, coarse: dict) -> dict:
@@ -1302,22 +1304,6 @@ def _palette_at(palette: dict, cycles: float) -> dict:
     return {**dict(palette), "cycles": float(cycles)}
 
 
-def _leveled_for(which: str, entry: dict) -> str | None:
-    """The `<stem>.leveled/` beside a tile's own candidate picture, where one exists.
-
-    Only the control's picture path is on the draw record; a repeat's is on this
-    leg's own rows and is resolved by the caller that has them. Without it a
-    rebuild renders a different picture under the same identity and nothing
-    notices — `curation/LEGS.md`'s *`curate pool-draw`* is where that is written
-    down.
-    """
-    from fractal_wallpapers.curation import pool_draw
-
-    if which != "control":
-        return None
-    return pool_draw.leveled_dir(entry.get("control_picture"))
-
-
 def read(name: str) -> dict:
     """One finished batch's record, read back. Raises if the leg never wrote one."""
     path = record_path(name)
@@ -1336,7 +1322,6 @@ __all__ = [
     "FOLDED_RUNGS",
     "FOLDED_SHARE",
     "MERGE_NAME",
-    "PLAN_NAME",
     "RECORD_NAME",
     "ROWS_NAME",
     "SCHEMA",
@@ -1356,7 +1341,6 @@ __all__ = [
     "merge_path",
     "pictures_dir",
     "plan_of",
-    "plan_path",
     "population",
     "read",
     "record_path",

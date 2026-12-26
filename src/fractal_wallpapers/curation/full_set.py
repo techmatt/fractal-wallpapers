@@ -1,6 +1,6 @@
 """The full set: every picture the Gallery tab shows, at 2560x1440 ss3, as JPEG.
 
-The population is the kept records — [`tentative.kept`], the twenty-one the
+The population is the published records — [`tentative.published`], the twenty-one the
 explorer's Gallery tab reads — and a picture is one **recipe key**, not one seat:
 eleven thousand seats name 6,299 distinct recipes, and a recipe seated by five
 collections is drawn once. [`MEMBERSHIP_NAME`] is what says which collections seat
@@ -51,7 +51,7 @@ inherit, so they go with it, and whatever they had half made is only under
 ## Order
 
 The general n=1000 seats first, then the general n=2000, then the collections in
-the keep list's order, each record in seat order — so a partial run is already
+the published list's order, each record in seat order — so a partial run is already
 the general gallery, whole, before it is anything else.
 """
 
@@ -61,7 +61,7 @@ import json
 import os
 import shutil
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from fractal_wallpapers.curation import release
@@ -257,7 +257,6 @@ class PauseGate:
     flag: Path
     deadline: float
     paused: bool = False
-    seen: list[float] = field(default_factory=list)
 
     def may_start(self):
         if self.flag.exists():
@@ -269,8 +268,7 @@ class PauseGate:
         return self.deadline
 
     def observe(self, seconds: float, ok: bool = True, expired: bool = False) -> None:
-        if ok and not expired:
-            self.seen.append(float(seconds))
+        """[`release.run_pass`] reports each row here; nothing is kept."""
 
 
 # --------------------------------------------------------------------------- #
@@ -329,7 +327,7 @@ def finish(png: Path, out: Path, link: str | None) -> int:
 # The driver.
 # --------------------------------------------------------------------------- #
 def run(out: Path, workers: int = release.DEFAULT_WORKERS, log=print) -> dict:
-    """Render every kept seat not yet in `out`, then retry the failures once.
+    """Render every published seat not yet in `out`, then retry the failures once.
 
     Refuses while [`PAUSE_NAME`] exists, and raises [`DriverRunning`] while
     another driver holds `out`.
@@ -476,9 +474,16 @@ def status(out: Path, window: float = 3600.0) -> dict:
     on_disk = len(done(out))
     progress = read_jsonl(out / PROGRESS_NAME)
     stamped = [time.mktime(time.strptime(row["at"][:19], "%Y-%m-%dT%H:%M:%S")) for row in progress]
-    recent = [at for at in stamped if at >= time.time() - window]
-    # Over the window, or over the run's age where the run is younger than it.
-    span = min(window, time.time() - min(stamped)) if stamped else 0.0
+    driver = running(out)
+    clock = time.time()
+    # Over the window, or since the driver started (its pid file's time) where that is
+    # sooner: a pause before a resume is not the rate of either run.
+    began = min(stamped, default=clock)
+    if driver is not None:
+        began = (out / PID_NAME).stat().st_mtime
+    since = max(clock - window, began)
+    recent = [at for at in stamped if at >= since]
+    span = clock - since
     rate = len(recent) / (span / 3600.0) if recent and span > 0 else None
     left = None if total is None else max(0, total - on_disk)
     finish_at = None
@@ -493,7 +498,7 @@ def status(out: Path, window: float = 3600.0) -> dict:
         "total": total,
         "per_hour": None if rate is None else round(rate, 1),
         "projected_finish": finish_at,
-        "driver": running(out),
+        "driver": driver,
         "paused": (out / PAUSE_NAME).exists(),
         "failures_logged": len(read_jsonl(out / FAILURES_NAME)),
     }

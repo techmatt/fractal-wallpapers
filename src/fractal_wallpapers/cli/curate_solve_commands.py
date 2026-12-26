@@ -2217,9 +2217,9 @@ def add_steps(steps) -> None:
 
     full_set = steps.add_parser(
         "full-set",
-        help="every kept seat at 2560x1440 ss3 as JPEG q95 4:4:4: the resumable driver",
+        help="every published seat at 2560x1440 ss3 as JPEG q95 4:4:4: the resumable driver",
         description=(
-            "Renders every distinct recipe the kept records seat — the Gallery tab's pictures — "
+            "Renders every distinct recipe the published records seat (the Gallery tab's pictures) "
             "into one directory as <key>.jpg, general first, then general n=2000, then the "
             "collections. A <key>.jpg on disk is done; relaunching resumes. `pause` asks the "
             "driver to finish the rows in flight and exit; `pause --now` kills it and its own "

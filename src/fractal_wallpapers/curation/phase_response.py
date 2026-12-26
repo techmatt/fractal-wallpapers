@@ -154,11 +154,6 @@ PANEL_RUN = "gallery3"
 #: has to know it is there.
 SHALLOW_SHARE = 0.5
 
-#: One place per partition. A panel of four places at one partition would measure
-#: one family's field four times, and what the spread within a mode has to be read
-#: across is *places that are not alike*.
-ONE_PER_PARTITION = True
-
 #: The default panel: **two places and two maps**, which with [`PHASES`] is four
 #: tiers over seventy-six cells and a few minutes of wall.
 #:
@@ -265,7 +260,8 @@ def places(count: int = DEFAULT_PLACES, seed: int = DEFAULT_SEED) -> list[dict]:
     out: list[dict] = []
     taken: set[str] = set()
     for place in order:
-        if ONE_PER_PARTITION and place["partition"] in taken:
+        # One place a partition: four at one would measure one family's field four times.
+        if place["partition"] in taken:
             continue
         taken.add(place["partition"])
         out.append(place)

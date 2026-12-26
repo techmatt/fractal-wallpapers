@@ -241,7 +241,7 @@ exactly ships with none and a reason in `info["link_refused"]`. Pixels never mov
 
 ## The full set: every Gallery picture at 2560x1440 ss3
 
-`full_set` renders each recipe the kept records seat to `<key>.jpg` at `REGIME`, JPEG q95
+`full_set` renders each recipe the published records seat to `<key>.jpg` at `REGIME`, JPEG q95
 4:4:4, with the borrowed levelling curve; `REGIME` is the one spelling of full size.
 `DEADLINE` is an hour, a retry two.
 

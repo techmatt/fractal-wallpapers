@@ -218,7 +218,7 @@ def read(path: Path | None = None) -> list[dict]:
 
 
 def by_recipe(rows=None, column: str = COLUMN) -> dict:
-    """`{recipe key: reading}` for one column, refusing a mixed read.
+    """`{recipe key: reading}` for one column, rows of any other left out.
 
     Named for [`candidate_ledger.scores_by_recipe`]'s reason: a store that came
     to hold two cell sizes would otherwise flatten last-row-wins into one
@@ -302,8 +302,8 @@ def sweep(
 
     Incremental by construction: a store already swept costs one read of the
     sidecar and no decodes at all. `recompute` re-reads everything, which is what
-    a moved constant would need — and a moved constant is a different [`COLUMN`],
-    so it would land beside this one rather than over it.
+    a moved constant would need. [`write`] keys on the recipe alone, so the new
+    readings replace the old ones, whatever [`COLUMN`] they are of.
 
     `stale` names keys to treat as absent, which is the **picture** moving rather
     than the constant. This sidecar's incremental rule is *key present, reading
@@ -318,7 +318,8 @@ def sweep(
     started = time.time()
     held = {} if recompute else by_recipe()
     if stale:
-        held = {key: value for key, value in held.items() if key not in set(stale)}
+        stale = set(stale)
+        held = {key: value for key, value in held.items() if key not in stale}
     wanted = missing(candidates, held=held)
     already = sum(1 for candidate in candidates if str(candidate.key) in held)
     nameless = len(candidates) - already - len(wanted)

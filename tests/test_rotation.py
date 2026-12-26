@@ -1267,6 +1267,38 @@ def test_the_fine_head_refuses_by_name_when_the_run_checkpoints_are_absent(monke
         rotation.score_fine([tmp_path / "a.jpg"])
 
 
+def test_a_merge_leaves_an_incumbent_protected_since_the_run(monkeypatch, tmp_path):
+    """The run read the protections when it started; a label cast since then holds."""
+    from fractal_wallpapers.curation import candidate_ledger
+    from fractal_wallpapers.curation.candidate_ledger import sweep
+
+    (tmp_path / "removed.jsonl").write_text(
+        '{"key": "labelled"}\n{"key": "free"}\n', encoding="utf-8", newline="\n"
+    )
+    monkeypatch.setattr(rotation, "removed_path", lambda _name: tmp_path / "removed.jsonl")
+    monkeypatch.setattr(rotation, "rows_path", lambda _name: tmp_path / "rows.jsonl")
+    monkeypatch.setattr(rotation, "scores_path", lambda _name: tmp_path / "scores.jsonl")
+    monkeypatch.setattr(rotation, "merge_path", lambda _name: tmp_path / "merge.json")
+    monkeypatch.setattr(rotation, "protections", lambda log: {})
+    monkeypatch.setattr(
+        rotation, "holder_of", lambda row, _held: "labeled" if row["key"] == "labelled" else None
+    )
+    monkeypatch.setattr(
+        candidate_ledger, "stream", lambda: iter([{"key": "labelled"}, {"key": "free"}])
+    )
+    monkeypatch.setattr(sweep, "refuse_swept", lambda _dirs: None)
+    asked = []
+
+    def remove(keys, **_rest):
+        asked.append(keys)
+        return {"in_the_store": len(keys)}
+
+    monkeypatch.setattr(sweep, "remove", remove)
+    report = rotation.merge("one", log=lambda *_: None)
+    assert asked == [["free"]]
+    assert report["now_protected"] == {"labelled": "labeled"}
+
+
 def rotate_mine(*typed):
     """`curate rotate mine` through the shipped parser and its own handler."""
     from fractal_wallpapers import cli

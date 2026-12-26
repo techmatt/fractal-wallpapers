@@ -201,8 +201,7 @@ def labeled_places(log=print) -> tuple[set, set]:
     three and a prune must honour every verdict cast on it — and that is the right
     answer to *what may be deleted* and the wrong one to *what is fresh*: a
     gallery grade is a verdict about how good a picture is given the gate, cast on
-    a scale this sitting is not on. The wider count is reported beside this one on
-    the record so the choice is readable rather than silent.
+    a scale this sitting is not on.
 
     Both halves come back because the two exclusions are different: the render key
     is the row the prompt names, and the location is what the *verdict* keys on
@@ -337,7 +336,7 @@ def population(bar: float | None = None, log=print) -> dict:
         "baselines": baselines,
         "labeled_render_keys": len(labeled_keys),
         "labeled_locations": len(labeled_locations),
-        "locations_labeled_elsewhere": len(_keyed_locations(baselines, labeled_locations)),
+        "labeled_location_keys": labeled_locations,
         "judge_artifact": candidate_ledger.live_artifact(),
         "seconds": round(time.monotonic() - started, 2),
     }
@@ -616,7 +615,9 @@ def run(
             "baselines": len(world["baselines"]),
             "labeled_render_keys": world["labeled_render_keys"],
             "labeled_locations": world["labeled_locations"],
-            "drawn_places_labeled_under_another_colouring": world["locations_labeled_elsewhere"],
+            "drawn_places_labeled_under_another_colouring": len(
+                _keyed_locations(drawn, world["labeled_location_keys"])
+            ),
             "judge_artifact": world["judge_artifact"],
             "read_seconds": world["seconds"],
         },

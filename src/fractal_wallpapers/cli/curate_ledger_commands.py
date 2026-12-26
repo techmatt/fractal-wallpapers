@@ -818,8 +818,8 @@ def add_steps(steps) -> None:
     redrawing.add_argument(
         "--no-resume",
         action="store_true",
-        help="re-read locations this engine build has already amended. Off by default, "
-        "which is what makes an interrupted refresh cheap to finish",
+        help="re-read locations this engine build has already amended. Off by default. "
+        "An interrupted refresh amended nothing; its drawn views are reused either way",
     )
     device_flag(redrawing)
     redrawing.set_defaults(handler=curate_redraw)

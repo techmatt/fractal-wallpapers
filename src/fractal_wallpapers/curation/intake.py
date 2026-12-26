@@ -647,6 +647,12 @@ def score(
             "scored": 0,
             "complete": backlog == 0,
         }
+    if not rows and bound:
+        raise IntakeError(
+            f"none of the {bound:,} gate survivors in the bound walk ledgers is left to "
+            "score: the key file names none of them, or --limit left none. Check "
+            "--ledger or --harvest against the key file."
+        )
     if not rows:
         raise IntakeError(
             "no walk ledger holds a single gate-surviving candidate, so there is no supply to "

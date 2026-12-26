@@ -132,6 +132,12 @@ def append(minted: list[dict], where: Path | None = None) -> Path:
     return where
 
 
+def same_head(amendment: dict, row: dict) -> bool:
+    """Whether one head read both. A side that names no head is taken at its word."""
+    read_by, stands_on = amendment.get("head_sha256"), row.get("head_sha256")
+    return not read_by or not stands_on or read_by == stands_on
+
+
 def overlay(scores: dict, amendments: dict | None = None) -> dict:
     """`scores` with every amended location's reading replacing the sidecar's.
 
@@ -140,6 +146,9 @@ def overlay(scores: dict, amendments: dict | None = None) -> dict:
     what it was. Same shape in and out: every reader of a seating score already
     reads a sidecar row, and an amendment that came back as a different kind of
     object would be an amendment each of them had to learn about.
+
+    **An amendment read by another head is left out** ([`same_head`]): after a new
+    location head re-scores the sidecar, the old head's readings are on another scale.
     """
     amendments = read() if amendments is None else amendments
     if not amendments:
@@ -147,7 +156,7 @@ def overlay(scores: dict, amendments: dict | None = None) -> dict:
     out = dict(scores)
     for key, amendment in amendments.items():
         was = out.get(key)
-        if was is None:
+        if was is None or not same_head(amendment, was):
             continue
         fresh = dict(was)
         for name in ("p_ge2", "p_ge3", "p_ge4"):
@@ -220,9 +229,10 @@ def refresh(
     guess. A render at this regime is about thirty milliseconds.
 
     Idempotent and resumable. A second call over an unchanged supply through an
-    unchanged engine finds every row current and writes nothing; an interrupted
-    call has appended exactly the rows it finished, and `resume` is what makes
-    those rows a reason to skip rather than work to repeat.
+    unchanged engine finds every row current and writes nothing. The rows are appended
+    once, after the last render and the scoring pass, so an interrupted call
+    leaves no row: what it leaves is its stamped views, which are not drawn again.
+    `resume` skips what an earlier, finished call amended.
     """
     from fractal_wallpapers.curation import floors, intake
     from fractal_wallpapers.models import scoring, ship, train
@@ -241,7 +251,12 @@ def refresh(
     directory.mkdir(parents=True, exist_ok=True)
     build = engine_fingerprint.current()
     marks = engine_fingerprint.stamps(directory, build)
-    already = read(build) if resume else {}
+    amended = read(build) if resume else {}
+    already = {
+        row["key"]: amended[row["key"]]
+        for row in standing
+        if row["key"] in amended and same_head(amended[row["key"]], row)
+    }
     log(f"[amend] engine {build}; {len(standing):,} standing score(s), {len(already):,} amended")
 
     stale: list[tuple[dict, str, str]] = []

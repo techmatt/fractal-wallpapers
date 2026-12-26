@@ -254,9 +254,9 @@ def candidates(log=print) -> list[dict]:
     """The pool rows a panel may be drawn from, one per location x mode, stratified.
 
     Seeded, and spread by construction rather than by luck: the draw walks each
-    probeable mode in turn and prefers partitions it has not taken from yet, so a
-    mode the pool happens to hold six hundred rows of does not arrive as six
-    hundred rows of one family.
+    probeable mode in turn and takes one row a partition, so a mode the pool happens
+    to hold six hundred rows of does not arrive as six hundred rows of one family —
+    and a mode in fewer partitions than its share comes back short.
     """
     modes = set(probeable_modes())
     seen: set[tuple] = set()
@@ -283,7 +283,7 @@ def candidates(log=print) -> list[dict]:
         partitions: set[str] = set()
         for row in by_mode[mode]:
             partition = row["location"].get("partition")
-            if partition in partitions and len(partitions) < per_mode:
+            if partition in partitions:
                 continue
             partitions.add(partition)
             taken.append(row)
@@ -639,16 +639,6 @@ def counts(best: dict[str, dict[str, float]], maps=None) -> dict:
     return {"maps": len(population), "swatches": table}
 
 
-def carriers(best: dict[str, dict[str, float]], maps, swatch: str, threshold: float) -> list[tuple]:
-    """Which of these maps reach a swatch, best first. The names behind a count."""
-    found = [
-        (colormap, round(best.get(colormap, {}).get(swatch, 0.0), 4))
-        for colormap in maps
-        if best.get(colormap, {}).get(swatch, 0.0) >= threshold
-    ]
-    return sorted(found, key=lambda entry: -entry[1])
-
-
 def false_capabilities(rows: list[dict]) -> list[dict]:
     """Every (map, swatch) reached only with the fold off — never under production.
 
@@ -799,11 +789,7 @@ def thinnest(readout: dict, count: int = 4, threshold: float = 0.10) -> list[str
     lowest threshold, so a swatch nothing reaches at 10% but many touch at 5% sorts
     behind one that is thin all the way down.
     """
-    key = f"at_{int(threshold * 100)}pct"
-    lowest = f"at_{int(THRESHOLDS[0] * 100)}pct"
-    table = readout["capability"]["all"]["swatches"]
-    ordered = sorted(table.items(), key=lambda item: (item[1][key], item[1][lowest], item[0]))
-    return [swatch for swatch, _ in ordered[:count]]
+    return scarcity_order(readout, threshold)[:count]
 
 
 # --------------------------------------------------------------------------- #
@@ -887,9 +873,6 @@ def contact_sheet(readout: dict, rows: list[dict], directory: Path, log=print) -
     """
     import html
 
-    from fractal_wallpapers import engine, paths
-    from fractal_wallpapers.labeling import finished
-
     directory = Path(directory)
     tiles = directory / "tiles"
     tiles.mkdir(parents=True, exist_ok=True)
@@ -928,19 +911,8 @@ def contact_sheet(readout: dict, rows: list[dict], directory: Path, log=print) -
                 out.append(f"<td class='miss'>{label}<br>nothing on the panel</td>")
                 continue
             cell = by_cell[row["cell"]]
-            name = f"{swatch}_{int(threshold * 100)}_{row['cell']}_{row['colormap']}.jpg"
-            name = "".join(char if char.isalnum() or char in "._-" else "-" for char in name)
-            engine.recolor(
-                {
-                    "schema": 1,
-                    "field": str(fields_dir() / cell["field"]),
-                    "colormap": row["colormap"],
-                    "colormap_dir": str(paths.colormap_dir()),
-                    "palette": finished.recipe(mirror=row["mirror"]),
-                    "output": str(tiles / name),
-                }
-            )
-            made += 1
+            name = _tile_name(swatch, threshold, row)
+            made += int(_make_tile(row, cell, tiles / name))
             share = row["shares"][swatch]
             out.append(
                 f"<td><img src='tiles/{html.escape(name)}' alt=''>"
@@ -1194,7 +1166,6 @@ __all__ = [
     "build_panel",
     "by_swatch_sheet",
     "candidates",
-    "carriers",
     "cell_id",
     "choose",
     "contact_sheet",

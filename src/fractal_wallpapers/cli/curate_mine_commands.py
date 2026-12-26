@@ -20,7 +20,6 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import NamedTuple
 
 from fractal_wallpapers import jsonl
 from fractal_wallpapers.cli.common import (
@@ -30,18 +29,6 @@ from fractal_wallpapers.cli.common import (
     resolve_output,
 )
 from fractal_wallpapers.curation import repetition as repetition_module
-
-
-class _PictureOf(NamedTuple):
-    """The two fields `flatness.missing` reads, for a population that is not a pool.
-
-    `--all` sweeps every ledger row with a picture rather than the pool, and a
-    ledger row is not a [`solve.Candidate`] — it has no score, and rows a person
-    rejected have no place in a pool and are still pictures the fit needs read.
-    """
-
-    key: str
-    picture: str
 
 
 def curate_flatness(args: argparse.Namespace) -> int:
@@ -65,11 +52,8 @@ def curate_flatness(args: argparse.Namespace) -> int:
 
         rows = candidate_ledger.read()
         present = candidate_ledger.present_pictures(rows)
-        candidates = [
-            _PictureOf(str(row["key"]), str(row["picture"]))
-            for row in rows
-            if row.get("picture") and str(row["key"]) in present
-        ]
+        # Rows a person rejected included: no pool holds them, and the fit reads them.
+        candidates = flatness.of_rows(row for row in rows if str(row["key"]) in present)
         print(f"[flatness] every ledger row with a picture on disk: {len(candidates):,}")
     else:
         # `solve.pool` and not `headroom.population` — see `curate solve record`.
@@ -439,6 +423,12 @@ def curate_phase_response(args):
     # palette pass reached a picture it cannot reach, and then no row above is a
     # reading of the axis. Reported and then refused, so nothing downstream takes
     # the table as sound.
+    if not checked["cells"]:
+        print(
+            "\nCONTROL NOT RUN: no direct-trap cell was measured, because the roster names "
+            "no direct trap or the budget ended before one. The table above is unchecked."
+        )
+        return 1
     if not checked["passed"]:
         print(
             f"\nCONTROL FAILED: {checked['identical']} of {checked['cells']} direct-trap cells "
