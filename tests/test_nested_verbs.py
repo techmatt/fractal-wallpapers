@@ -1124,13 +1124,13 @@ def test_a_family_collection_takes_the_default_floor_rule_and_a_mode_one_takes_n
     free to move without this test being repointed.
     """
     from fractal_wallpapers import cli
-    from fractal_wallpapers.curation import solve, targets
+    from fractal_wallpapers.curation import solve
 
-    family = cli.collection_pass("magenta", targets.seats_for("magenta"))
+    family = cli.collection_pass("magenta")
     assert family["floor"] is None, "a family pass asks for the default per-mode rule"
     assert family["theme"] == "magenta"
 
-    mode = cli.collection_pass("stripe", targets.seats_for("stripe"))
+    mode = cli.collection_pass("stripe")
     assert mode["floor"] == 0, "a single-mode population clears the per-mode floors"
     assert mode["theme"] is None
 
@@ -1138,6 +1138,17 @@ def test_a_family_collection_takes_the_default_floor_rule_and_a_mode_one_takes_n
     # defaults to — so the two paths now differ, deliberately, and a change that
     # collapsed them again would land here.
     assert cli.themed_demands("dark_vivid_magenta", 400)[1] == solve.mode_floor(400)
+
+
+def test_a_mode_ceiling_typed_beside_a_mode_collection_is_kept() -> None:
+    """A mode collection clears the shipped ceilings only where the flag is unsaid."""
+    from fractal_wallpapers import cli
+
+    shape = cli.collection_pass("threads")
+    assert cli.pass_mode_ceilings(shape, None) == {}
+    named = cli.pass_mode_ceilings(shape, [None, ("threads", 0.5)])
+    assert named == {"threads": 0.5}
+    assert cli.pass_mode_ceilings({}, None) == cli.mode_ceilings_named(None)
 
 
 def test_a_misspelt_themed_cell_is_refused_at_the_parser_on_both_verbs() -> None:

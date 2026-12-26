@@ -760,6 +760,8 @@ def test_a_page_is_twenty_five_pictures(tmp_path, store, stub_renders) -> None:
     assert manifest["deck"]["page_size"] == 10
     page = (tmp_path / "kit" / votes.PAGE_NAME).read_text(encoding="utf-8")
     assert "const PER_PAGE = 10;" in page
+    told = (tmp_path / "kit" / votes.READ_ME).read_text(encoding="utf-8")
+    assert "A page is 10\npictures" in told
 
 
 # --------------------------------------------------------------------------- #

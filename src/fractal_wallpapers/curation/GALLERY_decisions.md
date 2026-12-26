@@ -728,9 +728,9 @@ curate solve run --n 150 [--release-regime WxHssN] [--workers 3]
 ```
 
 `solve.DEFAULT_KEY` and `solve.DEFAULT_GROUP_CAP` are the two constants, and
-`solve.ranking_for` is the one place a pass pays for its key — it reads the
-flatness sidecar and the location scores, once per pool. `seat(order=...)` overrides
-it, which is what a sweep seating one pool four ways passes.
+`solve.ranking_for` is the one place a pass pays for its key — it reads the flatness
+sidecar and the location scores, once per pool. `solve.solve(order=...)` overrides it,
+which is what a sweep seating one pool four ways passes.
 
 ### A record is discarded by default — 2026-09-13
 

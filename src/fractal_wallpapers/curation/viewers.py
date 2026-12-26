@@ -11,11 +11,11 @@ rendered — and `<viewer>/all.html` beside them, a plain table linking each one
 
 ## A label is read off the record, never typed
 
-A record says which gallery it is through its solve name, and that is the name the
-website's collection panel already reads: `targets_<collection>_n<seats>_<stamp>`
-for a collection (`curation/targets.py`'s *Recording a collection the site will
-read*). **A set recorded under one name stem reads `<stem>_<collection>`** and is
-matched second — the twenty `final139_*` records of 2026-09-21 are spelled that
+A record says which gallery it is through its solve name (`curation/targets.py`'s
+*Recording a collection the site will read*). Records before 2026-09-21 carry the
+older collection spelling, `targets_<collection>_n<seats>_<stamp>`, matched first.
+**A set recorded under one name stem reads `<stem>_<collection>`** and is matched
+second — the twenty `final139_*` records, which the website reads, are spelled that
 way, and a mode collection's name is nowhere else in its record: a family pass
 carries the family on `config.theme` and a mode pass carries `null`. Anything
 else is a general pass — the whole pool, no `--collection` — and
@@ -46,14 +46,14 @@ from fractal_wallpapers.curation import targets, tentative
 #: The index page's file name, beside the per-gallery directories.
 INDEX_NAME = "all.html"
 
-#: A collection record's solve name — the spelling `builder seats` requires.
+#: The older collection spelling, which records before 2026-09-21 carry.
 _COLLECTION_NAME = re.compile(r"^targets_(?P<collection>.+)_n(?P<seats>\d+)_")
 
 #: The other spelling: a stem and the collection, `<stem>_<collection>`. A set
 #: recorded under one name stem is named that way — the twenty `final139_*`
 #: records of 2026-09-21 are — and a mode collection carries its name nowhere
 #: else, the manifest's `config.theme` being the family for a family pass and
-#: `null` for a mode one. Read second, so a name the site's spelling matches
+#: `null` for a mode one. Read second, so a name the older spelling matches
 #: still resolves through that one.
 _STEM_AND_COLLECTION = re.compile(r"^(?P<stem>[^_]+)_(?P<collection>.+)$")
 

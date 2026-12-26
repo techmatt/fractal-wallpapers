@@ -298,10 +298,10 @@ STRANGE_RELEASE_BAR = Restatement(
 #: midpoint of a probability scale and answers "would this head call the picture a
 #: wallpaper", where this answers "above what score does this head stop disagreeing
 #: with the people who judged it". Those are different questions and they have
-#: different answers — 0.50 against 0.620.
+#: different answers — 0.50 against 0.780.
 #:
 #: **On the 0.005 grid, which is now the only grid** (Matt's ruling, 2026-08-22).
-#: The fit below crossed at 0.535952 and the declared height is that crossing
+#: The fit below crossed at 0.779545 and the declared height is that crossing
 #: rounded up on 0.005; the strange bar beside it reads the same grid. Rounding at
 #: three places, which this height carried for a day under the retired fit, is not
 #: a grid two floors can be compared on.
@@ -351,13 +351,13 @@ SMOOTH_RELEASE_FLOOR = Restatement(
 #: [`SMOOTH_RELEASE_FLOOR`] is deliberately not in here. A measured height and an
 #: acting one are different things, and this mapping is the single place that
 #: answers whether a head gates.
+ACTING_RELEASE_BARS = {"strange_render": STRANGE_RELEASE_BAR}
+
 #: THE head every cut in this module is a point on. One judge answers for both
 #: kinds since 2026-08-23, so the kind a floor is *for* and the head a floor is
 #: *on* are different names and both are needed: `MEASURED_RELEASE_FLOORS` is
 #: keyed by kind, and every stamp on this page is this head's.
 SCORING_HEAD = "render"
-
-ACTING_RELEASE_BARS = {"strange_render": STRANGE_RELEASE_BAR}
 
 #: Every release floor that has been **measured**, acting or not. The fit that
 #: produced each one is `head floor --head <kind>`, and the record it wrote is

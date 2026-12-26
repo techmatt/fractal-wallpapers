@@ -575,7 +575,7 @@ def test_a_check_re_derives_the_pixels_the_row_shipped_and_not_todays_default() 
 
     shipped = {**row, "release_geometry": {"resolution": [1280, 720], "supersample": 2}}
     assert checks.regime_of_row(shipped).spelled == "1280x720ss2"
-    task = checks.tasks_of("gallery4", [shipped], Path("out"))[0]
+    task = checks.tasks_of([shipped], Path("out"))[0]
     assert task.geometry == {"resolution": [1280, 720], "supersample": 2, "maxiter": 900}
 
 

@@ -1,15 +1,11 @@
 //! `band_autolevel/v1`, as the stops surgery it is.
 //!
-//! **Two copies of this file exist, on purpose and for now.** This one is the
-//! engine's; the other is `explorer/engine-wasm/src/level.rs` in the
-//! `fractal-website` checkout, which this was copied from. That repository is the
-//! busy one, so it keeps its copy until a later website prompt switches engine-wasm
-//! to import this module and deletes its own. Until then an edit here is an edit
-//! there, and `the_port_is_the_operator` and `the_derivation_is_the_operator` at the
-//! foot of this file read that crate's fixtures, read-only, to hold the two to the
-//! same answers. What differs between them is below the band constants: this copy
-//! reads the band out of the tracked `data/coloring/levels_band.json` at compile
-//! time, where that one transcribed it.
+//! **This is the only copy.** `explorer/engine-wasm` in the `fractal-website` checkout
+//! imports it, so an edit here reaches the site at its next rebake.
+//! `the_port_is_the_operator` and `the_derivation_is_the_operator` at the foot of this
+//! file read that crate's fixtures, read-only, to hold this port to the operator's
+//! answers. The band is read out of the tracked `data/coloring/levels_band.json` at
+//! compile time.
 //!
 //! **The operator is not a second operator.** In this repository it is Python —
 //! `coloring/autolevel.py` — and it works in two halves that are worth keeping
@@ -476,7 +472,7 @@ struct Band {
 /// than through `serde_json`'s float reader, which without `float_roundtrip` may land a
 /// seventeen-digit double one unit of last place away — and a band one ulp off is a
 /// curve that is not the operator's. `the_band_is_the_tracked_file` pins the three
-/// pairs to the doubles the website's copy transcribed.
+/// pairs to their doubles.
 fn band() -> &'static Band {
     static BAND: OnceLock<Band> = OnceLock::new();
     BAND.get_or_init(|| {
@@ -735,8 +731,8 @@ mod tests {
     use super::{Curve, Decision, ToneStats, band, curved_stops, derive_curve, tone_stats};
     use std::path::PathBuf;
 
-    /// The website's engine-wasm crate, whose fixtures pin its copy of this file. Read
-    /// and never written; every test that needs it skips by name where it is absent.
+    /// The website's engine-wasm crate, which holds this file's fixtures. Read and never
+    /// written; every test that needs it skips by name where it is absent.
     fn website_crate() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fractal-website/explorer/engine-wasm")
     }
@@ -750,9 +746,8 @@ mod tests {
         Some(crate::exact_json::exactly(&text))
     }
 
-    /// **The band is the tracked file, and it is the band the website's copy transcribed.**
-    /// Those doubles are the ones `level.rs` carries as constants, cited there against the
-    /// file's sha256; a band that read differently here would be a second operator.
+    /// **The band is the tracked file, to the last bit.** A band that read differently
+    /// here would be a second operator.
     #[test]
     fn the_band_is_the_tracked_file() {
         let band = band();

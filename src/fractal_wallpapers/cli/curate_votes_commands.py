@@ -82,7 +82,8 @@ def add_steps(steps) -> None:
     building_votes.add_argument(
         "stamp",
         nargs="?",
-        help="the recorded gallery to build a kit from (default the newest published)",
+        help="the recorded gallery to build a kit from (default final139_general, "
+        "`tentative.DEFAULT`)",
     )
     building_votes.add_argument(
         "--out",

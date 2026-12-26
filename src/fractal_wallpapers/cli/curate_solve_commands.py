@@ -96,16 +96,16 @@ def curate_recorded_solve(args: argparse.Namespace) -> int:
         from fractal_wallpapers import bundle as bundle_module
         from fractal_wallpapers.curation import trace
 
-        stamp = args.stamp or tentative.latest()
         bundle = resolve_output(args.bundle) if args.bundle else None
         try:
+            stamp = args.stamp or tentative.latest()
             page, counts = trace.build(
                 stamp,
                 out=resolve_output(args.out) if args.out else None,
                 bundle=bundle,
                 log=lambda line: None,
             )
-        except FileNotFoundError as refusal:
+        except (FileNotFoundError, tentative.TentativeRefused) as refusal:
             print(refusal)
             return 1
         print(f"{stamp}: {counts['seats']} seat(s), {len(counts['broken_chains'])} broken chain(s)")
@@ -306,17 +306,9 @@ def _record_a_solve(args: argparse.Namespace) -> int:
     # per-mode render-cost table read off every ledger row — and this handler has
     # never looked at that table. Streaming instead is 5.1 s and one fewer
     # whole-ledger copy.
-    if args.collection and args.force_fill:
-        print(
-            "--force-fill seats past both quality bars and a collection record is what the "
-            "website publishes, so the two are refused together. Force-fill a general pass."
-        )
-        return 1
-    if args.collection and args.themed:
-        print(
-            "--collection names a hue family or a mode and --themed names one of the 48 "
-            "codebook cells; they are two different galleries. Name one."
-        )
+    said = collection_refusal(args)
+    if said:
+        print(said)
         return 1
     # **The table first, `--n` over it, `RECORDED_SEATS` under both.** A collection
     # the table has no target for is refused by `seats_for` rather than recorded at
@@ -342,7 +334,7 @@ def _record_a_solve(args: argparse.Namespace) -> int:
     candidates, refused = solve.pool()
     if args.collection:
         candidates, held = targets_module.pool_for(candidates, args.collection)
-        shape = collection_pass(args.collection, seats)
+        shape = collection_pass(args.collection)
         targets, floor = shape["targets"], shape["floor"]
         print(
             f"[collection] {args.collection}: "
@@ -371,11 +363,7 @@ def _record_a_solve(args: argparse.Namespace) -> int:
             swap=not args.no_swap,
             seconds=args.swap_seconds,
             spiral_cap=args.spiral_cap,
-            mode_ceilings=(
-                shape["mode_ceilings"]
-                if "mode_ceilings" in shape
-                else mode_ceilings_named(args.mode_ceiling)
-            ),
+            mode_ceilings=pass_mode_ceilings(shape, args.mode_ceiling),
             cell_floor=args.cell_floor == "on",
             theme=shape.get("theme") or args.themed,
             geometry_radius=args.themed_radius,
@@ -467,17 +455,9 @@ def curate_solve(args: argparse.Namespace) -> int:
         # against a bare re-parse of the same verb, which was the same rule
         # enforced a step too late — after argparse had already accepted the line.
         return curate_recorded_solve(args)
-    if args.collection and args.force_fill:
-        print(
-            "--force-fill seats past both quality bars and a collection record is what the "
-            "website publishes, so the two are refused together. Force-fill a general pass."
-        )
-        return 1
-    if args.collection and args.themed:
-        print(
-            "--collection names a hue family or a mode and --themed names one of the 48 "
-            "codebook cells; they are two different galleries. Name one."
-        )
+    said = collection_refusal(args)
+    if said:
+        print(said)
         return 1
     # **The table, and `--n` still wins.** `seats_for` refuses a collection it has
     # no target for rather than seating a plausible number — see
@@ -535,7 +515,7 @@ def curate_solve(args: argparse.Namespace) -> int:
         # way — a family splice leaves every row in it — so the order below is
         # the same order an unnarrowed pass would take.
         candidates, held = targets_module.pool_for(candidates, args.collection)
-        shape = collection_pass(args.collection, args.n)
+        shape = collection_pass(args.collection)
         # **Defaults and not overrides**, the contract `--themed` is already
         # documented under at `GALLERY.md`'s *`--themed <cell>` is the whole themed
         # leg*. This clobbered both unconditionally until 2026-09-17, so
@@ -579,11 +559,7 @@ def curate_solve(args: argparse.Namespace) -> int:
             rows_per_seat=args.rows_per_seat,
             draw_seed=args.draw_seed,
             spiral_cap=args.spiral_cap,
-            mode_ceilings=(
-                shape["mode_ceilings"]
-                if "mode_ceilings" in shape
-                else mode_ceilings_named(args.mode_ceiling)
-            ),
+            mode_ceilings=pass_mode_ceilings(shape, args.mode_ceiling),
             cell_floor=args.cell_floor == "on",
             swap=not args.no_swap,
             seconds=args.swap_seconds,
@@ -914,7 +890,7 @@ def themed_flags(container):
         "neutral descriptor: the pixel-cloud twin test is over a picture's COLOUR cloud, "
         "so a themed pool is a near-duplicate pool under exactly it. Unless you name them "
         "otherwise it also sets `--target CELL=1.0`, without which the cell allowance "
-        "refuses the theme at nine seats, and `--flat-floor`",
+        "refuses the theme at `floor(K * n / 48) + 1` seats (13 at n=200), and `--flat-floor`",
     )
     container.add_argument(
         "--themed-cap",
@@ -975,7 +951,33 @@ def collection_flag(container) -> None:
     )
 
 
-def collection_pass(collection: str, seats: int) -> dict:
+def collection_refusal(args: argparse.Namespace) -> str | None:
+    """Why this `--collection` cannot run beside the flags it came with, or `None`."""
+    if args.collection and args.force_fill:
+        return (
+            "--force-fill seats past both quality bars and a collection record is what the "
+            "website publishes, so the two are refused together. Force-fill a general pass."
+        )
+    if args.collection and args.themed:
+        return (
+            "--collection names a hue family or a mode and --themed names one of the 48 "
+            "codebook cells; they are two different galleries. Name one."
+        )
+    return None
+
+
+def pass_mode_ceilings(shape: dict, named) -> dict:
+    """The per-mode ceilings one pass runs under: the flag, else the collection's own.
+
+    A collection's are a default and not an override, so `--mode-ceiling` beside a
+    mode `--collection` caps what it names.
+    """
+    if named is None and "mode_ceilings" in shape:
+        return shape["mode_ceilings"]
+    return mode_ceilings_named(named)
+
+
+def collection_pass(collection: str) -> dict:
     """The solve arguments one `--collection` pass runs under, as a dict to splat.
 
     Both verbs read this for [`themed_demands`]' reason. The two kinds differ in
@@ -1047,8 +1049,9 @@ def themed_demands(theme: str, n: int) -> tuple[dict, int]:
     only claim a record makes about itself.
 
     The target is `1.0` and not a share: the allowance is
-    `floor(k * t * n) + 1`, so at `t = 1.0` it is `2n + 1` and cannot bind, and
-    without it the cell's default `1/48` refuses the theme at nine seats.
+    `floor(k * t * n) + 1`, so at `t = 1.0` it is `floor(k * n) + 1`, which cannot
+    bind, and without it the cell's default `1/48` refuses the theme at thirteen
+    seats at `n = 200`.
     """
     from fractal_wallpapers.curation import solve as solve_module
 
@@ -1477,9 +1480,10 @@ def add_steps(steps) -> None:
             "the ranked walk. Then 1-SWAP IMPROVEMENT — one seat out, one candidate in, "
             "accepted only on strict lexicographic improvement, to exhaustion. ANYTIME: the "
             "gallery is valid from its first seat, so a clock or a Ctrl-C leaves an answer. "
-            "The objective is lexicographic and strict: seats filled, then the worst seated "
-            "score, then the shortfall against the mode floors and any colour target, then "
-            "the sum — all in the FITTED rank key. TWO HARD RULES: one wallpaper per "
+            "The objective is lexicographic and strict: seats filled, then the shortfall "
+            "against the mode floors, the colour floor and any colour target, then the worst "
+            "seated score, then the sum, all in the key `--key` names (the cascade unless "
+            "told otherwise). TWO HARD RULES: one wallpaper per "
             "location, and the diversity rule, which refuses a picture within ceiling.TAU of "
             "one already seated. Everything else is counted with the shortfall recorded: no "
             "fallback leg, no least-violating rescue, unfilled beats padded. The REJECTION "
@@ -1584,7 +1588,7 @@ def add_steps(steps) -> None:
         metavar="CELL=FRACTION",
         help="demand that at least this share of the REALIZED seats be dominant in this "
         "colour cell. A demand and not a row: it is seated from its own subpool by the "
-        "scarcity leg, it counts in the third objective tier, and a target the pool cannot "
+        "scarcity leg, it counts in the second objective tier, and a target the pool cannot "
         "meet is a recorded shortfall rather than a refusal. The target also raises that "
         "cell's and its family's ceiling allowance, so the demand is not refused by the "
         "ceiling it asked for",
@@ -1758,9 +1762,8 @@ def add_steps(steps) -> None:
             "says, and setting it is a separate act taken off the pictures this writes. "
             "RUN THE SHIPPED K AS A RUNG AND CHECK IT — a rung at the shipped K "
             "reproduces the record `record` writes at the same N, and a control that "
-            "misses is itself the finding. Every rung is unpublished and every one holds "
-            "prune protection until its folder is deleted, so a sweep nobody is reading "
-            "is a sweep to delete."
+            "misses is itself the finding. Every rung is unpublished and none holds prune "
+            "protection; delete them once read."
         ),
     )
     sweeping_k.add_argument(
@@ -1770,8 +1773,8 @@ def add_steps(steps) -> None:
         metavar="K",
         help="a rung, repeatable. Unsaid, "
         + ", ".join(f"{k:g}" for k in k_sweep_module.RUNGS)
-        + " run — the 2026-09-06 set, whose first is the shipped K and therefore the "
-        "control. The allowance a K buys is `floor(K * t * n) + 1`, and it is PRINTED per "
+        + " run — the 2026-09-06 set, taken when K was 2; add `--k 3` for the control at "
+        "the shipped K. The allowance a K buys is `floor(K * t * n) + 1`, and it is PRINTED per "
         "rung rather than left to be computed: the product is taken in binary floating "
         "point, so K=2.4 at n=1000 allows 50 where the arithmetic on paper says 51",
     )
@@ -1829,7 +1832,10 @@ def add_steps(steps) -> None:
             "reads the ledger once for the recipes of the misses."
         ),
     )
-    filling.add_argument("--stamp", help="which record to fill (default the newest)")
+    filling.add_argument(
+        "--stamp",
+        help="which record to fill (default final139_general, `tentative.DEFAULT`)",
+    )
     filling.add_argument(
         "--workers",
         type=int,
@@ -1867,7 +1873,11 @@ def add_steps(steps) -> None:
             "cannot be followed is listed with the file it stopped at."
         ),
     )
-    tracing.add_argument("stamp", nargs="?", help="the record (default the newest)")
+    tracing.add_argument(
+        "stamp",
+        nargs="?",
+        help="the record (default final139_general, `tentative.DEFAULT`)",
+    )
     tracing.add_argument("--out", metavar="DIR", help="write the trace here")
     bundle_flag(tracing)
 
@@ -1879,8 +1889,8 @@ def add_steps(steps) -> None:
             "With no stamp, every record on the keep list (`tentative.kept()`), so "
             "`all.html` lists the whole kept set. Each record's page, built exactly as "
             "`browse` builds it, lands at "
-            "`<viewer>/<label>/index.html`: the collection a `targets_<collection>_n…` solve "
-            "name says, else `general`, with `_n<seats>` where the size is not the recorded "
+            "`<viewer>/<label>/index.html`: the collection the record's solve name "
+            "says, else `general`, with `_n<seats>` where the size is not the recorded "
             "one. `all.html` beside them links every one with seats against target and the "
             "seated `p_fine` median and q1. Nothing is rendered."
         ),
@@ -1905,7 +1915,8 @@ def add_steps(steps) -> None:
     )
     browsing.add_argument(
         "--stamp",
-        help="which record to write again (default the newest)",
+        help="which record to write again (default final139_general; with --viewer, the record "
+        "`tentative.viewable()` picks)",
     )
     browsing.add_argument(
         "--spacing",
@@ -1954,7 +1965,10 @@ def add_steps(steps) -> None:
             "the door that draws one back."
         ),
     )
-    listing_recipes.add_argument("--stamp", help="which record (default the newest published)")
+    listing_recipes.add_argument(
+        "--stamp",
+        help="which record (default final139_general, `tentative.DEFAULT`)",
+    )
     listing_recipes.add_argument(
         "--write",
         action="store_true",
@@ -1973,7 +1987,7 @@ def add_steps(steps) -> None:
     )
     resolving.add_argument(
         "--stamp",
-        help="which record to look them up in (default the newest)",
+        help="which record to look them up in (default final139_general, `tentative.DEFAULT`)",
     )
 
     solve_verbs.add_parser("list", help="name every record on this machine")
@@ -2140,9 +2154,10 @@ def add_steps(steps) -> None:
 
     seating_sheet = steps.add_parser(
         "seat-sheet",
-        help="the seats that change hands when the cascade orders the seating instead",
+        help="the seats that differ between the retired rank key and the shipped cascade",
         description=(
-            "ONE pool, solved twice — under the shipped rank key and under the cascade — "
+            "ONE pool, solved twice — under the retired rank key and under the shipped "
+            "cascade — "
             "and a page of only the rows where the two disagree, sorted good to bad by the "
             "fine head and marked arriving or departing. It uses the ledger's STORED "
             "pictures and renders nothing, it ingests nowhere, and it is not a label "

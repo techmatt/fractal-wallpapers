@@ -11,7 +11,7 @@ which of it ships. Three shapes, and the file is in registration order:
   `candidate-ledger` each carry a record/check/restore trio through
   [`common.keeping_verbs`], because each names a file under the regenerable tree
   that the checkout cannot regenerate.
-* **The pool itself.** `candidate-ledger` is the big one: fifteen verbs over the
+* **The pool itself.** `candidate-ledger` is the big one: the verbs over the
   ledger a hundred million rows of mining wrote, including the orphan sweep and
   the seat ratchet.
 """

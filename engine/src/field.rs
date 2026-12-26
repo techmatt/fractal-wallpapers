@@ -835,7 +835,7 @@ pub fn takes_the_specialized_loop(family: &Family, fields: &[FieldSpec]) -> bool
 /// was given — it matches them into a table of call sites and *constructs* both,
 /// which is what makes them constants the inliner can propagate.
 ///
-/// That table is the twelve channel sets of [`Channels`] over the nine families
+/// That table is the twelve channel sets of [`Channels`] over the twelve families
 /// of [`over_written_out`], and it is why this function is not generic over the
 /// lane type the way [`gather`] is: a copy of the table per lane type would be
 /// twice the code for a difference that is one cast at the end. So a row is

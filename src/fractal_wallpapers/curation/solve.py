@@ -32,8 +32,8 @@ here claims optimality and nothing here needs a solver.
    either the whole stratum or a band-blind slice of it. The pool is never
    mutated and the strata, their sizes and the draw seed are on the record.
 2. The **rules** ([`curation.rules`]): one set-level predicate each, over
-   incremental state. `admits` for the seed, `removals` for the swap loop, and
-   never a sequential copy beside a set copy.
+   incremental state. `admits` for the seed, `counted_removals` and then
+   `narrowed` for the swap loop, and never a sequential copy beside a set copy.
 3. A **greedy seed** in the seating order this project already had — the mandated
    constraints from their own subpools scarcest first, then the ranked walk.
 4. **1-swap improvement**: one seat out, one candidate in, accepted only on
@@ -510,7 +510,7 @@ SWAP_DROPS = 8
 #: narrowed one either, and the picture the narrowing would have opened buys
 #: nothing. See [`improve`] for the whole argument.
 #:
-#: The size bound is about cost and never about soundness. A candidate the four
+#: The size bound is about cost and never about soundness. A candidate the
 #: counted rules all admit has an EMPTY requirement list, and an empty list
 #: intersects to every seated key — so the scan would be one `after_swap` a seat
 #: against the single picture it is trying to save. Those candidates are exactly
@@ -2054,7 +2054,7 @@ OBJECTIVE = (
     "lexicographic and strict, in this order: (1) seats filled, every one above its own "
     "mode's bar; (2) the shortfall against every demand — the mode floors and any colour "
     "target — minimized, and nothing padded; (3) the worst seated score, maximized; "
-    "(4) the sum. The rank quantity is the fitted rank key and not p_ge4 alone. A filled "
+    "(4) the sum. The rank quantity is the pass's own key, named on `config.sort_key`. A filled "
     "floor outranks the worst seat by ruling: a demand this pool can meet is met, and the "
     "price comes out of the weakest seat rather than out of the roster. Nothing guards a "
     "met demand because the order itself keeps it"
@@ -2194,7 +2194,7 @@ class Gallery:
 
     @property
     def worst_value(self) -> float | None:
-        """The weakest seated value, or `None` on an empty gallery. Tier 2."""
+        """The weakest seated value, or `None` where nothing but pins is seated. Tier 3."""
         return self._ranks[0][0] if self._ranks else None
 
     @property
@@ -2381,14 +2381,18 @@ def improve(
 
     ## The one prune, and it is sound
 
-    A pass walks `rows` in rank order and **stops at the worst seated value**.
-    Nothing below it can be in an improving swap: a 1-swap does not change the seat
-    count, so tier 1 cannot move; seating a candidate worth less than the current
-    worst makes the worst that candidate, so tier 2 gets worse; and the tiers are
-    lexicographic, so a tier 3 or tier 4 gain cannot buy that. The prune is
-    therefore not a budget — it is the set of candidates that provably cannot help
-    — and it tightens on its own, because every swap that improves tier 2 raises
-    the value the next pass stops at.
+    A pass walks `rows` in rank order and, **while no demand is short, stops at the
+    worst seated value**. Nothing below it can be in an improving swap: a 1-swap
+    does not change the seat count, so tier 1 cannot move; with nothing short tier 2
+    cannot improve; seating a candidate worth less than the current worst makes the
+    worst that candidate, so tier 3 gets worse; and the tiers are lexicographic, so
+    a tier 4 gain cannot buy that.
+
+    With a demand short the walk goes on below the worst seat and considers only the
+    rows that cover a short demand, because one of those can still improve tier 2.
+    The prune is therefore not a budget — it is the set of candidates that provably
+    cannot help — and it tightens on its own, because every swap that improves tier
+    3 raises the value the next pass stops at.
 
     ## The third prune, which is exact rather than a bound
 
@@ -2440,8 +2444,9 @@ def improve(
     at_pass = 0
     try:
         for at_pass in range(1, int(passes) + 1):
-            if not gallery.filled:
-                stopped = "nothing was seated, so there is nothing to swap"
+            if gallery.worst_value is None:
+                # Empty, or every seat is a pin, and a pin never leaves.
+                stopped = "nothing was seated that may be swapped out, so there is nothing to swap"
                 break
             improved = 0
             floor_value = gallery.worst_value
@@ -3131,7 +3136,7 @@ def solve(
 
     # The ledger is taken against the **finished** gallery and not against the
     # moving state the seed happened to test each row under, which is what the
-    # sequential leg this replaced could only do. The four counted rules are
+    # sequential leg this replaced could only do. The counted rules are
     # dictionary lookups, so every clearing candidate can be asked; the diversity
     # rule is a signature apiece, so the rows it acted on keep its answer and no
     # row is asked for the first time here.
@@ -3676,7 +3681,7 @@ def _config(
                 ceiling.IDENTITY: "ceiling.GROUP_CAP",
                 ceiling.THEMED: "ceiling.themed_group_cap: max(1, floor("
                 f"{ceiling.THEMED_GROUP_CAP_RATE} * n)), three times the main gallery's "
-                "rate — see the `theme` block",
+                "rate — see the `theme_pool` block",
             }.get(str(group_cap), f"max(1, floor({ceiling.GROUP_CAP_RATE} * n))"),
             "targets": dict(sorted(rule.targets.items())),
             "target_rule": target_rule(),
@@ -3916,7 +3921,7 @@ def _shortfalls(
         "seats": {"asked": n, "filled": state.filled, "unfilled": n - state.filled},
         "demands": {
             "of": "every demand this pass carried, mode floors and colour targets alike. "
-            "The third objective tier is the sum of the `short` column",
+            "The second objective tier is the sum of the `short` column",
             "short_total": gallery.shortfall(),
             "rows": [
                 {

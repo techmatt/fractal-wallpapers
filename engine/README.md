@@ -51,7 +51,7 @@ The pipeline is `spec → family → iterate → field → coloring → resample
 (`src/lib.rs`). `src/spec.rs` documents the JSON; `FORMATS.md`'s *The render spec* lists
 every key. `src/mode.rs` holds **twenty** named colorings (eight field, six composite, two
 modulate, four direct); nineteen are tier `production` and `de` is `niche`, excluded from every
-production draw by `mode::production_names` and `engine.production_modes()`.
+production draw by Python's `engine.production_modes()`, on the tier `modes` prints.
 
 The search (`rng`, `screen`, `foci`, `expand`) decides *where*, never *how*.
 `expand` and `screen` share one `screen::Battery` of gates, so a candidate meets the same fate
@@ -90,8 +90,8 @@ website's `engine-wasm`; without it `link::NotBuilt` refuses), coloured by
 reference orbit is the view's centre; the cap is `n`, else the width's. `deep::tests` holds
 native draws to the website's answers in `fixtures/deep-cases.json`.
 
-`src/autolevel.rs`, `src/derive.rs` and `mode::tune`/`set`/`params_of` copy the site's
-`explorer/engine-wasm`.
+The site's `explorer/engine-wasm` imports `src/autolevel.rs`, `src/derive.rs` and
+`mode::tune`/`params_of`: an edit to them reaches it at its next rebake.
 
 ## The cap is a policy
 

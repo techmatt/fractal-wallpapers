@@ -8,9 +8,9 @@
 //! Center and width arrive as **decimal strings** and stay that way in
 //! [`crate::spec`]. The string is the identity of a location: two renders are of
 //! the same place when their strings match, and `f64` is a lossy view of that
-//! identity which will stop being enough the moment deep zoom arrives. Here, at
-//! the point where geometry becomes arithmetic, the strings have already been
-//! parsed and only the `f64` view remains.
+//! identity. Here, at the point where geometry becomes arithmetic, the strings
+//! have already been parsed and only the `f64` view remains. A frame too deep for
+//! it is a `dv=` link, drawn by `deep.rs` through `../perturbation`.
 
 use num_complex::Complex;
 

@@ -617,17 +617,16 @@ off the never-opened and near-band populations, and after `on125_wide1`/`wide2`
 took the drawable remainder there were **177** admitted never-opened locations left
 (2026-09-15, down from 1,933 that morning), every one of them `phoenix:classic`.
 
-**That stock is now GONE — `con125_phoenix_stripe` opened the last 177 and the
-never-opened pool reads zero across all ten partitions.** So the hazard below is
-historical for `ranked_bands` and `flat`: with nothing never-opened left they draw
-nothing at all, and an inherited share on either is now clock that goes nowhere
-rather than clock spent at 56x. `near_band` still draws. ⚠ **That zero did not last**: on
-2026-09-16 `degree6_find_and_mine_ckpt128` read **45,844 admitted, never-opened places
-over 12 partitions** (`[mine]`'s launch line), so a breadth arm meant for one partition
-names `--partition-weights` with **every other partition at 0** — a partition left out
-keeps its standing weight. **Read the resolved-shares
-line anyway** — the reason it exists is that a prompt naming one arm is not a
-prompt running one arm, and that is unchanged.
+**That stock was GONE on 2026-09-15 — `con125_phoenix_stripe` opened the last 177 and
+the never-opened pool read zero across all ten partitions.** With nothing never-opened
+left, `ranked_bands` and `flat` draw nothing at all, and an inherited share on either is
+clock that goes nowhere rather than clock spent at 56x. `near_band` still draws. ⚠
+**That zero did not last**: on 2026-09-16 `degree6_find_and_mine_ckpt128` read **45,844
+admitted, never-opened places over 12 partitions** (`[mine]`'s launch line), so a
+breadth arm meant for one partition names `--partition-weights` with **every other
+partition at 0** — a partition left out keeps its standing weight. **Read the
+resolved-shares line anyway** — the reason it exists is that a prompt naming one arm is
+not a prompt running one arm, and that is unchanged.
 
 **On a fresh partition, opening a place is dear and deepening it is cheap, so a night
 alternates the two.** `degree6_overnight_ckpt128` (2026-09-17, `multibrot6` +
@@ -2327,10 +2326,11 @@ by construction one already sitting between the bars. Per-candidate clear rates 
 `smooth` 11.08%, `exp_smoothing` 6.35%, `stripe` 5.73%, `tia` 3.61% and **`curvature`
 0.51%** — 983 candidates for 5 clearing rows, which is the arm to question next.
 
-**Draw the autopsy sheet BEFORE merging.** `depth merge` prunes at retention K=3 and
-deletes the losers' pictures: it took 4,608 of `general20`'s 6,557 candidate JPEGs,
-which is the whole bottom of the score ordering. A reject autopsy taken afterwards is
-an autopsy of the survivors and cannot be anything else.
+**Draw the autopsy sheet BEFORE merging.** `depth merge` prunes to `RETAIN_PER_PAIR` a
+pair (3 that night, 5 now) and deletes the losers' pictures: it took 4,608 of
+`general20`'s 6,557 candidate JPEGs, which is the whole bottom of the score ordering. A
+reject autopsy taken afterwards is an autopsy of the survivors and cannot be anything
+else.
 
 **The `mode_floor` arm escapes the roster, by design.** `deficient_modes` iterates
 `mine._mined_modes()` — twelve of the thirteen accepted modes, `curvature` being
@@ -2344,7 +2344,7 @@ than clock. The crossover is around 50, where it names
 `direct_trap_multiply`, `direct_trap_lines`, `smooth_angle_min`,
 `direct_trap_screen`, `smooth_mean_angle` and `smooth_curvature`, worst first.
 Note that 10 is *below* what `mode_policy.seat_floors` guarantees at n = 1000,
-which is 15 for a normal mode and 30 for a promoted one. A run aimed at a
+which is 16 for a normal mode and 31 or 32 for a promoted one. A run aimed at a
 named pair passes both `--floor-modes` and a `--floor-seats` above their floor —
 `empty_modes` used **60**, at which `seats_short_today` reads `smooth_angle_min` 26
 and `smooth_mean_angle` 19; at the default 10 the arm plans nothing and the other
@@ -2521,7 +2521,7 @@ record says which happened. Seeding reads `depth.json`'s `price` block, and wher
 record predates the band split it is derived from that leg's own `sequence.jsonl`,
 which carries `arm`, `partition` and `seconds` per row — so there is no cold start.
 `hunt.recorded_prices` is **cached** (0.65 s a band, 3.35 s for the five, and
-`depth.plan` asks for four of them); a guard that redirects the tree calls
+`depth.build_plan` asks for four of them); a guard that redirects the tree calls
 `hunt.forget_recorded_prices()` first. **A guard that asserts a partition table has
 to seat a price as well**, and none of them did until 2026-09-04: the seed is this
 checkout's own `artifacts/` on a working machine and nothing at all on a clone, so
@@ -2846,10 +2846,10 @@ There is nothing earlier to compare a night against, and a displacement question
 asked of any merge before that date has no file to read.
 
 **A before/after across a merge counts the `score-pool` refresh as well as the leg**,
-because rows read after the merge enter the barred pool whoever made them. Credit
-seats to a leg by joining the after record's seat keys on the leg's own rows file,
-never by differencing the two records. The record's `leg` field is no help here: it
-names the seating stage (`mode_floor` / `general_pool`), not a rendering leg.
+because rows read after the merge enter the barred pool whoever made them. Credit seats
+to a leg by joining the after record's seat keys on the leg's own rows file, never by
+differencing the two records. The record's `leg` field is no help here: it names the
+seating stage (`mandate` / `general_pool` / `swap` / `augment`), not a rendering leg.
 
 **A leg is read off seats AND the seated `p_fine` distribution, never off fill
 alone.** A collection at its target fills from the tail, so seats a leg buys can land
@@ -2895,16 +2895,16 @@ A leg landing at never-opened places, where every pair is new and has room, is
 expected to rescue **zero**, and that is the rule being forward-only rather than
 the rule failing to fire.
 
-**Past the merge the arm is gone.** `candidate_ledger.hunt_block` keeps two fields
-of nine — `seconds` and `k` — so a merged row names its *run*
-(`provenance.run`) and its index (`provenance.candidate`, which joins to
-`sequence.at`) and never its draw. So crediting a seated picture back to the arm
-that bought it is a join through a file under `artifacts/`, which is gitignored:
-`data/curation/runs.jsonl` tracks six **release** runs and no mining leg at all, and
-`cc_hour` has already lost its `depth.json` while keeping its rows. This is not the
-same axis as the seating's own `leg` field, which says whether `solve` placed a seat
-through `mode_floor` or `general_pool` — that is which door a finished candidate
-walked through, not which budget paid for it.
+**Past the merge the arm is gone.** `candidate_ledger.hunt_block` keeps `seconds` and
+`k`, plus `drawn_for` / `drawn_cells` on a row whose palette was asked for a colour, so
+a merged row names its *run* (`provenance.run`), its index (`provenance.candidate`,
+which joins to `sequence.at`) and any colour ask, and never which ARM drew it. So
+crediting a seated picture back to the arm that bought it is a join through a file under
+`artifacts/`, which is gitignored: `data/curation/runs.jsonl` tracks six **release**
+runs and no mining leg at all, and `cc_hour` has already lost its `depth.json` while
+keeping its rows. This is not the same axis as the seating's own `leg` field, which says
+whether `solve` placed a seat through `mandate`, `general_pool`, `swap` or `augment` —
+that is which door a finished candidate walked through, not which budget paid for it.
 
 **One past allocation is fully replayable and it is `dc2` (2026-08-27).** It is the
 only leg on record whose floor roster came from the census rather than from
@@ -3110,15 +3110,12 @@ bounded location pool gives the ranked draw the bulk of the share**: at
 `0.5 / 0.25 / 0.25` the three arms planned 7,007 / 2,079 / 624 places and between
 them took all 9,710.
 
-★ **That pool is SPENT — zero in all ten partitions since 2026-09-15 — so breadth
-is retired as an arm rather than shrunk.** `on125_wide1` and `on125_wide2` took the
-drawable remainder and `con125_phoenix_stripe` took the last 177
-`phoenix:classic` places behind them; re-read the same evening over a 459,548-row
-ledger, `hunt.drawable` returns **every partition empty**, 40,454 admitted locations
-against 42,113 opened. The arithmetic above is what a breadth leg used to be sized
-by and is kept for the shape, not for a number to reach for. **A document still
-describing never-opened stock as a lever is wrong rather than stale**, and the only
-thing that refills this pool is `fractal-wallpapers walk`.
+★ **That pool read zero in all ten partitions on 2026-09-15 and was refilled by later
+harvests**: 45,844 on 2026-09-16, 37,951 ranked places left on 2026-09-21 (*Mining is
+CLOSED (2026-09-21) — reopen inventory*). `on125_wide1` and `on125_wide2` had taken the
+drawable remainder and `con125_phoenix_stripe` the last 177 `phoenix:classic` places
+behind them. The arithmetic above is what a breadth leg is sized by and is kept for the
+shape, not for a number to reach for. What refills this pool is `fractal-wallpapers walk`.
 
 **READ IT anyway before planning any leg that draws off it, never carry a figure
 in** — one call, `mine.population()["pools"]`, and a leg's own record carries it at
@@ -3673,7 +3670,7 @@ sees; places that regain a clearing row is the figure the ruling's cost was
 stated in — and that one is bounded by neither of the others. Every twin lands on
 `(location, target mode)`, where `candidate_ledger.RETAIN_PER_PAIR` keeps its few
 ranked **within the pair** by the fitted rank key, so a place already holding
-three better-ranked rows in the target mode absorbs its twin and gives nothing
+five better-ranked rows in the target mode absorbs its twin and gives nothing
 back. `merge` reports the prune's verdict beside its own row count for that
 reason.
 

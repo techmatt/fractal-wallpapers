@@ -91,7 +91,7 @@ and `<out>/results.jsonl` has a row per job. What a change owes, after its last 
 
 | The change | Owed |
 |---|---|
-| Docs, tests, catalog metadata (`score`, `level`, `rank`, captions), a palette entry's values | nothing beyond the fast lane: no job reads them (below) |
+| Docs, tests, catalog metadata (`score`, `level`, `rank`, captions), a palette entry's values | nothing beyond the fast lane: no parity job reads them (below) |
 | A name list both engines read on a knob's write (`styles.INTEGER_MEMBERS` and `src/lib.rs`'s twin) | `tests/test_style_wasm.py` plus `style wasm-parity --member <name>` per name added or removed: the modes whose knobs write it (none: nothing owed) |
 | One style's stack, knobs or a new `show` | `style wasm-parity <name>` (a knob's `label` or `what` too: the request carries the knobs whole, so `--new-only` redraws its jobs; 129's knobs on 41 modes left 289 of 394 jobs to draw) |
 | Data edits across styles: keeps, `show` items, stacks added or changed | `style wasm-parity --new-only` |
@@ -124,6 +124,8 @@ closed its last five misses, each read identical directly. Those five misses, mu
 `style::View::point` takes `libm`'s on both (`engine/README.md`'s *The whole lib compiles
 to wasm32, and draws the same bytes*). Any other miss is the change. Other engine trig still reads the
 platform's, identical on every shipped job so far: a new miss at a new angle is that. A mode's jobs are its shown keeps (`style_catalog.shown_of`), not its
-palette entries: an entry's new values or a new entry moves no job, a new `show` does. A
+palette entries: an entry's new values or a new entry moves no job, a new `show` does. What
+draws the other entries is `style wasm-parity --recolour`, `data/styles/CHECKS.md`'s
+**The page's palette switch**. A
 draft not yet in `data/styles/` is checked with its job list (`style_wasm.request`, `run_node`, `native_rgb`,
 `compare`).

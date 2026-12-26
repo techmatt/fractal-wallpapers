@@ -51,21 +51,17 @@ here.
 ## Recording a collection the site will read
 
 The site's collection panel (`builder/seats.py` in the `fractal-website` checkout)
-reads a collection's record by stamp, and refuses one whose manifest's solve name
-does not start `targets_<collection>_n`. `curate solve record` names its solve
-`tentative_n<seats>_<stamp>` unless told otherwise, so a record meant for the panel
-passes `--solve-name targets_<collection>_n<seats>_<utc-stamp>`. The stamp in that
-name is the moment of launch and sits a minute or so before the record's own
-stamp, because the record's stamp is taken after the solve. Such a record is
-unpublished and is discarded by default like any other, so a re-solve means
-re-pointing the site's table, not adding to a keep list.
+reads a record by stamp and requires its solve name to equal
+`final139_<collection>` (`SOLVE_STEM` there; the n=2000 general is
+`final140_general2000`, listed in `SOLVE_NAMES`). A set recorded under any other
+name needs that file changed, which is the website's own work. `curate solve
+record` names its solve `tentative_n<seats>_<stamp>` unless `--solve-name` says
+otherwise.
 
-⚠ **The `final139_*` set of 2026-09-21 does not carry that spelling**, Matt's
-ruling having named the stem: the twenty records are `final139_<collection>` and
-`final139_general`. `curation.viewers` reads a collection off either spelling, so
-the viewer pages are unaffected; the site's panel refuses the new one until its
-own prompt repoints `builder/seats.py`, which is the work that ruling leaves for
-the website checkout.
+`targets_<collection>_n<seats>_<stamp>` is the older spelling, which
+[`curation.viewers`] still reads. A record is unpublished and discarded by default
+like any other, so a re-solve means re-pointing the site's table, not adding to a
+keep list.
 """
 
 from __future__ import annotations

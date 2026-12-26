@@ -141,7 +141,7 @@ def test_the_group_cap_is_a_count_of_seats_and_the_record_says_so():
 # The cost, which is a rule about this machine as much as about the gallery.
 # --------------------------------------------------------------------------- #
 def test_a_candidate_the_counts_refuse_never_opens_a_picture():
-    """Every candidate the four counted rules refuse is a signature not made, and
+    """Every candidate the counted rules refuse is a signature not made, and
     that is why the diversity rule is last of [`rules.RULES`]."""
     clouds = Signatures({"a": 0.0, "b": 0.0})
     state = rules.State(ceiling.Rule(), 5, diversity=rules.Twins(clouds))

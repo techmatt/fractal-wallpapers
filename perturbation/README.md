@@ -208,9 +208,10 @@ cargo test  --release                                # unit tests, frames, inter
                                                      #   orbit_parity, parity (1.95 G
                                                      #   sample-iterations: --release)
 cargo test  --release --test oracle -- --ignored --nocapture   # the ladders, ~30 s
-cargo check --target wasm32-unknown-unknown          # the scalar build
-RUSTFLAGS="-C target-feature=+simd128" cargo check --target wasm32-unknown-unknown
-                                                     # the SIMD build (src/lanes.rs)
+# the scalar build, then the SIMD one (src/lanes.rs), as CI lints them
+cargo clippy --release --target wasm32-unknown-unknown -- -D warnings
+RUSTFLAGS="-C target-feature=+simd128" cargo clippy --release \
+  --target wasm32-unknown-unknown --target-dir target/simd128 -- -D warnings
 PARITY_RECORD=1 cargo test --release --test parity   # re-record the pins (rarely right)
 ```
 

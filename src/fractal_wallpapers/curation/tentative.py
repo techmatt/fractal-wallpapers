@@ -20,7 +20,7 @@ Matt's ruling of 2026-09-05, and it is what publication tracks: `gallery.jsonl`
 and `manifest.json` come through the hole in `.gitignore` and `index.html` does
 not. [`page`] rebuilds it from the rows alone — `fractal-wallpapers curate solve
 browse <stamp>` — so a clone that wants the browser runs one command rather than
-carrying 4.07 MB of derived HTML in the history for the seven published stamps.
+carrying megabytes of derived HTML in the history.
 
 Nothing here chooses anything. [`curation.solve`] does the choosing and this
 records it, so a change in this module can never move a seat.
@@ -126,10 +126,11 @@ UNIT = "tentative"
 #: A record's own `index.html` is beside its rows and names its stamp, which is
 #: right for a record and wrong for a bookmark: the official record moves every
 #: checkpoint and a bookmark that names a stamp is a bookmark onto a superseded
-#: gallery the day after it is made. `curate solve browse --viewer` writes the
-#: newest PUBLISHED record's page here, so the same path answers *show me the
-#: gallery* for as long as the project runs and the stamp in its title bar is how
-#: a reader tells which one they are looking at.
+#: gallery the day after it is made. `curate solve browse --viewer` writes the page
+#: of [`viewable`] here — the newest unpublished record whose pictures are here,
+#: else the default published one — so the same path answers *show me the gallery*
+#: for as long as the project runs and the stamp in its title bar is how a reader
+#: tells which one they are looking at.
 #:
 #: **It is a derivation and it is not a copy.** The thumbnails and the
 #: release-geometry fulls stay where they are and the page reaches them by
@@ -186,8 +187,8 @@ FULLS_NAME = "fulls"
 ALIAS_LENGTH = 8
 
 #: How many seats a recorded gallery asks for unless a caller says otherwise. **A
-#: thousand**, which is well above what today's pool can fill — the shortfall is
-#: the reading, and a record cut to what fills is a record that hides it.
+#: thousand**, the size the general gallery is published at. Where a pool cannot fill
+#: it the shortfall is the reading, and a record cut to what fills hides it.
 RECORDED_SEATS = 1000
 
 #: **The stamps Matt has published: the twenty-one records of 2026-09-22, since
@@ -1086,8 +1087,8 @@ def _recipe_source(stamp: str, keys) -> tuple[str, dict]:
 
     The tracked file first, because it is what a clone has and because it is the
     record's own statement about its seats rather than a lookup in a store that
-    has moved since. The ledger is the fallback for the seven published stamps
-    that have no recipe file and for every unpublished record.
+    has moved since. The ledger is the fallback for a record with no recipe
+    file, which is every unpublished one.
 
     Refuses when neither is there. The two absences are named separately: one is
     fixed by a command in this repository and the other by having the pool.

@@ -5,9 +5,9 @@ and both [`curation.solve`] and the incremental [`State`] read that one statemen
 so the two cannot disagree about a rule. Every rule answers the
 same two questions about a **set** rather than about a prefix of a walk:
 
-* [`State.requirements`] — what would have to leave the seated set before this
-  candidate could join it;
-* and therefore [`State.admits`], which is that with nothing leaving.
+* [`State.counted_removals`], then [`State.narrowed`] for the diversity rule —
+  which single seat could leave the seated set so that this candidate could join it;
+* [`State.admits`] — whether it could join with nothing leaving.
 
 A greedy seed asks the second; a 1-swap loop asks the first. Neither is a second
 implementation of the other, which is the whole point.
@@ -125,7 +125,7 @@ SCHEMA_NOTES: dict[str, str] = {
 #: pool rather than a tally that double-counts.
 #:
 #: The diversity rule is **last** because it is the only one that costs anything.
-#: The four above it are dictionary lookups over counts already held; this one
+#: The counted rules are dictionary lookups over counts already held; this one
 #: decodes a JPEG and builds 128 KiB of pixel cloud. Every candidate the
 #: cheap rules refuse is a signature not made.
 #:
@@ -174,11 +174,8 @@ def rules_for(diversity) -> tuple:
 
 #: How many seated pictures inside [`ceiling.TAU`] it takes to refuse. **One.**
 #:
-#: Deliberately stricter than [`ceiling.TWINS`], which is 2 and is the shipped
-#: gallery pass's setting — there the argument is that one near neighbour is a
-#: collection with a pair in it and three of a kind is what a person notices. A
-#: gallery leg is choosing from nine thousand candidates for a few hundred seats
-#: and can afford the strict form.
+#: A gallery leg chooses from thousands of candidates for a few hundred seats and
+#: can afford the strict form.
 #:
 #: It also decides what a 1-swap costs, and not only what the gallery looks like:
 #: at one neighbour every seated picture inside the threshold is its own
@@ -946,7 +943,7 @@ class State:
 
     One instance is one pass's answer as it is being built. It is mutated by
     [`seat`] and [`unseat`] and by nothing else, so a caller asking "what if"
-    asks [`requirements`] and never has to copy it.
+    asks [`counted_removals`] and [`narrowed`] and never has to copy it.
     """
 
     def __init__(
@@ -1143,7 +1140,7 @@ class State:
     # The rules.
     # ------------------------------------------------------------------ #
     def counted_refusal(self, candidate) -> str | None:
-        """The first of the four **counted** rules this candidate fails, or `None`.
+        """The first of the **counted** rules this candidate fails, or `None`.
 
         Apart from [`refuses`] because it costs nothing: it is dictionary lookups
         over the seated set, so the rejection ledger can ask it of every candidate
@@ -1171,8 +1168,8 @@ class State:
 
         [`RULES`] order, so the cheap counts refuse most of what they see before
         anything opens a picture. This is what the greedy seed asks; the swap loop
-        asks [`requirements`], which is the same rules with the seat that would
-        leave taken out of them.
+        asks [`counted_removals`] and then [`narrowed`], which are the same rules
+        with the seat that would leave taken out of them.
         """
         counted = self.counted_refusal(candidate)
         if counted is not None:
@@ -1196,7 +1193,7 @@ class State:
         return self.refuses(candidate) is None
 
     def counted_requirements(self, candidate) -> list:
-        """`[{seated key}]` for the four rules that are arithmetic over counts.
+        """`[{seated key}]` for the rules that are arithmetic over counts.
 
         Apart from [`requirements`] so that [`removals`] can intersect these
         first: they are dictionary lookups, the diversity rule is a tenth of a
@@ -1248,7 +1245,7 @@ class State:
         return wanted
 
     def counted_removals(self, candidate) -> set:
-        """Which single seat could leave under the four **counted** rules alone.
+        """Which single seat could leave under the **counted** rules alone.
 
         Free — dictionary lookups over the seated set, and no picture opened. It
         is a **superset** of [`removals`], because the diversity rule can only ever

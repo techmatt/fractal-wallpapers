@@ -24,10 +24,9 @@
 //! **Random** is the measure-uniformity injection. A walk that only ever
 //! descends into what the field points at samples the plane by the field's
 //! measure rather than by area, and quietly stops visiting whole kinds of place.
-//! The source project drew this branch from a thin band near the set, using a
-//! distance estimate this engine does not compute yet; until it does, the branch
-//! draws uniformly inside the frame, which is what that project did for its
-//! dynamical families for the same reason.
+//! The source project drew this branch from a thin band near the set, by distance
+//! estimate; this one draws uniformly inside the frame, which is what that project
+//! did for its dynamical families.
 
 use num_complex::Complex;
 

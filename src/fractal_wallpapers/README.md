@@ -229,3 +229,6 @@ The whole list: rows before the date carry a **wrong** sentence.
   `bar_<band>.json`'s `population.is`: *optimistic by one early stop* should be three
   choices (epoch, arm, seed), so `models/gallery_grade/`'s `metrics.json` files and three
   bars understate optimism by two; the numbers stand.
+* **2026-12-26, solve records**: `shortfalls.demands.of` calls the shortfall the third
+  objective tier, and it is the second; the objective's text names the fitted rank key,
+  and the key is `config.sort_key`.

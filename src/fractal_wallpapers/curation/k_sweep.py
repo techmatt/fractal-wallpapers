@@ -96,11 +96,11 @@ from pathlib import Path
 from fractal_wallpapers.curation import ceiling, solve, tentative
 from fractal_wallpapers.labeling import store as label_store
 
-#: The rungs the 2026-09-06 sweep ran, and the default set.
+#: The rungs the 2026-09-06 sweep ran, and the default set, taken when `K` was 2.
 #:
-#: The first is the **shipped** `K` and is the control: it reproduces the record a
-#: `curate solve record` at the same `n` writes, and nothing above it is worth
-#: reading until it does. The other three are the loosenings Matt asked to see.
+#: ⚠ None of them is the shipped [`ceiling.K`], so the default set holds no control.
+#: `--k 3` is the rung that reproduces the record a `curate solve record` at the same
+#: `n` writes; the others are worth reading once it does.
 RUNGS: tuple[float, ...] = (2.0, 2.25, 2.4, 2.5)
 
 #: The seat count a rung is taken at. [`tentative.RECORDED_SEATS`] and not a second

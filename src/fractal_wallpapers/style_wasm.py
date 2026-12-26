@@ -11,13 +11,15 @@ holds the module to the native engine:
 fractal-wallpapers style bundle [--out <bundle.json>]
 fractal-wallpapers style wasm-parity [names…] [--workers N] [--new-only]
                                      [--resolution 640 400 --supersample 2]
+fractal-wallpapers style wasm-parity --recolour [names…]
 fractal-wallpapers style wasm-speed
 ```
 
 `wasm-parity` draws every keep the catalog shows for a published mode both ways and
 compares the bytes, and every style with a post stage or a stir the catalog does not
 publish yet at `POST_SEAT` (a style named on the command line whatever its stack);
-`wasm-speed` times one 1280x800 frame per published mode on one thread. Both run the
+`--recolour` checks the page's palette switch instead ([`recolour_check`]);
+`wasm-speed` times one 1280x800 frame per published mode on one thread. All run the
 module under Node (`style-wasm/js/node-render.mjs`), and refuse without a built module,
 naming the build.
 

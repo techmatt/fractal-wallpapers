@@ -1052,6 +1052,17 @@ def test_an_unpublished_record_is_named_in_the_refusal_rather_than_ignored(
         tentative.latest()
 
 
+def test_a_trace_with_no_published_record_is_refused_and_not_a_traceback(
+    tentative_store, monkeypatch, capsys
+):
+    recorded(tentative_store, "20260303T000000Z", "k0")
+    monkeypatch.setattr(tentative, "PUBLISHED", ())
+
+    args = cli.build_parser().parse_args(["curate", "solve", "trace"])
+    assert args.handler(args) == 1
+    assert "20260303T000000Z" in capsys.readouterr().out
+
+
 def test_the_protection_keeps_an_unpublished_record_the_keep_list_names(
     tentative_store, monkeypatch
 ):

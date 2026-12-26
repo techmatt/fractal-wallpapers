@@ -2749,12 +2749,10 @@ def test_the_row_promises_no_same_group_distance_exemption():
     census may not describe a threshold nothing applies. Same claim as
     `tests/test_headroom.py`'s on the census block, and the same one
     `tests/test_solve.py` makes on the record."""
-    from fractal_wallpapers.curation import ceiling
-
     rows = [_grouped_row("c0", "p0", "map:0")]
     text = json.dumps(_group_cap_row(rows, 1000))
     assert "tau_group" not in text
-    assert str(ceiling.TAU_GROUP) not in text
+    assert "0.1" not in text
 
 
 # --------------------------------------------------------------------------- #

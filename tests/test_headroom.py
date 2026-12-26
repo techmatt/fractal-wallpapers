@@ -456,7 +456,7 @@ def test_the_block_says_there_is_no_second_threshold_behind_the_cap():
     block = read["curve"]["20"]["blocks"]["palette_group_cap"]
     text = f"{note} {block.get('note', '')}"
     assert "TIGHT" not in text
-    assert str(ceiling.TAU_GROUP) not in text
+    assert "0.1" not in text
 
 
 def test_the_group_axis_does_not_raise_the_thin_flag():

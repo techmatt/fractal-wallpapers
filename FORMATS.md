@@ -129,7 +129,8 @@ unseated row's last refusal, counted; `explained` for asked keys); `samples`.
 `mode_params`, `kind` (`smooth_render`/`strange_render`), `palette_group`, `cells`,
 `families`, `p_ge4`, `p_ge3`, `above_bar` (`p_ge4 >= 0.5`), `spiral`, `p_spiral`,
 `picture`, `pinned`; `solve run` adds `release_picture`, `release_autolevel`,
-`release_geometry` (1280x720ss2).
+`release_geometry` (1280x720ss2). Also `leg` (`mandate`, `general_pool`, `swap`,
+`augment`, `pinned`) and `rank_percentile` (in the clearing pool, 0-100).
 
 `config` (`_config`): `n`; `force_fill`; `fine_bar`, `fine_bar_default` (null unbarred);
 `fine_head`, `fine_weights`; `theme_bar`; `forced`, `forced_default`; `fold`,

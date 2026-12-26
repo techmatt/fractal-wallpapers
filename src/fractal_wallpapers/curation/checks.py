@@ -79,7 +79,7 @@ def regime_of_row(row: dict) -> release.Regime:
     return release.regime_from_geometry(row.get("release_geometry")) or UNRECORDED_REGIME
 
 
-def tasks_of(run: str, rows: list[dict], directory: Path) -> list[release.Task]:
+def tasks_of(rows: list[dict], directory: Path) -> list[release.Task]:
     """Release tasks rebuilt from the records — the join the record exists to carry.
 
     **The levelling decision is rebuilt with the rest of the task and never taken
@@ -142,7 +142,7 @@ def inherited(row: dict) -> dict | None:
 def parity(run: str, rows: int = 2, workers: int = release.DEFAULT_WORKERS, log=print) -> dict:
     """Render a prefix of a real release plan serially and concurrently, and compare."""
     directory = run_layout.run_dir(run) / "parity"
-    plan = tasks_of(run, released_rows(run)[: max(1, int(rows))], directory)
+    plan = tasks_of(released_rows(run)[: max(1, int(rows))], directory)
     log(f"[parity] {len(plan)} row(s) of run {run}, both ways, into {directory}")
     return release.parity(plan, workers, directory, log)
 

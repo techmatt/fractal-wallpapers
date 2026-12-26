@@ -161,6 +161,7 @@ also runs:
 ```
 cargo fmt --check --manifest-path style-wasm/Cargo.toml
 cargo clippy --manifest-path style-wasm/Cargo.toml --all-targets -- -D warnings
+cargo clippy --release --target wasm32-unknown-unknown --manifest-path style-wasm/Cargo.toml -- -D warnings
 cargo test --release --manifest-path style-wasm/Cargo.toml
 cargo build --release --target wasm32-unknown-unknown --manifest-path style-wasm/Cargo.toml
 ```

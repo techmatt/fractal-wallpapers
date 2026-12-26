@@ -17,11 +17,12 @@
 //! frames itself, and it is why the field, not the color, is the thing worth
 //! keeping.
 //!
-//! Three shapes of coloring share that path:
+//! Four shapes of coloring share that path:
 //!
 //! ```text
 //! field      one scalar field   → stretch → curve → colormap
 //! composite  two scalar fields  → a stretch each → blend → colormap
+//! modulate   two scalar fields  → base by rank, shifted by the texture → colormap
 //! direct     no scalar at all   → gradient samples composited during iteration
 //! ```
 //!
@@ -523,8 +524,8 @@ pub enum Blend {
     /// `a·b` — darkens; the texture's dark regions cut into the base.
     Multiply,
     /// `1−(1−a)(1−b)` — brightens; the texture's bright regions lift the base.
-    /// The blend every composite mode here uses: the texture *adds* light where
-    /// it has something to say and leaves the base alone where it does not.
+    /// The blend every composite mode but `threads` uses: the texture *adds* light
+    /// where it has something to say and leaves the base alone where it does not.
     Screen,
     /// Multiply in the shadows, screen in the highlights.
     Overlay,
@@ -566,7 +567,7 @@ impl Blend {
 ///
 /// A direct trap composites one sample per near miss into what the earlier misses
 /// already left behind, so there are two operands and an order to put them in.
-/// **Three of the five blends are commutative and cannot tell the difference**;
+/// **Four of the six blends are commutative and cannot tell the difference**;
 /// `normal` and `overlay` can, and for those the order decides whether the orbit's
 /// last near miss covers its first or is covered by it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

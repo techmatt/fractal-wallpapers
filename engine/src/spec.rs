@@ -25,9 +25,9 @@
 //!
 //! Every coordinate and every family constant is a **decimal string**, and the
 //! string is the identity: it is what gets recorded, compared, and re-rendered
-//! from. `f64` is a view of that identity which is exact enough for the depths
-//! this slice reaches and will not be forever, so the strings survive the render
-//! and are echoed back unchanged.
+//! from. `f64` is a lossy view of that identity, exact enough for the depths a spec
+//! may name, so the strings survive the render and are echoed back unchanged. A
+//! deeper frame is a `dv=` link, drawn by `deep.rs` through `../perturbation`.
 
 use std::path::PathBuf;
 
@@ -99,7 +99,7 @@ pub struct RenderSpec {
 pub enum FamilySpec {
     /// `z ← z² + c` over the parameter plane.
     Mandelbrot,
-    /// `z ← z^d + c` over the parameter plane, `d ∈ {3, 4, 5}`.
+    /// `z ← z^d + c` over the parameter plane, `d` from 3 to 6.
     Multibrot { degree: u32 },
     /// `z ← z^d + c` over the dynamical plane at a fixed `c`. The Julia twin of
     /// whichever parameter-plane family shares its degree.
@@ -793,7 +793,7 @@ mod tests {
 
     /// A viewport-less render takes the *family's* row of the home table, not
     /// one shared frame: every row is derived from that family's own set, and
-    /// Phoenix's is the narrowest and tallest of the five.
+    /// Phoenix's is wider than the Mandelbrot row, since its set is tall.
     #[test]
     fn phoenix_comes_home_to_its_own_wider_frame() {
         let resolved = resolve(r#"{"kind":"phoenix"}"#);

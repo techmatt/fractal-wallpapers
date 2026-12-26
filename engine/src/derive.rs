@@ -24,12 +24,10 @@
 //! by pilot, against one view Matt judged by eye and a spread of seats and failures
 //! around it.
 //!
-//! **Two copies of this file exist, on purpose and for now.** This is the engine's; the
-//! other is `explorer/engine-wasm/src/derive.rs` in the `fractal-website` checkout, which
-//! it was copied from, and which that crate keeps until a later website prompt imports
-//! this one instead. The only difference is the inflection pre-map, a feature of that
-//! crate that is off in its shipped build: [`probe_row`] here starts every orbit at the
-//! viewport's own point, which is what that build's identity pre-map does. `render-link`
+//! **This is the only copy.** `explorer/engine-wasm` in the `fractal-website` checkout
+//! imports it, so an edit here reaches the site at its next rebake. [`probe_row`] starts
+//! every orbit at the viewport's own point; that crate's inflection pre-map moves the
+//! point first, so it has a `probe_row` of its own over [`probe_pixel`]. `render-link`
 //! does not call this module — a link carries the value it was drawn at, and a v3+ link
 //! that leaves a derived parameter out is refused rather than derived off a canvas the
 //! command does not have.

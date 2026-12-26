@@ -34,9 +34,9 @@
 //!
 //! So every entry carries a [`Tier`]. A **production** mode may be drawn by
 //! anything; a **niche** mode is renderable on demand by name and is excluded from
-//! every production draw. The exclusion is enforced at the one place a mode is
-//! drawn, [`production_names`] — not at each caller, which is how a rule four
-//! call sites have to remember becomes a rule one of them forgets.
+//! every production draw. Every such draw is Python's, and the exclusion is enforced in
+//! one function there, `engine.production_modes()`, which reads the tier the `modes`
+//! subcommand prints. [`production_names`] states the same rule here, for the tests.
 //!
 //! [`crate::field::FieldSpec::Discrete`] is the harder case and stays out of the
 //! catalog entirely: it is a *teaching* field whose whole purpose is to be worse
@@ -395,9 +395,9 @@ pub fn names() -> impl Iterator<Item = &'static str> {
 
 /// Every mode a production draw may pick, in catalog order.
 ///
-/// **The one place the tier is enforced.** A caller that draws a mode reads this
-/// rather than filtering [`names`] itself, so "production cannot draw a niche
-/// mode" is a property of one function instead of a rule at every draw site.
+/// The tier rule as Rust states it, which a test below holds to the catalog. The
+/// production draws are Python's and read `engine.production_modes()`, which filters
+/// on the tier the `modes` subcommand prints.
 pub fn production_names() -> impl Iterator<Item = &'static str> {
     CATALOG
         .iter()
@@ -451,10 +451,10 @@ pub fn parameter_fits(key: &str, value: f64) -> bool {
 /// A key the mode has no room for is an error. There is no default to fall back to
 /// that would not be a lie about what the caller asked for.
 ///
-/// **Copied, with [`set`] and [`params_of`], from `explorer/engine-wasm/src/lib.rs`** in
-/// the `fractal-website` checkout, which keeps its private copy until a later website
-/// prompt imports these instead. An empty `params` returns the coloring untouched,
-/// which is what every spec that does not name `params` gets.
+/// **The website reads this one and [`params_of`]**: `explorer/engine-wasm` in the
+/// `fractal-website` checkout imports both, so an edit here reaches the site at its next
+/// rebake. An empty `params` returns the coloring untouched, which is what every spec
+/// that does not name `params` gets.
 pub fn tune(
     name: &str,
     mut coloring: Coloring,

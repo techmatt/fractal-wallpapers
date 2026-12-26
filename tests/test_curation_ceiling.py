@@ -217,22 +217,6 @@ def test_a_target_naming_something_that_is_not_a_cell_is_refused() -> None:
     assert ceiling.parse_target("dark_vivid_green=0.05") == ("dark_vivid_green", 0.05)
 
 
-def test_targets_that_ask_for_more_than_one_collection_are_refused() -> None:
-    with pytest.raises(ceiling.TargetRefused, match="only one collection"):
-        ceiling.refuse_targets({"dark_vivid_green": 0.6, "dark_vivid_rose": 0.6}, ["viridis"])
-
-
-def test_a_cell_with_no_carrier_this_pass_can_draw_is_refused_by_name() -> None:
-    with pytest.raises(ceiling.TargetRefused, match="dark_vivid_green"):
-        ceiling.refuse_targets({"dark_vivid_green": 0.05}, ["gray"])
-
-
-def test_a_feasible_target_reports_what_it_may_draw_from() -> None:
-    block = ceiling.refuse_targets({"dark_vivid_green": 0.05}, ["Green Vault", "gray"])
-    assert block["cells"]["dark_vivid_green"]["carriers"] == 1
-    assert block["cells"]["dark_vivid_green"]["best"][0]["map"] == "Green Vault"
-
-
 # --------------------------------------------------------------------------- #
 # The calibrated literals.
 # --------------------------------------------------------------------------- #
@@ -242,7 +226,6 @@ def test_every_ceiling_constant_is_pinned_at_the_value_it_was_calibrated_to():
     pass unchanged on a moved threshold — so a change to one of these numbers is
     a change to which wallpapers ship that no other test would report."""
     assert ceiling.GROUP_CAP == 1, "gallery3: 59 of 91 groups sat above one seat"
-    assert ceiling.TAU_GROUP == 0.10, "the twins sheet's three reference pairs, 0.0999-0.1000"
     assert ceiling.K == 3, (
         "Matt 2026-09-09 off the K sweep, replacing the 2 that family red at 2.45x uniform "
         "and dark_vivid_blue at 3.25x were what it acted on. At n=1000 the cell allowance "
@@ -258,7 +241,6 @@ def test_every_ceiling_constant_is_pinned_at_the_value_it_was_calibrated_to():
         "Matt 2026-09-05, by eye and not off a sitting: exactly 0.90x the 0.03809 set "
         "2026-09-02, which was 0.65x the 0.0586 read off the twins ladder. ALL-PIXEL metric"
     )
-    assert ceiling.TWINS == 2, "one near neighbour is a pair; three of a kind is noticed"
     assert ceiling.GROUP_CAP_RATE == 0.025, "Matt, ckpt 88: 1 up to n=40, 3 at n=150, 25 at n=1000"
 
 
@@ -291,23 +273,6 @@ def test_an_unknown_cap_rule_is_refused_rather_than_read_as_the_default():
 
 def test_the_two_rules_are_the_two_the_flag_offers():
     assert ceiling.GROUP_CAP_RULES == (ceiling.IDENTITY, ceiling.PROPORTIONAL)
-
-
-def test_the_two_pixel_cloud_thresholds_stay_the_distance_apart_they_were_set():
-    """[`TAU_GROUP`] is the *exemption* from the group cap and not a twin test at
-    another number, so it has to be a distance nobody would argue about. If the
-    two ever converged the exemption would stop being a real gate.
-
-    The **gap** is the pin and the ratio is the reading of it. It was 1.706 while
-    `TAU` was 0.0586, 2.625 after the 2026-09-02 ruling took `TAU` to 0.65x that,
-    and 2.917 since the 2026-09-05 ruling took it to 0.90x again. `TAU_GROUP` has
-    not moved through either, so each loosening makes the exemption a wider gate
-    than it was rather than a narrower one. So this is re-baselined a second time
-    and the sentence above it is unchanged: what it guards is that they do not
-    converge.
-    """
-    assert ceiling.TAU < ceiling.TAU_GROUP
-    assert pytest.approx(2.917, abs=0.001) == ceiling.TAU_GROUP / ceiling.TAU
 
 
 def test_the_dominance_thresholds_are_pinned_and_the_family_pair_is_twice_the_cell_pair():

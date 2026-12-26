@@ -153,16 +153,20 @@ twelve hue families under one seat in twelve, and one picture in a hundred and
 fifty green. `curation.ceiling` is the two levers that act on that, and they read
 one feature — `palettes.dominance`, what colour a picture is.
 
-Three tests at each seat, in order, the first failure naming the rejection:
+Eight tests at each seat, in `rules.RULES` order, the first failure naming the rejection:
 
 ```
-group       one seat per palette group, unless this candidate's pixel cloud is
-            more than 0.10 from EVERY picture that group already seated
-dominance   pro rata: with n seats filled including this one, a colour may hold
-            floor(K x t x n) + 1 of them, K = 3, t uniform (1/48 a cell, 1/12 a
-            family) unless a --target moved it. Only a candidate DOMINANT in an
-            over-allowance colour is refused; carrying some of it is fine
-twin        no picture within 0.034281 of two already-shipped ones
+location            one seat a cluster of places
+group_cap           max(1, floor(0.025 n)) seats a palette group
+cell_allowance      pro rata: with n seats filled including this one, a colour may
+family_allowance    hold floor(K x t x n) + 1 of them, K = 3, t uniform (1/48 a cell,
+                    1/12 a family) unless a --target moved it. Only a candidate
+                    DOMINANT in an over-allowance colour is refused; carrying some
+                    of it is fine
+spiral              the share of the seats that may be spirals
+mode_ceiling        the share of the seats one mode may hold, where it has a ceiling
+picture_unreadable  its picture cannot be read, so the next test cannot be asked
+twin                a picture within 0.034281 (ceiling.TAU) of ONE seated picture
 ```
 
 The pro-rata form is the fix for what a cumulative whole-gallery budget did: that
@@ -391,14 +395,11 @@ a colour the mines can supply.
 
 ### `--target <cell>=<fraction>`
 
-Asks for at least `ceil(fraction × N)` pictures dominant in one codebook cell,
-repeatable. At each seat the pass reads `u = need / seats left`: above 1 the target
-**mandates** — only candidates dominant in the cell are eligible; above 0.5 it
-**prefers** — dominant candidates rank ahead of the rest and the judge's order
-breaks the tie inside each half. Below that the judge decides alone. Setting a
-target also replaces the ceiling's allowance for that cell **and for its family**,
-and raises the allowance of the cells the target structurally implies (below), so
-all of it is denominated in one vector.
+Asks for `ceil(fraction × seats filled)` pictures dominant in one codebook cell,
+repeatable. It is a soft demand, seated from the cell's own subpool by the scarcity leg
+beside the mode floors. Setting a target also replaces the ceiling's allowance for that
+cell **and for its family**, and raises the allowance of the cells the target
+structurally implies (below), so all of it is denominated in one vector.
 
 A target never lowers a floor and never pads. An unmet one is reported **SHORT**,
 in the record and in the log. What actually meets a target is something rendering
@@ -409,48 +410,21 @@ rather than repaired, because it seeded its draw on `hash()` over a tuple holdin
 a cell name, which Python randomizes per process, so a draw recorded as seeded was
 not reproducible from its record. `hunt.seed_of` is sha256 and is the shape.
 
-Refused before anything renders if the fractions sum above one, or if a targeted
-cell has no carrier in the pass's own collapsed palette pool. `config.ceiling`,
-`config.targets` and `config.target_feasibility` on the pass record carry every
-constant and every carrier the launch checked.
+Only a misspelt cell or a fraction outside (0, 1] is refused, at the flag
+(`ceiling.parse_target`); a target the pool cannot meet is a recorded shortfall.
+`config.ceiling.targets` on the record carries what was asked.
 
 **A target is also the only lever on the ceiling, which is what a THEMED gallery
-needs.** Solve over a pool restricted to one dominant cell and that cell's own
-allowance is `floor(K × (1/48) × n) + 1` — **9 seats at n=200** — so the program is
-infeasible before any other rule acts, and there is no flag, constant or config that
-raises an allowance except this one. `--target <cell>=1.0` puts it at
-`floor(2 × 1.0 × n) + 1`, raises the family with it, and raises each companion the
-carrier table measures by `t × rate`. Over a pool already filtered to the cell the
-target's own demand costs nothing, because cardinality satisfies it.
+needs.** Solve over a pool restricted to one dominant cell and that cell's own allowance
+is `floor(K × (1/48) × n) + 1` — **13 seats at n=200** — so the ceiling refuses the
+theme past its thirteenth seat, and there is no flag, constant or config that raises an
+allowance except this one. `--target <cell>=1.0` puts it at `floor(3 × 1.0 × n) + 1`,
+raises the family with it, and raises each companion the carrier table measures by `t ×
+rate`. Over a pool already filtered to the cell the target's own demand costs nothing,
+because cardinality satisfies it.
 
-**A target means a share of the seats that get filled, and under `<= n` that is how
-it is spelled.** `_under_fill` relaxes cardinality and nothing else, so a target has
-to survive the relaxation — and rebuilt as the hard `ceil(t × n)` it did not: it went
-on demanding a share of seats the program had stopped promising, so the re-solve was
-infeasible at every count below `n` and the record read `filled: 0` however many
-seats the pool could really fill. The readout disappeared in exactly the case a
-shortage list is read for. Under `<= n` the row is now
-
-    sum(cell) >= t × sum(all)   as   (1 − t) × sum(cell) − t × sum(rest) >= 0
-
-— linear, the same row wherever the seats do come to `n`, and the same demand at
-every smaller size. It is the only weighted row in the program, which is why
-`Program.blocks()` states members as `[(column, coefficient)]` there and both readers
-of a row (`matrices`, `binding`) go through `solve.members_of`. `Program.target_rule`
-names which of the two spellings ran and is on the record beside `cardinality`.
-
-**The fix is guarded but not yet measured on a real pool.** The two instruments the
-read used instead of this readout are still the only *measured* answers to "how big a
-themed gallery is": the solve's own greedy seed (constructive) and `headroom.twin_bound`
-(necessary), which agreed to within two seats on a 2026-08-31 `dark_vivid_green` pool,
-88 and 90. Re-running the read's lime arm at n=200 against this under-fill is what would
-retire them, and it has not been done.
-
-The same rebuild also dropped `floor=program.floor`, so a `--flat-floor` solve's
-under-fill silently reverted to the default per-mode floors — soft either way, so it
-moved the reported objective and not feasibility. Both rules are now carried through
-and both are stated on the under-fill record, on the infeasible branch too:
-`target_rule`, `mode_floor_rule`, `mode_floors`.
+A target is a share of the seats that get FILLED: *`--target <cell>=<fraction>` is a
+share of the realized seats*, below.
 
 ## `curate solve` — one leg, one pool, one command
 
@@ -512,10 +486,10 @@ chooses a gallery needs neither the CUDA wheels nor a MIP.
    greedy had reached **0.418** on the same pool. A view that can cut into the
    place-bests can choose worse than the walk it replaced. This one cannot.
 2. **The rules** (`curation.rules`). One set-level predicate each, over incremental
-   state: `admits` for the seed, `removals` for the swap loop, and never a
-   sequential copy beside a set copy. The state holds which seats carry each cell,
-   family, palette group and mode — *which*, not how many, because a swap has to
-   know what to take out.
+   state: `admits` for the seed; `counted_removals`, then `narrowed` for the diversity
+   rule, for the swap loop; and never a sequential copy beside a set copy. The state
+   holds which seats carry each cell, family, palette group and mode — *which*, not how
+   many, because a swap has to know what to take out.
 3. **The greedy seed.** The seating order this project already had: the mandated
    demands from their own subpools scarcest first, then the ranked walk.
 4. **1-swap improvement.** One seat out, one candidate in, accepted only on strict
@@ -1127,16 +1101,16 @@ defect, caught by re-deriving the prune rather than by the n=150 replay, which
 could not see it because that pool's shortfall is zero from the seed onward.
 
 **The second is per candidate, and it is what keeps a pass cheap.** Every seat that
-could leave for a candidate is in its **counted** removal set — the four counted
+could leave for a candidate is in its **counted** removal set — the counted
 rules intersected, which is dictionary lookups — because the diversity rule can
 only ever narrow it. So a candidate worth no more than the weakest member of that
 set cannot improve tier 4 (the sum needs the arrival to beat the departure) and
-cannot improve tier 2 either (for the worst seat to rise, the seat that leaves must
+cannot improve tier 3 either (for the worst seat to rise, the seat that leaves must
 *be* the worst one, which puts the worst seat inside the set). It is decided before
 any picture is opened. `solve.Gallery.hopeless` is the predicate.
 
-Tier 3 is the exception and it is load-bearing: a low-ranked row covering a starved
-mode is exactly the swap the third tier exists for, so a candidate counting towards
+Tier 2 is the exception and it is load-bearing: a low-ranked row covering a starved
+mode is exactly the swap the second tier exists for, so a candidate counting towards
 a currently-short demand is never hopeless.
 
 **Measured on the pool at n=150**, with the reduced-signature store below: the
@@ -1169,7 +1143,7 @@ that takes a met demand short loses tier 2 whatever it is worth, so the eight
 weakest can all lose there while a ninth wins on tier 4 — and the narrowing can
 drop those eight out of `leaving`, putting the ninth inside the offered set. The
 whole counted set is scanned for that reason, and `solve.PRECHECK_REMOVALS` (256)
-bounds the **cost** and never the argument: a candidate the four counted rules all
+bounds the **cost** and never the argument: a candidate the counted rules all
 admit has an empty requirement list, which intersects to every seated key, so those
 — the ones the diversity rule alone refuses — are left to the old path rather than
 scored a seat at a time against the single picture the scan is trying to save.
@@ -1413,7 +1387,7 @@ Per `solver_design` §Themed, and they are one decision rather than four flags:
 * `--target <cell>=1.0` and `--flat-floor`, which the flag sets as **defaults**
   and not as overrides — a themed pass naming its own target or its own floor
   keeps it. Without the target the cell allowance is `floor(K x (1/48) x n) + 1`
-  and refuses the theme at nine seats.
+  and refuses the theme past thirteen seats at n=200.
 
 Rows outside the cell are recorded `not_dominant_in_the_theme`, which is pool
 construction and sits beside `below_its_mode_bar` rather than among the rules:
@@ -1816,12 +1790,13 @@ whole way up, while ≥3 precision climbs 0.913 → 1.000. Read `P(>=4)` as a *t
 -cutpoint screen with a fourth-cutpoint name. The worst-seat tier above is
 therefore doing real work — it is the ≥3 floor it protects.
 
-**Where `P(>=4)` is read at all, and where it only orders.** The column **acts as a
-bar in exactly one place**: `headroom.clearing`, at `headroom.DEFAULT_BAR` — and
-only for the modes that can field twenty-five distinct clearing locations there.
-The others clear on `P(>=3) >= 0.50` (`headroom.FALLBACK_BAR`), so more than half
-the mode roster never meets a `P(>=4)` bar. `curation.depth.mode_bars` and
-`clears_its_bar` read the same rule and re-state nothing.
+**Where `P(>=4)` is read at all, and where it only orders.** The column **acts as a bar
+in exactly one place**: `headroom.clearing`, at `headroom.DEFAULT_BAR` — and only for
+the modes that can field twenty-five distinct clearing locations there. The others clear
+on `P(>=3) >= 0.50` (`headroom.FALLBACK_BAR`). On the general pass over the whole pool
+all thirteen accepted modes are on `P(>=4)`; a themed pass or a narrowed pool can still
+read `P(>=3)`. `curation.depth.mode_bars` and `clears_its_bar` read the same rule and
+re-state nothing.
 
 Everywhere else the column is an **ordering** and never a gate: `solve.pool`
 (presence only — a row with no `p_ge4` is refused `no_score`),
@@ -1836,14 +1811,13 @@ many groups took it.
 **Every acting bar in the release path is on `P(>=3)`, not `P(>=4)`.**
 `selection.entries` builds its rank key from `p_ge3`; `floors.release_bar` and
 `curation.rejection` call `.acts()` on `p_ge3`, and there is **one** such bar —
-`floors.ACTING_RELEASE_BARS` holds `strange_render` alone. (`floors.gallery_floor`
-was the third caller and was retired on 2026-09-07, its pass having gone in
-`31a901a`; `floors.measured_floor` hands back a measurement now and calls nothing.)
-The
-supply engine's `GOOD_FLOOR` and `GREAT_CUT` are on the **location** head. So the
-sentence to carry is: *`P(>=4)` decides who is in the pool for seven modes,
-decides the **seating** order for nobody any more, and still decides every
-ordering the pool is built by; nothing at release reads it.*
+`floors.ACTING_RELEASE_BARS` holds `strange_render` alone. (`floors.gallery_floor` was
+the third caller and was retired on 2026-09-07, its pass having gone in `31a901a`;
+`floors.measured_floor` hands back a measurement now and calls nothing.) The supply
+engine's `GOOD_FLOOR` and `GREAT_CUT` are on the **location** head. So the sentence to
+carry is: *`P(>=4)` decides who is in the pool for all thirteen accepted modes on the
+general pass over the whole pool, decides the **seating** order for nobody any more, and
+still decides every ordering the pool is built by; nothing at release reads it.*
 
 **"Decides the order for nobody" was the sentence here until 2026-09-09 and it was
 wrong** — it contradicted the paragraph above it, which lists five sites. The
@@ -2006,7 +1980,7 @@ hard one was wrong in exactly the case a target is set for: it demands a share o
 seats nobody is promising to fill, so an under-filled answer reported nothing at
 all. This leg never promises `n`, so the demand is `ceil(t * seats filled)`, it is
 seated from its own subpool by the scarcity leg beside the mode floors, and it
-counts in the third objective tier.
+counts in the second objective tier.
 
 It also raises that cell's and its family's ceiling allowance through
 `ceiling.Rule` — otherwise a demand would be refused by the ceiling it asked for.
@@ -2497,10 +2471,10 @@ A collection record needs nothing from the builder a general one does not: the f
 tallied off the rows and `page_order`'s allowance already handles a page that is all one
 mode or one family. The header now names the solve, so a page says which collection it is.
 
-⚠ **Nothing pins an unpublished record's candidates.** `protected_keys()` reads the keep
-list, so a prune can take a picture these pages show. The page falls back to a *no picture
-on this disk* tile, and `viewers` over the same stamps rebuilds it. It renders nothing, so a
-full set of 21 took 46 s on 2026-09-19, on top of the solves.
+⚠ **A record taken with `--no-keep`, or released, pins nothing.** `protected_keys()`
+reads the keep list, so a prune can take a picture these pages show. The page falls back
+to a *no picture on this disk* tile, and `viewers` over the same stamps rebuilds it. It
+renders nothing, so a full set of 21 took 46 s on 2026-09-19, on top of the solves.
 
 ### The page opens in a derived presentation order, and it moves nothing
 
@@ -2676,12 +2650,11 @@ machine. `curate solve list` marks every line.
 **And an unpublished record is DISCARDED by default**, Matt's ruling of 2026-09-13.
 **Keeping needs a reason and discarding does not** — a leg that recorded a gallery to
 measure something against deletes it once the measurement is taken, and says so in its
-report. A solve is cheap to re-run; what a leftover record costs is misreading hazard and
-prune protection. **The keep list**: the published stamps, any record a published or
-upcoming figure cites, and the current official n=1000 record — which since 2026-09-14 is
-`20260914T171846Z` and is **published**, so it is kept by `PUBLISHED` rather than by
-`KEPT_UNPUBLISHED` and is named by exactly one of them. `CLAUDE.md` carries the rule,
-because a leg reads that file and not this one before it acts.
+report. A solve is cheap to re-run; what a leftover record costs is misreading hazard
+and prune protection. **The keep list**: the published stamps, any record a published or
+upcoming figure cites, and the official n=1000 record, `tentative.DEFAULT`
+(`final139_general`), which is published and so kept by `PUBLISHED`. `CLAUDE.md` carries
+the rule, because a leg reads that file and not this one before it acts.
 
 #### The first publication, and what it changed — `20260914T171846Z`, 2026-09-14
 
@@ -2792,24 +2765,25 @@ move, because `kept()` is the union and every reader of the keep list asks it.
 
 **Publication, durability and retention are three questions, and the protection below is
 the durable one.** A record on the **keep list** is *protected*: `protected_keys` reads
-`tentative.kept()` — `PUBLISHED` plus `KEPT_UNPUBLISHED` — and nothing else. What
-publication buys is a clone; what it does not buy is protection, and what protection now
-costs is a line in a tuple. What an unpublished record gives up is a Durable-class save,
-check or restore and a place in an archive copy.
+`tentative.kept()` — `PUBLISHED` plus the keep file (`tentative.keep_path()`) — and
+nothing else. `curate solve record` keeps by default; `--no-keep`, or `curate solve release
+<stamp>` after, does not. What publication buys is a clone; what it does not buy is
+protection, and what protection costs is a line in the keep file. What an unpublished
+record gives up is a Durable-class save, check or restore and a place in an archive copy.
 
 ⚠ **Until 2026-09-13 the sweep was store-wide**, so a record pinned its seats by merely
 existing and deleting it was the only release. That made preservation a property of an
 artifact nobody had decided to keep, which is the policy backwards and is why sweeping
 the store kept arriving as a recurring approval. The night it changed, 24 off-list
 records moved to `scratch/` and `protected_keys()` fell **7,291 → 4,503 keys**. The test
-for a `KEPT_UNPUBLISHED` entry is that something *resolves* the record — code that reads
+for a keep-file entry is that something *resolves* the record — code that reads
 its rows, or a figure that names `<stamp>|<key>` — and not that something mentions it:
 every `gallery_grade` batch names the record it was cut from in its prose, and none of
 those is a reason to pin anything, because the corpus rows carry their own join.
 
-**So a DIAGNOSTIC solve either writes no record or has its records swept at the
-checkpoint boundary**, and the reason is the paragraph above rather than tidiness: the
-protection is unconditional, so a throwaway smoke run silently pins candidate rows
+**So a DIAGNOSTIC solve writes no record, or takes `--no-keep`, or is released at the
+checkpoint boundary**, and the reason is the paragraph above rather than tidiness: a
+record is kept by default, so a throwaway smoke run silently pins candidate rows
 against retention for as long as nobody remembers to delete it, and nothing in a prune's
 output says which record is holding a key or whether anybody meant it to. A smoke solve
 is run to find out whether a thing works and its findings live in the report; its seats
@@ -2818,8 +2792,8 @@ per cell, 1,131 seats — and deleting them on 2026-09-12 released **712** keys 
 prune, the other 354 being seats another record holds anyway. That gap is the second
 half of the point: the cost of leaving one is neither the seat count nor zero, and it is
 not knowable without deleting the record. **This was a note when it was written and the
-2026-09-13 ruling made it the rule**; there is still no behaviour behind it — the sweep is
-a person deleting the stamp, which is the only thing that releases a seat.
+2026-09-13 ruling made it the rule**: `curate solve release <stamp>` is what releases a
+seat.
 
 ⚠ **A record is two directories and deleting the stamp takes only one.** The tentative
 record is `artifacts/curation/tentative/<stamp>/` and the solve record it names is
@@ -3393,10 +3367,8 @@ the engine's nineteen — a weight-0 mode has no row in the pool to bar. The rea
 was taken on 2026-08-30 over the same fourteen: `tail_itinerary` was briefly a
 fifteenth and was never in it, and it is weight 0 as of 2026-08-31, so the roster
 the reading was taken over was the roster again. **It is thirteen since
-2026-09-04**, when `exp_smoothing` went to weight 0 — it was one of the eight on
-the default bar, so the current split of that same reading is seven on the
-default and six on the fallback. Nothing was re-measured; a mode leaving the
-roster takes its row out of the pool and its bar with it.
+2026-09-04**, when `exp_smoothing` went to weight 0 — a mode leaving
+the roster takes its row out of the pool and its bar with it.
 Which mode is on which bar is the last column of the capability table under
 `mode_policy` below, and is not restated here.
 
@@ -3601,16 +3573,12 @@ to `--mode-floor 1` — 0 seats different, the same 13 mode counts, `cell_allowa
 `sum(x in m) + d_m >= floor_m` with a penalty. Fixed 2026-08-30: the inner walk stops
 on the floor or on a spent subpool, never on its own first success.
 
-The two solvers agree at a floor of 2 wherever the floor is **free**, which is the
-limit of what an agreement between them can mean. The exact solver's mode floor is
-soft and third in a lexicographic objective, so a floor that would cost a point of the
-worst seated score is a floor it declines to fill; the greedy fills one
-unconditionally. `test_the_greedy_and_the_exact_solver_seat_the_same_rows_at_a_floor_of_two`
-is the pin, and it is built so the floor costs nothing.
+`test_a_floor_of_two_seats_two_of_each_mode_and_not_one` in `tests/test_solve.py` is the
+pin.
 
 **`solve.ranking_for` is the one place a pass pays for its key**, off
 `solve.DEFAULT_KEY` and `solve.DEFAULT_GROUP_CAP`, reading the flatness sidecar
-and the location scores once per pool, and `seat(order=...)` overrides it — *Both
+and the location scores once per pool, and `solve.solve(order=...)` overrides it — *Both
 gallery decisions flipped on 2026-08-28, and the incumbent is still reachable* in
 [`GALLERY_decisions.md`](GALLERY_decisions.md).
 
@@ -3751,7 +3719,7 @@ and the spiral cap actually bind on, measured 2026-09-10*.
 `off`) runs no cap at all and the `spiral` refusal column is zero by construction;
 `1.0` runs the cap and lets it not bind, which is what a record that should *say*
 it ran a cap is spelled with; `0` runs a cap whose allowance is zero, so no spiral
-may be seated at all and the refusal column fills. `curate_commands.spiral_cap_value`
+may be seated at all and the refusal column fills. `curate_solve_commands.spiral_cap_value`
 is the converter that keeps the three apart.
 
 **The cap is on the record's `config` block as of the same day**, beside `n` and
@@ -3765,18 +3733,12 @@ the same reason at one remove: a ladder is a series taken over weeks, and a rung
 drawn after the ruling is not comparable with one drawn before it, so each says
 which it is rather than leaving a reader to date it.
 
-**The flag is the seating's, and `curate solve` has no equivalent.** There the cap is a
-*generated pairwise row* and never a counted one: `solve.Pairs.rule_for` asks a same-group
-pair for `max(TAU, TAU_GROUP) = 0.10` and every other pair for `TAU`. The solve record
-used to carry a `group_cap` field describing one seat per palette group, which no block
-ever wrote — it is now `pairwise_rule` and states the row that actually runs, and
-`tests/test_solve.py` holds every `ceiling.Rule` field named on that record to being one
-`solve.py` genuinely reads. So there is no cap to name, raise or switch off in a solve — the only way to run one without
-it is to make `rule_for` return the diversity rule for every pair, which is a code change
-and not a flag. Neither is there any way to turn the cap **off** in the seating: both rules
-go through `max(1, ...)`, so the lowest either reaches is one seat a group. A caller inside
-the process can pass `seat(rule=ceiling.Rule(group_cap=...))` with any integer, and that is
-the whole of the raise-past-binding lever.
+**`curate solve run --group-cap` picks the rule**, `proportional` by default;
+`config.ceiling.group_cap` and `group_cap_rule` on the record say what ran. It is a count
+under either rule (*The pairwise rule is now one rule and it is a count*). There is no
+off: every rule goes through `max(1, ...)`. `solve.solve` sets `rule.group_cap` itself, so
+a `ceiling.Rule` passed in cannot change it; a themed pass's `--themed-cap` is the one way
+to name a number.
 
 **`--group-cap proportional` is `max(1, floor(0.025 n))`** — 1 up to n=40, 3 at n=150,
 25 at n=1000 — against `ceiling.GROUP_CAP = 1`, the identity cap. The `max(1, ...)` is
@@ -3904,7 +3866,7 @@ against an allowance of 200 at n=1000.
 
 `solve.render_seats` with the seating's own directory, so the geometry, the autolevel
 stamp and the resume rule live in one place rather than two. Pictures and
-`autolevel_stamps.jsonl` land in `artifacts/curation/seat/<name>/release/`, each seat
+`autolevel_stamps.jsonl` land in `artifacts/curation/solve/<name>/release/`, each seat
 gains `release_picture`, `release_geometry` and `release_autolevel`, and the record is
 rewritten after the leg.
 
@@ -3932,14 +3894,14 @@ about are the four `direct_trap_*` seats and the two `itinerary` seats, whose ki
 `autolevel.applies_to` answers no for.
 
 **Releasing only the seats that changed is a copy, not a flag.** `solve._already`
-carries a picture across when `<seat key>.png` is on disk in the leg's own `release/`
-at the regime's resolution, so the way to re-seat and pay for the delta alone is:
-seat once with `--no-sheet` to learn the delta, copy the unchanged seats' PNGs — and
-their lines of `autolevel_stamps.jsonl`, which is where `render_seats` reads a reused
-seat's stamp back from — into the new seating's `release/`, then seat again with
-`--release`. Measured re-seating `g1_n150` as `g2_n150` after `mine1h`: **23 rendered,
-127 reused, 53.4 s of render and 110 s for the whole pass**, against 566 s for the
-same 150 cold. Seat keys are recipe keys, so an unchanged seat's file name is
+carries a picture across when `<seat key>.png` is on disk in the leg's own `release/` at
+the regime's resolution, so the way to re-seat and pay for the delta alone is: solve
+once with `--no-render` to learn the delta, copy the unchanged seats' PNGs — and their
+lines of `autolevel_stamps.jsonl`, which is where `render_seats` reads a reused seat's
+stamp back from — into the new solve's `release/`, then run `curate solve run` again
+without `--no-render`. Measured re-seating `g1_n150` as `g2_n150` after `mine1h`: **23
+rendered, 127 reused, 53.4 s of render and 110 s for the whole pass**, against 566 s for
+the same 150 cold. Seat keys are recipe keys, so an unchanged seat's file name is
 unchanged by construction and nothing has to be matched up by hand.
 
 #### No floor is read at shipping geometry, anywhere in this project
@@ -3957,23 +3919,25 @@ What acts instead, and all of it on the **candidate** column:
 |---|---|---|
 | `headroom.clearing`, pool construction | `solve.Q4_BAR` = `floors.RELEASE_ADVISORY` = 0.50 | the candidate's `P(>=4)` |
 | the same, for a mode with fewer than `FALLBACK_LOCATIONS`=25 clearing places | `floors.RELEASE_ADVISORY` = 0.50 | the candidate's `P(>=3)` |
+| `solve.at_fine_bar`, pool construction | `solve.DEFAULT_FINE_BAR` = 0.030242 | the gallery-grade head's `p_fine(>=4)` |
 | `selection.py` (a run) | `floors.STRANGE_RELEASE_BAR` = 0.770, strange only | the candidate's `P(>=3)` |
 
-The third does not act on the `curate solve` path at all — the leg's only bar is the
-first two. `headroom.bars` already carries this on its own record under `provisional`,
-and that block is the honest statement of the position: the bars here are
-candidate-column bars, nothing re-scores at shipping geometry, and no crossover fitted
-at label geometry is transported onto this column. **Moving that is a ruling, not a
-fix**, and nothing in the release leg should improvise one.
+The last does not act on the `curate solve` path at all — its bars are the first three.
+`headroom.bars` already carries this on its own record under `provisional`, and that
+block is the honest statement of the position: the bars here are candidate-column bars,
+nothing re-scores at shipping geometry, and no crossover fitted at label geometry is
+transported onto this column. **Moving that is a ruling, not a fix**, and nothing in the
+release leg should improvise one.
 
 ### The leg attribution on the record, which is the mining list
 
-Schema 3. Every seat carries **`rank_percentile`** — its own rank value against the
-whole clearing pool, before the neutral pre-selection — and **`leg`**, which of the two
-legs placed it. There are exactly two and they are spelled as the walk spells them:
-`mode_floor` (the scarcity leg, each mandated mode from its own subpool, scarcest first)
-and `general_pool` (the ranked walk). There is no `cell fill` leg; the cell allowance is
-a ceiling applied *inside* the ranked walk and never a stage that places a seat.
+Every seat carries **`rank_percentile`** — its own rank value against the whole clearing
+pool, before the neutral pre-selection — and **`leg`**, which of `solve.LEGS` placed it:
+`mandate` (the scarcity leg: mode floors, colour floors and targets, each from its own
+subpool, scarcest first), `general_pool` (the ranked walk), `swap`, `augment`, or
+`pinned` for a pin. `seated_for` holds the exact demand. There is no `cell fill` leg;
+the cell allowance is a ceiling applied *inside* the ranked walk and never a stage that
+places a seat.
 
 `attribution` then aggregates three things a mine can be aimed with:
 
@@ -4092,18 +4056,18 @@ whose picture is on disk rather than the pool — the pool excludes a row a pers
 rejected and a row off the candidate regime, and the rank key has to be *fitted* on
 some of those.
 
-**A merged leg is invisible to a rank-key seating until this has been swept.** The
-sidecar is keyed on the recipe, so every candidate a hunt, a mine or a depth run
-merges arrives without a reading — and `rank_key` needs the column, so those rows
-come back **unranked**, which the walk sorts *last* and never refuses. They are in
-the pool, they clear their bars, they are counted in the clearing population, and
-none of them can win a seat while a ranked row is left. `mine1h` merged 8,192 rows
-and seated **none** of them: the record said `unranked: 8192, no_flatness: 8192` and
-1,326 of the 7,353 clearing candidates were `unreadable_by_the_key`. A sweep
-afterwards cost **33.3 s** for those 8,192 pictures and the same seating then moved
-23 seats. So the order is `merge` → `flatness sweep` → `seat`, and the two places
-that say whether it was done are `order.coverage.no_flatness` on the seat record and
-`curate flatness coverage`.
+**A merged row is invisible to a rank-key seating until this has been swept, and
+`candidate_ledger.merge` sweeps the rows it is merging.** The sidecar is keyed on the
+recipe, so a candidate nothing has swept has no reading — and `rank_key` needs the
+column, so those rows come back **unranked**, which the walk sorts *last* and never
+refuses. They are in the pool, they clear their bars, they are counted in the clearing
+population, and none of them can win a seat while a ranked row is left. `mine1h` merged
+8,192 rows before the merge swept, and seated **none** of them: the record said
+`unranked: 8192, no_flatness: 8192` and 1,326 of the 7,353 clearing candidates were
+`unreadable_by_the_key`. A sweep afterwards cost **33.3 s** for those 8,192 pictures and
+the same seating then moved 23 seats. No separate step is owed now: the order is `merge`
+→ `gallery-grade score-pool` → `curate solve`. `order.coverage.no_flatness` on the solve
+record and `curate flatness coverage` still say if a sweep was missed.
 
 **And a seating on a key it cannot read now REFUSES, which is the whole reason to
 know the order.** `solve.solve` raises `SolveRefused` when any clearing candidate
@@ -4232,22 +4196,17 @@ an artificial floor of 1 it is 18 modes, one seat each but for `smooth` at 3.
 ### The twin test is the diversity rule, and it is the last one
 
 `ceiling.TAU = 0.034281` in the pixel-cloud metric, against every already-seated
-picture, sequentially. It is **not** in the solve and the solve's complexity does not
-change: a rule that reads the seats already taken costs one signature per surviving
-candidate, where a solver carries it as a quadratic family of rows.
+picture, refusing on the FIRST neighbour inside it (`rules.TWIN_NEIGHBOURS = 1`).
 
-It runs last of the five because it is the only one that opens a picture. Every
-candidate the four counting rules refuse is a signature not made, and each comparison
-against a seat is screened by `solve.BOUND` — the same sound lower bound the cutting
-plane uses — so a seat the bound puts at or beyond tau is never measured.
+It is the last of `rules.RULES` because it is the only one that opens a picture. Every
+candidate the counted rules refuse is a signature not made, and each comparison against a
+seat is screened by the lower bound `rules.BOUND` states, so a seat the bound puts at or
+beyond tau is never measured.
 
 **`solve.RADIUS` (0.07) is retired.** Two spellings of one fact is a silent null:
 both were answering "do these two read as one wallpaper", so a pair one refused and
 the other passed was a disagreement between two numbers nobody had chosen between.
-Every reader now reads `ceiling.TAU`, which is the one somebody set by eye. Note that
-the seating and the solve refuse on the **first** neighbour inside tau, where the
-shipped seating refuses on the second (`ceiling.TWINS = 2`); the two
-are different policies and both records say which they applied.
+Every reader now reads `ceiling.TAU`, which is the one somebody set by eye.
 
 **A quarter of the ledger has no picture, and both readers of one now fail closed.**
 While the picture rule ran on its own ranking at its own K, the store dropped the
@@ -4314,8 +4273,8 @@ twin test. They are near-orthogonal, so one rule cannot be both, and both are pl
 
 `RADII` stays a set of candidates to look at, and the sheet — near pairs at each
 radius, ordered by distance, as pictures — is the instrument. That is how
-`ceiling.TAU`, `ceiling.TAU_GROUP` and the retired pass's draw radius were all set, and every one
-of them is recorded with who set it.
+`ceiling.TAU`, the retired same-group distance (0.10) and the retired pass's draw radius
+were all set.
 
 The pre-selection is a greedy suppression over **places**, each represented by its
 strongest clearing candidate, strongest first — on the fine head's `p_fine(>=4)`
@@ -4512,16 +4471,16 @@ had to measure for itself because this verb could not.
 
 ### The output schema is the durable part
 
-`growth.jsonl` is what the website's `pipeline-growth` figure bakes from, so the
-schema is documented at the top of `growth.py` — every field, its unit, and which
-of them are approximate — and `curation/growth_plot.py` is deliberately not its
-only reader. Two labels are approximate and say so on every row: `attempts` counts
-the ledger rows *surviving* in the drawn visits, and retention keeps three per
+The schema is documented at the top of `growth.py`: every field, its unit, and which of
+them are approximate. The website's `pipeline-growth` figure reads its own
+`builder/pool_study.py` file, drawn with this module's `visits`, `draw` and `restrict`.
+Two labels are approximate and say so on every row: `attempts` counts the ledger rows
+*surviving* in the drawn visits, and retention keeps `RETAIN_PER_PAIR` (5) per
 `(location, mode)`, so it is a floor on what was attempted; `mining_seconds` sums
-`hunt.seconds` over the same rows and is blind to any row written before that
-stamp existed. Both are summed over the visits actually drawn rather than scaled
-from the nominal fraction, because the draw is random and its realized effort is
-not its expected effort.
+`hunt.seconds` over the same rows and is blind to any row written before that stamp
+existed. Both are summed over the visits actually drawn rather than scaled from the
+nominal fraction, because the draw is random and its realized effort is not its expected
+effort.
 
 `manifest.json` beside it carries the **pool stamp** — a sha256 over the sorted
 candidate keys — which is what says whether two runs are comparable directly or
@@ -4671,8 +4630,8 @@ and what it measured.
 naming nothing. `--flat-floor` is the way off, back to `solve.mode_floor`'s flat
 `floor(n / 100)`. `test_the_floor_rule_is_the_default_and_a_flag_is_what_turns_it_off`
 asserts both halves on the parser and on the record a seating writes, and
-`test_the_exact_solver_is_floored_by_the_same_rule_the_greedy_is` pins that the two
-legs answer one question.
+`test_one_leg_is_floored_by_one_rule_and_the_demands_carry_it` pins that the demands
+carry the same floors.
 
 **Why it is on rather than measured further.** Matt's ruling, ckpt 94: diversity
 definitionally makes a better gallery, so the floors ARE the design — the
@@ -4707,13 +4666,13 @@ and re-deriving it is `python -c` over those four names, never a measurement.
 | `trap_circle` | field | yes | yes | **0 niche** | none |
 | `smooth_stripe` | composite | no | yes | 2 promoted | `P(>=4)` |
 | `threads` | composite | no | yes | 2 promoted | `P(>=4)` |
-| `smooth_mean_angle` | composite | no | yes | 2 promoted | `P(>=3)` fallback |
-| `smooth_angle_min` | composite | no | yes | 2 promoted | `P(>=3)` fallback |
-| `smooth_curvature` | composite | no | yes | 1 normal | `P(>=3)` fallback |
+| `smooth_mean_angle` | composite | no | yes | 2 promoted | `P(>=4)` |
+| `smooth_angle_min` | composite | no | yes | 2 promoted | `P(>=4)` |
+| `smooth_curvature` | composite | no | yes | 1 normal | `P(>=4)` |
 | `smooth_trap_circle` | composite | no | yes | **0 niche** | none |
-| `direct_trap_screen` | direct | no | **no** | 1 normal | `P(>=3)` fallback |
-| `direct_trap_multiply` | direct | no | **no** | 1 normal | `P(>=3)` fallback |
-| `direct_trap_lines` | direct | no | **no** | 1 normal | `P(>=3)` fallback |
+| `direct_trap_screen` | direct | no | **no** | 1 normal | `P(>=4)` |
+| `direct_trap_multiply` | direct | no | **no** | 1 normal | `P(>=4)` |
+| `direct_trap_lines` | direct | no | **no** | 1 normal | `P(>=4)` |
 | `direct_trap_ring` | direct | no | **no** | **0 niche** | none |
 | `itinerary` | modulate | no | **no** | 2 promoted | `P(>=4)` |
 | `tail_itinerary` | modulate | no | **no** | **0 niche** | none |
@@ -4751,10 +4710,12 @@ modes the engine refused a dump for at runtime; it is empty on a fresh interpret
 so a document that prints both columns is printing the same column twice.
 
 **The bar is the one column that is not a code constant.** A mode falls back to
-`P(>=3) >= 0.50` when fewer than `headroom.FALLBACK_MIN` (25) distinct locations
+`P(>=3) >= 0.50` when fewer than `headroom.FALLBACK_LOCATIONS` (25) distinct locations
 clear `P(>=4) >= 0.50`, which is a fact about the pool on the day. The column above
-is read off the newest seating record — `mode_policy_switch_n150`, 2026-08-30, over
-275,822 candidates of which 20,028 cleared — and it moves when the pool moves.
+is read off `final139_general` (2026-09-22), a general pass over the whole pool, where all
+thirteen clear the default, and it moves when the pool moves. A narrower pass can still
+read `P(>=3)`: a themed one puts every mode there, and one restricted to a mode leaves
+the other twelve on the fallback.
 `config.bars` on any `solve.json` is the authority for that record's own pass. A
 niche mode has no bar because it has no row in the pool to bar: `solve.pool` refuses
 it upstream.

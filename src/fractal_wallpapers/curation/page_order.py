@@ -194,11 +194,6 @@ MARK_COLUMNS: frozenset[str] = frozenset({"spiral"})
 #: none. `cell` and `hue_family` are the two columns this module prices highest, so
 #: the smallest reach that costs them nothing is the reach, and preferring 4 for its
 #: one fewer mode pair would be fitting the constant to two records.
-#:
-#: It is a different question from [`WINDOW`] and not a smaller version of it: the
-#: window is a screenful, this is the eye's own grouping — two tiles side by side
-#: read as one picture twice, and the pair one tile apart is the next thing a reader
-#: sees.
 ADJACENCY_REACH = 2
 
 #: What a touch costs, as a multiple of the column's own [`ATTRIBUTE_WEIGHTS`]
@@ -474,9 +469,8 @@ def order(rows, vectors: dict | None = None, window: int = WINDOW) -> list[int]:
                 penalty[key] = penalty.get(key, 0.0) + weight
         # The touching seats, on their own short taper: the seat one back weighs 1
         # and the seat `ADJACENCY_REACH` back weighs 1/reach. A separate dict rather
-        # than a heavier weight in `penalty`, because this term is **not** allowanced
-        # and that one is — mixing them would hand the abundant value its allowance
-        # here too, which is the whole gap this term closes.
+        # than a heavier weight in `penalty`, because its allowance is scaled to the
+        # reach (`reach` below) and not to the window.
         touching: dict = {}
         beside = placed[-ADJACENCY_REACH:]
         for back, at in enumerate(reversed(beside), start=1):

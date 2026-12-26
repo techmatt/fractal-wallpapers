@@ -63,10 +63,8 @@ this module only says what it is.
 ## Targets, and what they are not
 
 `--target dark_vivid_green=0.05` asks for at least `ceil(0.05 * N)` pictures
-dominant in that cell — [`Rule.wanted`], which is what a solve turns into a
-constraint row. The seat-by-seat urgency ladder that used to read `u = need /
-seats left` and mandate or prefer on it belonged to the deleted seating; a solve
-states the ask as a constraint instead, and satisfies it or is infeasible.
+dominant in that cell — [`Rule.wanted`]. A solve carries it as a soft demand
+([`curation.solve.Demand`]), seated from its own subpool.
 
 A target is not a floor that moves and not a pad. An unmet target is reported
 **SHORT**, in the record and in the report, and the seats it could not fill are
@@ -79,15 +77,15 @@ reaches a seat at all. [`curation.hunt`]'s conditioned leg is that lever, and
 Setting a target also **replaces the default allowance** for that cell and for
 its family, so the ceiling and the target are denominated in one vector: asking
 for green at 5% says green *should* be 5% of the gallery, and the ceiling then
-lets it run to twice that.
+lets it run to three times that.
 
 ## And it raises what the target implies
 
 A carrier of one cell is dominant in more than one cell: on the reference fields
 a `dark_vivid_lime` delivery lands `dark_muted_lime` 42% of the time and
 `light_muted_lime` 34%. So a target that raised only its own cell's allowance
-sends its own seats against its companions' untargeted allowance of three, and
-the program is refused for a reason nobody chose. A target of `t` therefore also
+sends its own seats against its companions' untargeted allowance, and
+they are refused for a reason nobody chose. A target of `t` therefore also
 raises each companion's share by `t` times that companion's **measured**
 co-dominance rate ([`palettes.carriers.co_dominance`]), and the companion's
 family by the same unless it is the target's own family — which the target has
@@ -108,7 +106,7 @@ from dataclasses import dataclass, field
 
 from fractal_wallpapers.palettes import dominance
 
-#: Seats one palette group may take, before the exemption.
+#: Seats one palette group may take.
 #:
 #: **One.** gallery3's 150 seats named 91 distinct groups and 59 of them sat above
 #: this — `wallhaven_wallhaven-1joljg` seven times, `Furnace Rose` four, and one
@@ -243,18 +241,6 @@ def themed_group_cap(n: int) -> int:
     return max(1, int(math.floor(THEMED_GROUP_CAP_RATE * max(0, int(n)))))
 
 
-#: How far apart two pictures of one palette group have to be for the second to
-#: be seated anyway, in the pixel-cloud metric.
-#:
-#: **0.10**, which is where two pictures are plainly different pictures: the three
-#: reference pairs on the twins sheet land at 0.0999-0.1000 and were read that
-#: way by eye. It is high on purpose against [`TAU`] below — this is not a twin
-#: test with a different number, it is the *exemption* from a cap on the map, and
-#: it has to be a distance nobody would argue about. Same-group pairs in gallery3
-#: run 0.0121 to 0.4111, so the exemption is a real gate rather than a formality:
-#: a group's second seat has to earn it.
-TAU_GROUP = 0.10
-
 #: How much headroom a colour gets over its target rate before the ceiling acts.
 #:
 #: **Three since 2026-09-09**, Matt's ruling off the `K` sweep, replacing the two
@@ -380,12 +366,6 @@ FAMILY_SHARE = 1.0 / 12.0
 #: percentile that matters.
 TAU = 0.034281
 
-#: How many pictures inside [`TAU`] it takes to refuse. **Two**: one near
-#: neighbour is a collection with a pair in it, which is what a gallery of a
-#: hundred and fifty looks like when it is working. Three of a kind is the thing
-#: a person notices.
-TWINS = 2
-
 
 class TargetRefused(RuntimeError):
     """A target cannot be launched, and starting would spend a pass to find out."""
@@ -417,50 +397,6 @@ def parse_target(text: str) -> tuple:
     return cell, value
 
 
-def refuse_targets(targets: dict, pool: list) -> dict:
-    """Refuse a target set that cannot be met, before a render is spent.
-
-    Two refusals and both are about being able to *keep the promise*:
-
-    * **The fractions have to fit.** A target is a share of the collection and
-      the shares of disjoint cells add up, so a set summing above one is asking
-      for more pictures than there are seats.
-    * **The cell has to have a carrier the leg can reach.** A colour no map in
-      the collapsed palette pool can make is a colour the plan cannot ask for,
-      and a leg that started anyway would run to the end and report SHORT for a
-      reason nothing on the record names.
-
-    Returns the feasibility block the record carries: how many carriers each
-    targeted cell has, and the strongest of them.
-    """
-    from fractal_wallpapers.palettes import carriers as carrier_table
-
-    if not targets:
-        return {}
-    total = sum(float(value) for value in targets.values())
-    if total > 1.0:
-        raise TargetRefused(
-            f"the targets ask for {total:.3f} of the collection between them, and there is "
-            "only one collection. Lower them or drop one."
-        )
-    block = {"sum": round(total, 6), "cells": {}}
-    for cell in sorted(targets):
-        offers = carrier_table.for_cell(cell, within=pool)
-        if not offers:
-            raise TargetRefused(
-                f"no map this leg can draw carries {cell}. The carrier table "
-                f"({carrier_table.record_path().name}) is over the whole library and the "
-                "pool is one member per palette group, so either the cell has no carrier "
-                "at all or every one of its carriers stood down for a group-mate."
-            )
-        block["cells"][cell] = {
-            "fraction": float(targets[cell]),
-            "carriers": len(offers),
-            "best": [{"map": name, "mean": round(share, 6)} for name, share in offers[:5]],
-        }
-    return block
-
-
 #: The tracked table's co-dominance, read once a process. The file is three
 #: quarters of a megabyte and a `Rule` is built per solve, per sweep rung and per
 #: test; parsing it at each of them would put a disk read inside the fast lane.
@@ -490,7 +426,6 @@ class Rule:
     #: never set on a family, though setting one moves a family's allowance.
     targets: dict = field(default_factory=dict)
     group_cap: int = GROUP_CAP
-    tau_group: float = TAU_GROUP
     k: int = K
     #: The floor's headroom, in `k`'s own units. See [`KF`] and [`required`].
     kf: int = KF
@@ -560,8 +495,8 @@ class Rule:
         taken in binary floating point, so a `k` and an `n` whose exact product
         lands on an integer lose a seat to the floor: at `k = 2.4`, `n = 1000`
         and the uniform cell share this is `49.99999999999999`, and the answer is
-        **50** where the arithmetic says 51. Nothing shipped hits it — `k = 2` at
-        the uniform share is `41.67` — and it was found pricing a counterfactual
+        **50** where the arithmetic says 51. Nothing shipped hits it — `k = 3` at
+        the uniform share is `62.5` — and it was found pricing a counterfactual
         (`curation/MEASUREMENTS_decisions.md`'s *What the colour ceiling costs at n=1000*).
         """
         return int(math.floor(self.k * self.share(name) * max(0, int(seats)))) + 1
@@ -653,12 +588,9 @@ __all__ = [
     "capable_groups",
     "themed_group_cap",
     "TAU",
-    "TAU_GROUP",
-    "TWINS",
     "Rule",
     "TargetRefused",
     "group_cap",
     "measured_co_dominance",
     "parse_target",
-    "refuse_targets",
 ]

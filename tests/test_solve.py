@@ -493,7 +493,7 @@ def test_a_row_the_view_never_reached_is_recorded_as_that_and_never_as_a_rule():
 
 
 def test_a_counted_rule_answers_for_a_row_the_view_never_reached():
-    """The ledger is taken against the FINISHED gallery, so the four counted rules
+    """The ledger is taken against the FINISHED gallery, so the counted rules
     answer for every clearing candidate whether or not this pass reached it — a row
     at a place a seat took reads as `location`, in the view or out of it."""
     pool = alternates_at(200)
@@ -1382,7 +1382,7 @@ def test_the_RETIRED_order_empties_the_floor_which_is_why_it_is_retired():
 
 def test_a_demand_the_pool_cannot_fill_is_still_short_and_nothing_is_padded():
     """Holding a met demand is not padding an unmet one: a floor nothing can fill
-    stays short, stays recorded, and stays minimized by tier 3."""
+    stays short, stays recorded, and stays minimized by tier 2."""
     gallery, _report = swapping(floor_and_a_better_row(), n=2, floors={"itinerary": 2})
     assert gallery.objective.shortfall == 2
     assert not any(held.mode == "itinerary" for held in gallery.state.candidates())
@@ -2000,7 +2000,7 @@ def test_a_seat_with_no_picture_is_not_held_and_cannot_refuse_anything():
 
 
 def test_the_twin_rule_is_last_so_a_cheap_refusal_never_makes_a_signature(monkeypatch):
-    """Every candidate the four counting rules refuse is a signature not made."""
+    """Every candidate the counted rules refuse is a signature not made."""
     clouds = Signatures({"a": 0.0, "b": 0.0})
     monkeypatch.setattr(rules, "clouds_for", lambda *_args, **_rest: clouds)
     pool = [candidate("a", location="one"), candidate("b", location="one")]
@@ -2263,7 +2263,7 @@ def test_the_judge_key_needs_no_flatness_and_is_never_refused_for_one() -> None:
 def test_a_candidate_below_its_own_weakest_removable_seat_is_hopeless():
     """Sound tier by tier: tier 1 cannot move on a 1-swap; tier 4 needs the arriving
     candidate to beat the seat that leaves, and every seat that could leave is in
-    the counted set; and tier 2 can only rise if the seat that leaves IS the worst
+    the counted set; and tier 3 can only rise if the seat that leaves IS the worst
     one, which puts the worst seat inside that set too."""
     rows = [candidate("strong", score=0.9), candidate("fair", score=0.8)]
     gallery = seated_by_hand(rows, n=2, keep=["strong", "fair"])
@@ -2274,8 +2274,8 @@ def test_a_candidate_below_its_own_weakest_removable_seat_is_hopeless():
 
 
 def test_a_candidate_covering_a_short_demand_is_never_hopeless():
-    """Tier 3 is the exception and it is load-bearing: a low-ranked row covering a
-    starved mode is exactly the swap the third tier exists for."""
+    """Tier 2 is the exception and it is load-bearing: a low-ranked row covering a
+    starved mode is exactly the swap the second tier exists for."""
     rows = [candidate("strong", score=0.9), candidate("fair", score=0.8)]
     gallery = seated_by_hand(rows, n=2, keep=["strong", "fair"], floors={"itinerary": 1})
     counted = set(gallery.state.seated)
@@ -3502,6 +3502,19 @@ def test_the_swap_loop_and_the_chains_never_take_a_pin_out():
     seated = {seat["key"] for seat in record["seated"]}
     assert "pin" in seated and "better" not in seated
     assert all(swap["out"] != "pin" for swap in record["swaps"]["taken"])
+
+
+@pytest.mark.parametrize("stage", [solve.improve, augment.run])
+def test_a_gallery_of_nothing_but_pins_has_nothing_to_improve(stage):
+    """A pin holds a seat and is outside the objective, so there is no worst value."""
+    state = rules.State(ceiling.Rule(), 2)
+    state.pinned = frozenset({"pin", "pin_too"})
+    gallery = solve.Gallery(state, None, ())
+    for key in ("pin", "pin_too"):
+        gallery.seat(candidate(key), solve.PINNED)
+    assert gallery.worst_value is None
+    stage(gallery, [candidate("strong", score=0.99)], log=quiet)
+    assert set(gallery.state.seated) == {"pin", "pin_too"}
 
 
 def test_a_pin_is_in_a_themed_gallery_only_when_its_row_is_in_the_theme():

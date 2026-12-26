@@ -21,8 +21,9 @@
 //! fault:
 //!
 //! - **proven interior** — [`Kernel::interior`](crate::kernel::Kernel::interior)
-//!   fired, `|dz|²` fell under `2^-64`, and the sample is in an attractor's
-//!   basin. A deeper cap would confirm it and change nothing.
+//!   fired: `|dz|²` fell under the gate at `2^-64` and then the proof
+//!   (`Kernel::prove`) closed, so the sample is in an attractor's basin. A
+//!   deeper cap would confirm it and change nothing.
 //! - **on its way there** — the cap stopped it with no proof, but `|dz|` is
 //!   small: the derivative is contracting, the sample is inside a component
 //!   whose period is of the order of the cap, and black is already the right
@@ -41,8 +42,8 @@
 //! and it is 38% on the anchor at 2e-11, where the frame is interior the switch
 //! cannot prove. One number, opposite pictures.
 //! [`crate::kernel::Outcome::dz_log2`] is what tells them apart, and it
-//! separates them by two orders of magnitude: over the nine frames of
-//! `tests/frames.rs` the deep frames' starved samples sit at `log₂|dz|²` between
+//! separates them by two orders of magnitude: on the frames of `tests/common` it
+//! was measured on, the deep frames' starved samples sit at `log₂|dz|²` between
 //! +25 and +404 and the anchor's at a median of −3.
 //!
 //! ## What it costs
@@ -77,7 +78,7 @@ use crate::{Spec, cap, progress};
 /// inside is a sample the map is expanding, and expansion is what exterior is.
 ///
 /// **Swept, not guessed, and on a wide plateau.** Over the thirteen frames of
-/// `tests/frames.rs` the settled cap is the same at every bar from 8 to 24 and
+/// `tests/common` the settled cap is the same at every bar from 8 to 24 and
 /// every share from 8% to 15%. The crate README carries the sweep.
 pub const FAULT_EXPONENT: f64 = 16.0;
 

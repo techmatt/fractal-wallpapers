@@ -818,7 +818,7 @@ def page(
     return path
 
 
-def read_me(directory: Path, friends: Sequence[str] = ()) -> Path:
+def read_me(directory: Path, friends: Sequence[str] = (), per_page: int = PAGE) -> Path:
     """The paragraph the friends read. One, and no jargon in it.
 
     The first line differs on whether the kit names anybody, because it is the
@@ -827,7 +827,8 @@ def read_me(directory: Path, friends: Sequence[str] = ()) -> Path:
     """
     path = directory / READ_ME
     opening = _NAMED if friends else _TYPED
-    path.write_text(_READ_ME.replace("__WHO__", opening), encoding="utf-8", newline="\n")
+    text = _READ_ME.replace("__WHO__", opening).replace("__PAGE__", str(int(per_page)))
+    path.write_text(text, encoding="utf-8", newline="\n")
     return path
 
 
@@ -1005,7 +1006,7 @@ def build(
         "friends": written_orders,
     }
     written = page(directory, stamp, jobs, order, deck_rows, seed, per_page)
-    read_me(directory, friends)
+    read_me(directory, friends, per_page)
     kit_manifest = {
         "schema": 2,
         "viewer": VIEWER,
@@ -1098,7 +1099,7 @@ the same three choices are buttons underneath it, Average, thumbs-up and star �
 and press Escape to come back. Your choices are saved as you go, so you can close
 the page and come back to it later.
 
-Go as far as you feel like — but please finish any page you start. A page is 25
+Go as far as you feel like — but please finish any page you start. A page is __PAGE__
 pictures, and there's a "Finish page" button at the bottom of each one that takes
 you to the next. That button is how the page counts as finished, so use it rather
 than the numbers at the top when you've worked all the way through.
