@@ -88,7 +88,7 @@ REPLACES = {
 
 #: Pairs `next_round` never proposes, as clearly unsuited, `(mode, target)` to why: in a
 #: one-hue target light_shafts draws flat two-tone lace with no beams (`data/styles/PALETTES.md`'s
-#: **A mode in a target picture's colours**), and item 144 left it out of the light grounds
+#: **What stays a person's**), and item 144 left it out of the light grounds
 #: of council, F and A as washing its beams out, and item 151 gold's for the same reason.
 #: (Verdigris Foam reads one-hue too, but light_shafts drew a keep there.)
 UNSUITED = {

@@ -1,5 +1,5 @@
 The Rust renderer: it makes every pixel this project shows. Python reaches it through
-`src/fractal_wallpapers/engine.py` and nothing else.
+`src/fractal_wallpapers/engine.py` alone.
 
 ```
 cargo build --release --manifest-path engine/Cargo.toml
@@ -29,28 +29,23 @@ variants    an experiment: one frame drawn N times along a parameter axis → co
 ghosts      an experiment: a Julia base, nearby-c ghosts drawn in its empty ground
 ```
 
-`variants` (`src/variants.rs`) reads no mode, style or catalog and nothing reads it: its
-recurrence is `z^d + c + cubic·z³ + memory·z_prev` with a real `d`, iterated once per
-variant for the smooth count, a stripe average and a distance estimate together, then
-each output paints one of them across the variants by one operator. Its driver is
-`src/fractal_wallpapers/variant_composites.py`, whose docstring has what running it
-taught. With a spec `base` (the
-index of the variant that is the location itself), `base` writes that variant alone
-through a palette and the detail operators of `src/variants/detail.rs` lay over it a
-layer built only where the others differ from it, so agreeing samples are the base's bit
-for bit (but beside a struck one under `relief`, which lights both sides of a ridge, the
-set's edge included); the report then carries `base_change` and each composite its
-`changed` share.
+The two experiments read no style or catalog, and no other command reads them; each one's
+driver has its operators and lessons in its docstring.
 
-`ghosts` (`src/ghosts.rs`) is the second experiment: its base is a render spec (a Julia
-through one field coloring, no style) drawn exactly as `render` draws it, and its
-"ghosts" are the same Julia at nearby `c`, shaded through the base's own stretch
-(`coloring::Spend`), so they share its ground. A sample's detail is its OKLab distance
-from the flat ground; the base's structure, grown by a halo and feathered, is a mask no
-ghost crosses, so the base's pixels there are `render`'s bit for bit. With a `search`
-it scores candidate `c`s and picks a few greedily; with `outputs` it draws chosen
-ghosts behind the base, nearest first, in `dim`, `edges`, `glow` or `phase`. Its driver
-is `src/fractal_wallpapers/ghost_variants.py`, whose docstring has what running it taught.
+- **`variants`** (`src/variants.rs`; `src/fractal_wallpapers/variant_composites.py`) iterates
+  `z^d + c + cubic·z³ + memory·z_prev`, real `d`, once per variant for the smooth count, a
+  stripe average and a distance estimate together; each output paints one of them across the
+  variants by one operator. With a spec `base` (the index of the variant that is the location
+  itself) it writes that variant alone through a palette, and `src/variants/detail.rs` lays
+  over it a layer built only where the others differ, so agreeing samples are the base's bit
+  for bit (except beside a struck one under `relief`, which lights both sides of a ridge); the
+  report adds `base_change` and each composite's `changed` share.
+- **`ghosts`** (`src/ghosts.rs`; `src/fractal_wallpapers/ghost_variants.py`) takes a render
+  spec as its base (a Julia through one field coloring, no style) and draws the same Julia at
+  nearby `c` behind it, through the base's own stretch (`coloring::Spend`). The base's
+  structure, grown by a halo and feathered, is a mask no ghost crosses, so its pixels there are
+  `render`'s bit for bit. `search` scores candidate `c`s and picks a few greedily; `outputs`
+  draws chosen ghosts, nearest first, in `dim`, `edges`, `glow` or `phase`.
 
 The pipeline is `spec → family → iterate → field → coloring → resample`, one module a stage
 (`src/lib.rs`). `src/spec.rs` documents the JSON; `FORMATS.md`'s *The render spec* lists
@@ -98,7 +93,7 @@ native draws to the website's answers in `fixtures/deep-cases.json`.
 `src/autolevel.rs`, `src/derive.rs` and `mode::tune`/`set`/`params_of` copy the site's
 `explorer/engine-wasm`.
 
-## The cap is a policy, and one door still cannot name another
+## The cap is a policy
 
 `maxiter::for_width` is the policy; an explicit `maxiter` wins and travels with the picture:
 the ledger recipe and the links' `n` (`curation/pins.py`'s `query_of` writes it only
@@ -170,8 +165,8 @@ No `cfg(target_arch)`: rayon falls back to one thread, and a wasm consumer calls
 take the render spec plus the colormap by value, so a new family is not a new export.
 **The same bytes need the same maths library**: `f64::sin`/`cos` are the platform's (the
 MSVC runtime natively, pure-Rust `libm` on `wasm32`), which differ in the last bit at some
-angles (`sin` 137°), so a style's view turn (`style::View::point`) calls the `libm` crate on
-both; other trig still reads the platform's (116).
+angles, so a style's view turn (`style::View::point`) calls the `libm` crate on both; other
+trig still reads the platform's.
 
 **A coloring splits into a measure and a colouring, so a caller may band it**:
 `Spend::measure(field, transfer)` is the frame-wide normalization, once; `shade_samples`,
@@ -208,11 +203,10 @@ stack's `stir`), which then moves each sample's point along a viewed copy's leve
 more escape loop per step (three with the Jacobian, a forward difference). **Lighting exists only in a style's `light`
 layer**; named modes carry no normal-map shading.
 
-The two halves are public, so a frame can be drawn in pieces: `style::measure` (every
-frame-wide statistic and the tone curve, as `Measures`), `style::tile` (output pixels of a
-crop, with its Lanczos apron, against them) and `style::paint` (both at once, the native
-`render`). Tiles against `measure` of the frame itself stitch to `paint`'s picture byte for
-byte (`tiles_stitch_to_the_whole_picture`).
+A frame can be drawn in pieces: `style::measure` (every frame-wide statistic and the tone
+curve, as `Measures`), then `style::tile` (output pixels of a crop, with its Lanczos apron,
+against them); `style::paint` is both at once, the native `render`. Tiles stitch to `paint`'s
+picture byte for byte (`tiles_stitch_to_the_whole_picture`).
 
 A style's **post stage** (`src/post.rs`; the stack's `post`) is the one part that reads
 neighbouring samples: passes over the whole composited frame and its lanes, run before the
