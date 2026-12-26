@@ -262,7 +262,11 @@ def judges_check(args: argparse.Namespace) -> int:
         }
         for case in cases
     ]
-    read, took = judges.score_places(places, args.device, log=lambda line: None)
+    try:
+        read, took = judges.score_places(places, args.device, log=lambda line: None)
+    except FileNotFoundError as refusal:
+        print(refusal)
+        return 1
     loading["location"] = round(took, 2)
     for row, reading in zip(actual, read, strict=True):
         row["location"] = {"p_ge3": reading["p_ge3"], "p_ge4": reading["p_ge4"]}

@@ -2617,11 +2617,11 @@ were a reading of a draft that did not ship, carried into the prose as if it had
 the lesson is the cheap one: **a number in a paragraph is worth re-measuring before it
 is built on**, because the next prompt reads it as the baseline it is not.
 
-**Two files a stamp are TRACKED, and the pictures are not.** `gallery.jsonl` and
-`manifest.json`, through a narrow un-ignore in `.gitignore` that names them one at a
+**Three files a stamp are TRACKED, and the pictures are not.** `gallery.jsonl`,
+`manifest.json` and `recipes.jsonl`, through a narrow un-ignore in `.gitignore` that names them one at a
 time. It is the one deliberate hole in `artifacts/` and it is there because the site's
 figures name wallpapers by these IDs: a clone that cannot resolve them cannot rebuild the
-site. A third file appearing in a stamp is ignored until somebody decides otherwise, which
+site. A fourth file appearing in a stamp is ignored until somebody decides otherwise, which
 is why the un-ignore lists names rather than a pattern.
 
 **`index.html` is not one of them, since 2026-09-05.** Matt's ruling: **a record is
@@ -3299,8 +3299,8 @@ one recipe, and a seat already cut for a rejection pass is a seat a kit does not
 again. Nothing has re-measured ss2 against ss4 at the smaller frame and this default does
 not claim it would come out the same; it claims that matching the rejection sheet is worth
 more than an unmeasured fraction of a supersample. q85 and 4:2:0 are untouched, and
-`--ss 4` still takes the old cell. The pilot's per-picture clocks below are 2560x1440
-figures and are floors for a frame four times the area.
+`--ss 4` raises the supersample at this frame; no flag brings 2560x1440 back. The
+pilot's per-picture clocks above are 2560x1440 figures and are floors for a frame four times the area.
 
 **`--ss-for <mode>=<n>` buys that decision back per mode**, repeatable, and it makes the
 leg **one render pass per distinct supersample rather than one overall**, cheapest first

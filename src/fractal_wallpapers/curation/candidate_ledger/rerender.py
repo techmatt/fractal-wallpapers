@@ -278,6 +278,11 @@ def recolour(keys, limit: int | None = None, log=FLUSHED) -> dict:
     record["signatures"] = signatures.sweep(
         _named_pictures(swept), stale=touched & set(signatures.by_recipe()), log=log
     )
+    if touched:  # as the door does: a restore must not bring back the old readings
+        record["saved_sidecars"] = {
+            "flatness": durability.save(flatness.durable(), log=log),
+            "signatures": durability.save(signatures.durable(), log=log),
+        }
     return record
 
 

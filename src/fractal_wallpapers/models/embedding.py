@@ -31,8 +31,8 @@ its digits.
 
 ## It is fetched from Hugging Face, it is pinned, and the first read needs network
 
-This is the one **third-party** weight in the project and the only
-`pretrained=True` in the tree. Everything under `models/weights.json` is
+This is the one **third-party** weight read outside training (the trainers start
+from timm's pretrained backbones). Everything under `models/weights.json` is
 this repository's own: trained here, hashed, and served from a GitHub release.
 This one is not re-hosted and should not be — it is somebody else's artifact and
 the honest thing is to fetch it from where it lives and say exactly which

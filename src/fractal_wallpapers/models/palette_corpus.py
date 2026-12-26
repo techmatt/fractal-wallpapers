@@ -78,7 +78,7 @@ import random
 import time
 from pathlib import Path
 
-from fractal_wallpapers import engine, jsonl
+from fractal_wallpapers import engine, jsonl, paths
 from fractal_wallpapers.labeling import pins, store
 from fractal_wallpapers.models import palette_sets, renders
 from fractal_wallpapers.palettes import space
@@ -157,7 +157,7 @@ def row_dir() -> Path:
 def batch_path(partition: str) -> Path:
     """One file per partition, which is the axis the draw is apportioned on.
 
-    These are the repository's only tracked files over a mebibyte, and the size
+    These are several mebibytes each, and the size
     rule carries a named exemption for them rather than the corpus being split
     into numbered parts to fit under it — see `tests/test_history_purity.py`.
     """
@@ -418,6 +418,7 @@ def build(set_rows: list[dict], limit: int | None = None, log: Path | None = Non
     cyclic_maps = palette_sets.cyclic()
     crops = crop_dir()
     crops.mkdir(parents=True, exist_ok=True)
+    paths.sweep_writing(crops)
     log = log or log_path()
     log.parent.mkdir(parents=True, exist_ok=True)
     field = cache_dir() / "field.f32"
@@ -458,7 +459,10 @@ def build(set_rows: list[dict], limit: int | None = None, log: Path | None = Non
             engine.run("dump-field", {**renders.spec_of(first, field), "output": str(field)})
             fields += 1
             for name, row in missing:
-                engine.run("recolor", recolor_spec(row, field, crops / f"{name}.jpg"))
+                # Renamed when whole: a truncated picture would count as made.
+                building = paths.writing_path(crops / f"{name}.jpg")
+                engine.run("recolor", recolor_spec(row, field, building))
+                building.replace(crops / f"{name}.jpg")
                 rendered += 1
             if index % 25 == 0 or index == len(wanted):
                 spent = time.monotonic() - started

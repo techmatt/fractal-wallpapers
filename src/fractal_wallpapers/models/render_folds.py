@@ -50,8 +50,9 @@ read, and counted.
 
 **The rows a store should not be holding.** Rows whose mode routes to the other
 store sit in the one they arrived in, because they arrived before the writer's
-routing guard existed. [`render_train.population`] already derives that exclusion
-at the read and this derives it the same way, through the same call.
+routing guard existed. [`render_train.population`] derives that exclusion at the
+read through `finished.crossovers`; this one asks `finished.routed_to(mode)`, which does
+not see the flat-texture register.
 
 ## The deal is written down, and it is not a band
 

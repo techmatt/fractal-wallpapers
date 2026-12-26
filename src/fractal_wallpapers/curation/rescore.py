@@ -392,7 +392,10 @@ def re_render(
                     "viewport": stored.viewport,
                     "maxiter": stored.maxiter,
                     "mode": mode,
+                    "mode_params": stored.mode_params,
+                    "curve": stored.curve,
                     "colormap": colormap,
+                    "palette": stored.palette,
                 },
                 "pair": (str((row.get("location") or {}).get("key")), mode),
             }

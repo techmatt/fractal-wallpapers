@@ -120,7 +120,7 @@ def test_a_seat_is_followed_to_its_root_and_a_broken_chain_is_said(tmp_path, mon
         "rows": 3,
         "sliced": 3,
     }
-    walk = (out / "files" / "walk.jsonl").read_text(encoding="utf-8").splitlines()
+    walk = (out / "files" / "harvest" / "walk.jsonl").read_text(encoding="utf-8").splitlines()
     kinds = [json.loads(line)["kind"] for line in walk]
     # The seat's own row, its ancestor and its root, the lowest-scored place's row,
     # and one row of each kind no chain reached.
@@ -129,5 +129,5 @@ def test_a_seat_is_followed_to_its_root_and_a_broken_chain_is_said(tmp_path, mon
     assert set(walk) <= set(source), "a slice is copied byte for byte"
     text = page.read_text(encoding="utf-8")
     assert "CHAIN BROKEN" in text and "under the pool gate" in text
-    assert (tmp_path / "bundle" / "files" / "walk.jsonl").is_file()
+    assert (tmp_path / "bundle" / "files" / "harvest" / "walk.jsonl").is_file()
     assert (tmp_path / "bundle" / "counts.json").is_file()

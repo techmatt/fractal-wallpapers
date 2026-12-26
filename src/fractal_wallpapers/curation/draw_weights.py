@@ -75,9 +75,9 @@ DOWNWEIGHTED: dict[str, float] = {
 }
 
 #: What share of a breadth leg's **engine seconds** a partition is owed, ruled by
-#: Matt 2026-09-04 on the nine-leg read above. This is the table that acts;
-#: [`DOWNWEIGHTED`] is the turn weight it replaced and is kept only so a record
-#: can say what the draw used to do.
+#: Matt 2026-09-04 on the nine-leg read above. This is the table that acts wherever
+#: the band has a price; [`DOWNWEIGHTED`], the turn weight before it, is still what
+#: [`table`] starts from and what a band with no price falls back to.
 #:
 #: **A share of seconds is not a share of turns, and the gap is the whole point.**
 #: A turn buys a *place*; what a place costs is a fact about the partition and the
@@ -145,8 +145,10 @@ def converted(
         "partition with no declared share keeps its turn weight and shares the rest",
     }
     if not wanted:
-        working["how"] = "no partition in this draw declares a seconds share: the table is "
-        "its turn weights, unchanged"
+        working["how"] = (
+            "no partition in this draw declares a seconds share: the table is "
+            "its turn weights, unchanged"
+        )
         return held, working
 
     missing = sorted(name for name in wanted if not float(dict(prices).get(name) or 0.0) > 0.0)

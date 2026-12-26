@@ -91,8 +91,9 @@ class Source:
         return self.rows[at]
 
     def write_slice(self, directory: Path) -> None:
-        directory.mkdir(parents=True, exist_ok=True)
-        with (directory / self.name).open("w", encoding="utf-8", newline="") as handle:
+        path = directory / self.name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8", newline="") as handle:
             for at in sorted(self.taken):
                 handle.write(self.lines[at])
 
@@ -125,7 +126,8 @@ class Stores:
         self.pool_by = self.pool.index("key")
         self.supply_by = self.supply.index("key")
         # The harvests the places came from, read lazily: a ledger is named on each
-        # supply row, and the places of one gallery usually come from one harvest.
+        # supply row, and one gallery's places come from many harvests, so each keeps
+        # its slices in a folder of its own name.
         self.walks: dict[str, Source] = {}
         self.locations: dict[str, Source] = {}
 
@@ -135,8 +137,11 @@ class Stores:
             path = rehome(stored) or Path(stored)
             if not path.is_file():
                 return None
-            self.walks[stored] = Source.read("walk.jsonl", path)
-            self.locations[stored] = Source.read("locations.jsonl", path.parent / "locations.jsonl")
+            harvest = path.parent.name
+            self.walks[stored] = Source.read(f"{harvest}/walk.jsonl", path)
+            self.locations[stored] = Source.read(
+                f"{harvest}/locations.jsonl", path.parent / "locations.jsonl"
+            )
         return self.walks[stored], self.locations[stored]
 
     def sources(self) -> list[Source]:

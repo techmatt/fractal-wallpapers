@@ -84,3 +84,16 @@ generator run is given (by mood, by colour region, by named pairing), the opener
 handed to a run first, and the standalone checker every brief names. It sits apart
 from the library because none of it is a colormap and none of it is read at render
 time — a handful of files among a thousand maps are files nobody finds.
+
+The rest:
+
+- `anchors.jsonl`: three known-good places an engine change is compared at.
+- `coloring/`: the tone band autolevel projects onto, and the renders whose texture
+  layer carried nothing.
+- `curation/`: what each release run decided, the pins, the rank key, and manifests of
+  the untracked stores.
+- `discovery/`: the seed pools a walk starts from.
+- `judges/`: the recipes and expected scores `judges check` compares with.
+- `styles/`: one JSON file a style, its keeps, and the style guides.
+- `supply/`: the release mix, the cost-to-find tables and the cheap cut.
+- `tiles/`: the colormaps a training tile may draw.

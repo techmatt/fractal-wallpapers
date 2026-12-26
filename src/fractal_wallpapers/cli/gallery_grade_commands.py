@@ -81,13 +81,17 @@ def gallery_grade(args: argparse.Namespace) -> int:
             band_name=args.band, corpus=args.corpus, recipe=args.recipe
         )
         candidates, _refused = solve_module.pool()
-        record = trainer.score_pool(
-            candidates,
-            band=args.band,
-            corpus=args.corpus,
-            recipe=args.recipe,
-            device=args.device,
-        )
+        try:
+            record = trainer.score_pool(
+                candidates,
+                band=args.band,
+                corpus=args.corpus,
+                recipe=args.recipe,
+                device=args.device,
+            )
+        except trainer.GradeTrainingError as refusal:
+            print(refusal)
+            return 1
         print(
             json.dumps({**record, "picked": {"arm": arm, "seeds": seeds, "run": column}}, indent=1)
         )

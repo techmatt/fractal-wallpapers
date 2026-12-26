@@ -69,7 +69,7 @@ import json
 from pathlib import Path
 
 from fractal_wallpapers.labeling import attributes
-from fractal_wallpapers.paths import repo_root
+from fractal_wallpapers.paths import repo_root, under
 
 #: The schema every probe document carries.
 SCHEMA = 1
@@ -193,7 +193,7 @@ def features(records: list[dict], feature_set: str = SHIPPED, *, directory=None,
 
     colormap = location_view.canonical_map()
     cyclic = location_view.cyclic_maps()
-    view_dir = where if where is not None else Path("artifacts") / "spiral_probe_views"
+    view_dir = where if where is not None else under("spiral_probe_views")
     pictures = [
         location_view.render_view(record, colormap, cyclic, view_dir)[0] for record in records
     ]

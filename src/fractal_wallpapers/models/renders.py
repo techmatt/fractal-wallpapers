@@ -53,7 +53,7 @@ import random
 import time
 from pathlib import Path
 
-from fractal_wallpapers import engine, jsonl
+from fractal_wallpapers import engine, jsonl, paths
 from fractal_wallpapers.engine_spec import (
     RenderCacheError,
     catalog,
@@ -297,7 +297,10 @@ def render_one(job: dict) -> float | None:
     output = crop_dir(job["_head"]) / f"{job['name']}.jpg"
     if output.is_file():
         return None
-    report = engine.run("render", spec_of(job, output))
+    # Renamed when whole, so a killed build leaves no truncated picture that counts as done.
+    building = paths.writing_path(output)
+    report = engine.run("render", spec_of(job, building))
+    building.replace(output)
     return float(report.get("interior_fraction", 0.0))
 
 
@@ -322,6 +325,7 @@ def build(
         jobs = jobs[:limit]
     crops = crop_dir(head)
     crops.mkdir(parents=True, exist_ok=True)
+    paths.sweep_writing(crops)
     log = log or log_path(head)
     log.parent.mkdir(parents=True, exist_ok=True)
     workers = max(1, int(workers))

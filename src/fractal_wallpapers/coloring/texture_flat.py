@@ -354,9 +354,10 @@ def extend_with(row: dict, log=print) -> bool:
         )
     entries[key] = entry(key, row, bool(answer["flat"]), partition=row.get("partition"))
     write(entries, log=log)
+    render = row.get("render") or {}
     log(
-        f"[texture-flat] {key} measured at {row.get('resolution')}ss{row.get('supersample')}: "
-        f"flat={answer['flat']} in {answer.get('seconds')}s"
+        f"[texture-flat] {key} measured at {render.get('resolution')}"
+        f"ss{render.get('supersample')}: flat={answer['flat']} in {answer.get('seconds')}s"
     )
     return bool(answer["flat"])
 

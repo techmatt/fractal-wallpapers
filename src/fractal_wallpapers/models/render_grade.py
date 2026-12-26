@@ -964,12 +964,12 @@ def epochs_of(arm: str, fold: int, seed: int) -> dict:
 #: The readings the leg-1 table is built out of, and what each one is for. The
 #: PRIMARY comparison is the first pair; the other two are the decomposition,
 #: which is descriptive and separates the stopping-rule effect from the
-#: resolution effect rather than deciding anything.
+#: aspect effect rather than deciding anything.
 COMPARISONS = (
     ("B", AUC_RULE, "A", SHIPPED_RULE, "PRIMARY — the candidate against the true incumbent"),
     ("A", AUC_RULE, "A", SHIPPED_RULE, "descriptive — the stopping rule alone"),
-    ("B", SHIPPED_RULE, "A", SHIPPED_RULE, "descriptive — the resolution alone"),
-    ("B", AUC_RULE, "B", SHIPPED_RULE, "descriptive — the stopping rule at 2x resolution"),
+    ("B", SHIPPED_RULE, "A", SHIPPED_RULE, "descriptive — the aspect alone"),
+    ("B", AUC_RULE, "B", SHIPPED_RULE, "descriptive — the stopping rule at the 16:9 input"),
 )
 
 

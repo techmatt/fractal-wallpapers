@@ -1106,16 +1106,9 @@ Four things follow, and each of them is a place this was got wrong first:
 - **`colorize.spelled` is the bare mode wherever there are no settings**, so every
   seed, every `taken` key and every plan this project has ever taken is unmoved.
 
-**Retention does not know about any of this, and that is a live hazard.**
-`retention._pair_of` is `(location, mode)` and `RETAIN_PER_PAIR` is 5, so five
-rows at one place — the shipped one and four variants — are one pair, and a prune
-keeps five of them by the shipped rank key. That the keep and the variant count
-now coincide is luck: a sixth variant is one pair again and the prune drops one
-of the six. On `direct_trap_multiply` that
-ranking prefers the *whitest*: Spearman(in-mask chroma, `P(>=4)`) is **-0.269**
-over its clearing rows. So a prune taken before somebody labels a variant sweep
-deletes preferentially the rows the sweep was run to find. A labelled render is
-protected, so the window is between the merge and the sitting.
+**Retention keeps each settings variant as its own pair.** `retention._pair_of` is
+`(location, colorize.spelled(mode, settings))`, so a variant sweep keeps up to
+`RETAIN_PER_PAIR` rows a variant at a place and never competes with the shipped mode.
 
 ### The floor draw is the one that takes a named population
 
@@ -1226,8 +1219,8 @@ a candidate a short run at this width reported" — a number no command reports
 without a depth leg having already run at that width. So the one leg that
 structurally could not calibrate from its own first minutes was the leg every
 overnight prompt tells its units to calibrate from theirs. `hunt` sizes off counts
-and truncates at the budget, which sidesteps the question; `mine` has the same
-refusal and the same width-specific rate.
+and truncates at the budget, which sidesteps the question. `mine` had the same
+refusal and now reads its own records (`mine.measured_rate`, which takes no width).
 
 The number was written down the whole time. Every depth record carries
 `config.width` and `budget.seconds_per_candidate` — per engine, the denomination
@@ -3469,7 +3462,7 @@ population. Read them as **per engine**, which is what `--rate` is:
   under the `harvest` parser and it is a *derivation* of `--minutes` — the clock picks
   the budget once, at launch, and nothing consults it again. `curate depth` does not
   have the flag at all: it sizes off a budget in **wall seconds** plus a rate measured
-  at **its own width**, and refuses rather than guessing when the rate is absent. A
+  at **its own width** (`depth.measured_rate`, `depth.PILOT_RATE` with no record). A
   gallery pass has no clock of either kind — it runs to completion, and the hours it
   is quoted at are an estimate with a hard-kill backstop behind them.
 
@@ -3876,7 +3869,7 @@ reading it has never fired over.
 
 ### Two rows are never removed, and the list here is longer than the ruling's
 
-A row seated in **any** recorded gallery, and ⚠ a row carrying **any** human label,
+A row seated in a **kept** gallery (`tentative.kept()`) or pinned, and ⚠ a row carrying **any** human label,
 coarse or fine, sheet or import: a hand label does not come back, and a label
 pointing at a picture nobody has is worse than no label. If a held row's rotation
 wins, **both** are kept — the guard refuses the removal and never the adoption.
@@ -4007,6 +4000,9 @@ fractal-wallpapers curate rotate mine --name m2 --rate 6 --plan-budget 14400 \
 is not sufficient**, measured 2026-09-12. *Block N here is block N there* holds for
 the flags and fails on the population: the block plan is a deterministic function
 of the **drawable pool**, and merging a location takes it out of that pool for good.
+Since then a resume whose pool has moved is refused at start-up, so a ranked leg that
+has merged is continued by running it again with no index; a record written before the
+pool was recorded is not guarded.
 
 The ranked draw — `banded_places` over `ranked_bands` over `world["pools"]` — is
 `hunt.drawable`, which is the admitted population **less
@@ -4050,11 +4046,10 @@ no row names them. That is the worst of the five to drop: if the winner was the
 `k=0` control, `made[0].k != 0` discards the whole shot, and if it was a rotation
 the shot comes back as a best-of-four against the same control. On
 `mine_ckpt120`'s own split — control won 1,136 of 2,954, a rotation 1,818 — a
-re-entered block would silently drop **38.5%** of its shots and re-price the other
+re-entered block would have dropped **38.5%** of its shots and re-priced the other
 **61.5%**. `depth.SHARES` defaults `near_band` to 0.25, so a leg that does not
-spell `--shares` puts a quarter of its clock on that arm. ⚠ **The right act on a
-re-entered shot is to skip the whole shot, not one candidate of it**, and that is
-what a fix has to change.
+spell `--shares` puts a quarter of its clock on that arm. A re-entered shot is now
+skipped whole and counted as `shots_already_in_ledger`.
 
 ### The chunk is the interruption point, and it is what bounds the disk
 

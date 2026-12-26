@@ -1051,8 +1051,6 @@ HAND_BUILT: dict[str, str] = {
     "[`colorize.field_row`] on 2026-09-15. It was NOT correct before: the tiles a person "
     "sets the swatch bar by eye against were drawn at `log` for every `trap_circle` cell "
     "while `probe_cell` measured them at `linear`.",
-    "curation.palette_coverage.contact_sheet": "as `_make_tile`, and the same fix reached "
-    "it. This is the sheet the bar is read off.",
     "discovery.boundary.sample": "a `screen` spec. As `cli.draw_commands.screen`.",
     "discovery.reframing.screen_rungs": "a `screen` spec over a rung ladder.",
     "discovery.viewport_sampler.screen_batch": "a `screen` spec, for both draw schemes.",

@@ -47,9 +47,9 @@ and an Oklab pass on every candidate.
 
 ## What it will not remove, and the list is longer than the prompt's
 
-Two rows are never taken whatever the six scores say — a row seated in **any**
-recorded gallery, and ⚠ a row carrying **any** human label, because a hand label
-does not come back and a label pointing at a picture nobody has is worse than no
+Two rows are never taken whatever the six scores say — a row seated in a **kept**
+gallery (`tentative.kept()`) or pinned, and ⚠ a row carrying **any** human label, because
+a hand label does not come back and a label pointing at a picture nobody has is worse than no
 label. [`protections`] honours those and the [`sweep.prune`] rule's other three
 beside them — a live release seat, a human rejection, and a row the rank key's
 own fitted population names — on the argument that a pass which protects more
@@ -470,7 +470,7 @@ def protections(log=print) -> dict:
         "[rotation] never removed: a live release seat in "
         f"{len(live):,} (run, candidate) pair(s), {len(marked):,} human-labelled render "
         f"key(s), {len(fitted):,} recipe(s) the rank key was fitted on, {len(recorded):,} "
-        f"seat(s) over {len(tentative.stamps())} recorded gallery/ies, and any row carrying "
+        f"seat(s) over {len(tentative.kept())} kept gallery/ies and the pins, and any row carrying "
         "a recorded rejection"
     )
     return out

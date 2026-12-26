@@ -2808,8 +2808,8 @@ def weights_digest(checkpoints) -> tuple[str, list[dict]]:
     shipped recipe averages k=3 seeds on the probability scale, so no single file
     produced the column and no single file's hash identifies it. This is the
     sha256 of the member hashes joined by newline in the order they were read,
-    which moves if any member moves and does not move if they are merely read in
-    another order. `members` carries what went in, so the digest is always
+    which moves if any member moves or the order does; [`shipped_runs`] fixes the
+    order by sorting the seeds. `members` carries what went in, so the digest is always
     re-derivable from named files rather than being a number to trust.
 
     ⚠ **The fp32 checkpoints, not the fp16 artifact.** These are the weights that
@@ -3559,6 +3559,12 @@ def score_pool(
         # guard working.
         checkpoints = [shipped_path()]
         models, config, where = load_shipped(device=device)
+        if config.get("run") != column:
+            raise GradeTrainingError(
+                f"no checkpoint of {column} is on this machine, and {shipped_path().name} is "
+                f"{config.get('run')}, another run: its scores would carry the wrong run's "
+                f"name. Score through the shipped run, or fit {column} first."
+            )
         log(f"[{HEAD}] no run checkpoint on this machine; reading through {shipped_path().name}")
     elif absent:
         raise GradeTrainingError(

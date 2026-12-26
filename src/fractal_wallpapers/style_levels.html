@@ -187,6 +187,10 @@ function showOv() {
 function closeOv() { ov = null; document.getElementById("ov").classList.remove("open"); render(); }
 function stepOv(d) { const n = cards[ov.ci].pictures.length; ov.pi = (ov.pi + d + n) % n; showOv(); }
 async function save() {
+  if (!doc) {  // no cards yet: an empty body would replace a saved round
+    document.getElementById("status").textContent = "NOT SAVED: the cards have not loaded";
+    return;
+  }
   const rows = cards.map(c => {
     const lv = level[c.id] || null;
     return {id: c.id, level: lv, rank: lv ? order[lv].indexOf(c.id) + 1 : null, note: notes[c.id] || ""};
@@ -203,6 +207,8 @@ async function save() {
 }
 document.addEventListener("keydown", ev => {
   if ((ev.ctrlKey || ev.metaKey) && ev.key === "s") { ev.preventDefault(); save(); return; }
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;  // the browser's own shortcuts
+  if (ev.repeat && "123".includes(ev.key)) return;  // a held key labels one card
   if (ov) {
     if (ev.key === "Escape") closeOv();
     else if (ev.key === "ArrowLeft") stepOv(-1);
@@ -244,5 +250,7 @@ fetch("/cards.json").then(r => r.json()).then(d => {
       new Date(d.saved.saved_at).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
   }
   render();
+}).catch(err => {
+  document.getElementById("status").textContent = "The cards did not load: " + err.message;
 });
 </script></body></html>

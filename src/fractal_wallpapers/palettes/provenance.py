@@ -285,7 +285,7 @@ def rows(root: Path, images: Path | None = None, directory: Path | None = None) 
         "authored_without_brief": unmatched,
         "extracted_without_image": without_image,
         "briefs_unused": sorted(set(briefs) - written),
-        "no_provenance": sorted(name for name in held if name not in pool),
+        "no_provenance": sorted(set(held) - written - set(unmatched)),
     }
 
 

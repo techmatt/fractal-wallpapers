@@ -178,6 +178,8 @@ def decoded(paths, cache=None):
     if cache is not None:
         from pathlib import Path
 
+        from fractal_wallpapers.paths import writing_path
+
         listed = "\n".join(str(path) for path in paths).encode("utf-8")
         digest = hashlib.sha256(listed).hexdigest()[:16]
         cache = Path(cache).parent / f"{Path(cache).stem}_{digest}.u8"
@@ -185,7 +187,10 @@ def decoded(paths, cache=None):
         wanted = len(paths) * 3 * TARGET_HEIGHT * TARGET_WIDTH
         if cache.is_file() and cache.stat().st_size == wanted:
             return numpy.memmap(cache, dtype=numpy.uint8, mode="r", shape=shape)
-        out = numpy.memmap(cache, dtype=numpy.uint8, mode="w+", shape=shape)
+        # Built beside the cache and renamed when whole: the file has its full size from
+        # the start, so a killed decode would pass the size check above half black.
+        building = writing_path(cache)
+        out = numpy.memmap(building, dtype=numpy.uint8, mode="w+", shape=shape)
     else:
         out = numpy.empty(shape, dtype=numpy.uint8)
 
@@ -196,6 +201,8 @@ def decoded(paths, cache=None):
         out[index] = numpy.asarray(image, dtype=numpy.uint8).transpose(2, 0, 1)
     if cache is not None:
         out.flush()
+        del out  # Windows renames no mapped file
+        building.replace(cache)
         return numpy.memmap(cache, dtype=numpy.uint8, mode="r", shape=shape)
     return out
 

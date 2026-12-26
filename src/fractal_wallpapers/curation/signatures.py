@@ -428,7 +428,8 @@ def sweep(
     started = time.monotonic()
     held = {} if recompute else by_recipe()
     if stale:
-        held = {key: value for key, value in held.items() if key not in set(stale)}
+        stale = set(stale)
+        held = {key: value for key, value in held.items() if key not in stale}
     outstanding = missing(candidates, held=held)
     log(f"[signatures] {len(outstanding):,} of {len(candidates):,} candidate(s) to read")
     made: list = []
