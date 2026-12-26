@@ -262,3 +262,24 @@ def test_an_original_alternate_redraws_from_its_masters_log_row(tmp_path, monkey
     fs.redraw_alternate(fs.alternate_row(entry, finals, out), out, tmp_path / "into")
     assert seen[0]["mode"] == "m" and seen[0]["sets"] == {"/tone/median": 0.4}
     assert seen[0]["target"] is None  # (no saved palette: drawn, unscored)
+
+
+def test_a_chosen_file_that_becomes_an_alternate_keeps_its_recipe_from_the_log(tmp_path):
+    out = tmp_path / "out"
+    entry = {"kind": "repalette", "tier": "okay", "selected_by": "r1", "scene": "m__a"}
+    entry |= {"mode": "m", "key": "a", "target": "Map A", "map": "Map A"}
+    entry |= {"folder": (tmp_path / "gone").as_posix(), "id": "a__000"}
+    (out / "maps" / "m__Map_A__a").mkdir(parents=True)
+    (out / "maps" / "m__Map_A__a" / "cm.json").write_text("{}", encoding="utf-8")
+    place = {"family": {"kind": "mandelbrot"}}
+    logged = {"picture": "m__Map_A__a.png", "palette_map": "Map A", "target": "Map A"}
+    logged |= {"style": "m", "colormap": "cm", "knobs": {}, "sets": {"/tone/tint": 0.4}}
+    logged |= {"draft": "a__000", "location": place}
+    (out / "renders.jsonl").write_text(json.dumps(logged) + "\n", encoding="utf-8")
+    earlier = fs.earlier_rows(out)["m__Map_A__a.png"]
+    row = fs.alternate_row(entry, tmp_path / "finals", out, earlier)
+    assert row["location"] == place and row["recipe"]["sets"] == {"/tone/tint": 0.4}
+    assert row["recipe"]["colormap_file"] == "maps/m__Map_A__a/cm.json"
+    # (and one chosen again with its fit folder gone is refused before anything is written)
+    with pytest.raises(fs.SelectionError, match="fit folder .* is gone"):
+        fs.check_drawable([entry])

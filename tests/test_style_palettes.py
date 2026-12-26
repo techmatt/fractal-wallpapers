@@ -198,7 +198,7 @@ def test_every_merged_style_still_opens_as_its_palette_of_the_mode():
 
 
 def test_a_score_is_a_whole_number_and_a_map_is_spelled_exactly():
-    """`4.0` passed `in range(1, 6)` and crashed the gallery's stars; a wrong-case map
+    """`4.0` passes `in range(1, 6)` and is no whole number; a wrong-case map
     passed a Windows path test and was never found by `entry_for`."""
     assert style_palettes.is_score(4) and not style_palettes.is_score(4.0)
     assert not style_palettes.is_score(True) and not style_palettes.is_score(6)

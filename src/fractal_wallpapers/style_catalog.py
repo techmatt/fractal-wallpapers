@@ -11,8 +11,7 @@ as a custom mode for the explorer's dropdown:
                                fitted or tried against, kept or not>", ...],
                 "variant": "<the published variant: the style file's default stack>",
                 "show": [{"keep": "<keep id in <style>.keeps.json>", "caption": "..."}
-                         | {"location": {...}, "colormap": "<map>", "picture":
-                            "<repo-relative draft picture>", "caption": "..."}],
+                         | {"location": {...}, "colormap": "<map>", "caption": "..."}],
                 "public": {"name": "<public name>", "palette": "<matched colormap>",
                            "knobs": ["<knob name in the style file's public block>", ...]},
                 "what": "<one line>", "kept": "<what was kept, in words>",
@@ -66,8 +65,7 @@ Every published mode is **Custom**, at one of three **levels** (Matt's ruling, 1
 inside its level, Matt's, running 1..n per level. The level picker sets both (`style
 levels build|serve|read`, then `style levels land` writes them here). Every published mode
 carries three to five public knobs (`KNOBS`), and may show an **example** in place of a
-keep: a round-one draft's location and map (its picture under `artifacts/pickers/`), a
-place the mode opens at and draws.
+keep: a round-one draft's location and map, a place the mode opens at and draws.
 """
 
 from __future__ import annotations
@@ -507,9 +505,6 @@ def check_example(shown: dict[str, Any], maps: Any) -> list[str]:
         problems.append("an example's location is a {family, viewport, maxiter} record")
     if shown.get("colormap") not in maps:
         problems.append(f"an example's colormap {shown.get('colormap')} is not in the library")
-    picture = shown.get("picture", "")
-    if picture and (Path(picture).is_absolute() or "\\" in picture):
-        problems.append(f"an example's picture is repo-relative with /: {picture}")
     return problems
 
 

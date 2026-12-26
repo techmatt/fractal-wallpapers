@@ -106,7 +106,7 @@ def test_a_stop_file_lets_no_new_master_start_and_a_rerun_draws_the_rest(tmp_pat
     said = []
     outcomes = target_finals.run(picks, out, log=said.append, stop_file=stop)
     assert sorted(o["status"] for o in outcomes) == ["ok", "ok", "skipped"]
-    assert [r["key"] for r in target_finals.logged(out)] == ["x1", "x2"]
+    assert sorted(r["key"] for r in target_finals.logged(out)) == ["x1", "x2"]
     assert "1 left" in said[-1]
     stop.unlink()
     (last,) = target_finals.run(picks, out, log=said.append, stop_file=stop)

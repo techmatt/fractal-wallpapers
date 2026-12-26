@@ -266,11 +266,10 @@ def test_a_showcase_reading_is_a_published_mode_s_passes_out_of_ten():
 def test_an_example_names_a_place_and_a_map():
     maps = {"m"}
     place = {"family": {"kind": "mandelbrot"}, "viewport": {}, "maxiter": 100}
-    good = {"location": place, "colormap": "m", "caption": "c", "picture": "artifacts/p.png"}
+    good = {"location": place, "colormap": "m", "caption": "c"}
     assert style_catalog.check_example(good, maps) == []
     assert style_catalog.check_example({**good, "colormap": "x"}, maps)
     assert style_catalog.check_example({**good, "caption": ""}, maps)
-    assert style_catalog.check_example({**good, "picture": "C:\\p.png"}, maps)
     assert style_catalog.check_example({**good, "location": {}}, maps)
 
 

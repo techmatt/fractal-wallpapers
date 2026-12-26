@@ -125,7 +125,9 @@ sheets after the passing ones:
 - `DULL`: a hue under 0.8 of the target's chroma (`colour_match.group_scores`).
 - `NO LIGHT`, `NO DARK`: under 0.5 of the target's share of pixels at its 90th or 10th
   lightness percentile (`colour_match.ends`).
-- `SPIRAL`: well over its mode's own median (`palette_spirals.spiral_cut`).
+
+A draft that reads well over its mode's own median for spirals (`palette_spirals.spiral_cut`)
+is captioned `SPIRAL` and sheets after the others of its kind, but still counts as passing.
 
 **Spirals are limited, not purged** (`docs/rulings.md`): every seat is weighed away from
 them, one read over 0.05 kept at a chance falling to a quarter at 0.2, and spiral-dominated

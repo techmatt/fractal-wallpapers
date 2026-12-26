@@ -1213,7 +1213,6 @@
             }
           },
           "colormap": "corkscrew_smooth",
-          "picture": "artifacts/pickers/style_smooth_palettes_r1/corkscrew_smooth/locations/corkscrew__loc__00_mandelbrot_a576a186_corkscrew_smooth.jpg",
           "caption": "Banded ribbons with a metallic sheen spiraling into the Mandelbrot set"
         },
         {
@@ -1289,7 +1288,6 @@
             "note": "degree-3 Julia set, fixed-point multiplier 0.9*e^(2 pi i 0.213), whole; seed 28, draw 2"
           },
           "colormap": "flame_wisp_waves",
-          "picture": "artifacts/pickers/style_flame_wisps_r1/flame_wisp_waves/locations/waves__loc__00_vj_d3_r0.9_t0.213_whole_flame_wisp_waves.jpg",
           "caption": "Teal flame wisps over smoldering red streaks round a cubic Julia set"
         },
         {

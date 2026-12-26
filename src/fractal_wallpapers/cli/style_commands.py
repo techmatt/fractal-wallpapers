@@ -1032,7 +1032,7 @@ def final_selection(args: argparse.Namespace) -> int:
     from pathlib import Path
 
     from fractal_wallpapers import final_selection as fs
-    from fractal_wallpapers import jsonl, style_levels, target_finals
+    from fractal_wallpapers import style_levels, target_finals
     from fractal_wallpapers.paths import under
 
     pickers = Path(args.pickers) if args.pickers else under("pickers")
@@ -1070,9 +1070,6 @@ def final_selection(args: argparse.Namespace) -> int:
         for o in s["options"]
         if fs.file_name(o) != fs.file_name(e)
     ]
-    if args.prune and not args.plan_only:
-        for name in fs.prune(chosen, out, others):
-            print(f"  pruned {name}")
     to_copy, to_draw = fs.plan(chosen, out)
     try:
         manifest = [fs.draw_row(e) for e in to_draw]
@@ -1084,14 +1081,19 @@ def final_selection(args: argparse.Namespace) -> int:
         print(f"  draw {fs.file_name(e)} ({e['kind']}, {e['tier']}, {e['selected_by']})")
     if args.plan_only:
         return 0
-    earlier = {r["file"]: r for r in jsonl.read(out / fs.ALTERNATES)}
+    # (everything that can refuse comes before the first thing dropped or rewritten)
+    earlier = fs.earlier_rows(out)
     try:
+        fs.check_drawable(to_draw)
         alternates = [
             fs.alternate_row(o, finals, out, earlier.get(fs.file_name(o))) for o in others
         ]
     except fs.SelectionError as refusal:
         print(refusal)
         return 1
+    if args.prune:
+        for name in fs.prune(chosen, out, others):
+            print(f"  pruned {name}")
     print(f"{len(alternates)} alternates in {fs.write_alternates(alternates, out)}")
     for e in to_copy:
         fs.copy_original(e, finals, out)

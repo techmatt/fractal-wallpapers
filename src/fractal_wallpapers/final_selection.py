@@ -591,8 +591,8 @@ def alternate_row(
     """An option not chosen, with all that draws it (`redraw_alternate`), its colormap
     saved under `out_root` (`save_map`; `colormap_file` is that path): an original's whole
     master log row; a new palette's recipe and location, read from its fit folder or, once
-    that is gone, from its `earlier` row. `master`, `folder` and a recipe's `plan` say
-    where it came from; nothing reads them to draw."""
+    that is gone, from its `earlier` row (`earlier_rows`). `master`, `folder` and a recipe's
+    `plan` say where it came from; nothing reads them to draw."""
     file = file_name(entry)
     row = {
         "scene": entry["scene"],
@@ -635,6 +635,39 @@ def alternate_row(
     source = folder / "maps" / f"{row['recipe']['colormap']}.json"
     row["recipe"]["colormap_file"] = save_map(source, out_root, file)
     return row
+
+
+def earlier_rows(out_root: Path) -> dict[str, dict[str, Any]]:
+    """By file, what the folder already holds to draw each re-palette option, `{"id",
+    "recipe", "location"}`: its log row while it was the chosen one (read before `prune`
+    drops it), else its `alternates.jsonl` row."""
+    from fractal_wallpapers import repalette
+
+    out = {}
+    for r in jsonl.read(_log(out_root)):
+        if r.get("palette_map"):
+            saved = repalette.target_palette(r["target"])
+            recipe = {"mode": r["style"]}
+            recipe["target"] = repalette.target_ref(saved) if saved else r["target"]
+            recipe |= {k: r[k] for k in ("colormap", "knobs", "sets")}
+            out[r["picture"]] = {"id": r["draft"], "recipe": recipe, "location": r["location"]}
+    for r in jsonl.read(out_root / ALTERNATES):
+        if r["kind"] == "repalette":
+            out[r["file"]] = r
+    return out
+
+
+def check_drawable(entries: list[dict[str, Any]]) -> None:
+    """Refuse, before a run writes anything, a chosen file whose fit folder is gone: a
+    failed drawing would clear the map its alternate's row still redraws from."""
+    for e in entries:
+        folder = Path(draw_row(e)["folder"])
+        if not (folder / "recipe.json").is_file():
+            file = file_name(e)
+            raise SelectionError(
+                f"{file} is chosen now, but its fit folder {folder} is gone: nothing changed. "
+                f"`--redraw-alternate {file} --into <dir> --stage final` draws it"
+            )
 
 
 def redraw_alternate(

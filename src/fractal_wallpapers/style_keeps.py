@@ -631,7 +631,7 @@ def palettes_from(
         if first is not None:
             # The default is the stack's own by definition. Its values were read off the
             # first keep in the map, often a round-one formulation, and a default with
-            # values is a catalog `style_catalog.load` refuses (gallery, bundle, parity).
+            # values is a catalog `style_catalog.load` refuses (bundle, parity).
             first["values"] = {}
     style_catalog.write(catalog, path)
     return added

@@ -264,7 +264,7 @@ def map_uses(rows: list[dict[str, Any]]) -> Iterator[MapUse]:
 
 def is_score(value: Any) -> bool:
     """A score Matt gives: a whole number 1 to 5, never a float such as `4.0` (which
-    `in range(1, 6)` admits and the gallery's stars cannot draw) or a bool."""
+    `in range(1, 6)` admits) or a bool."""
     return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 5
 
 
