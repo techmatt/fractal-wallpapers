@@ -147,6 +147,7 @@ def scenes(
     `masters` are the masters' log rows, `kept` the favourites' kept keys per row,
     `redone` from `redo_picks`, `names` each map's palette name."""
     from fractal_wallpapers.repalette import scene_id
+    from fractal_wallpapers.target_finals import mode_name
 
     by_scene: dict[str, dict[str, Any]] = {}
     for m in masters:
@@ -159,7 +160,7 @@ def scenes(
         raise SelectionError(f"redo pickers show scenes no master logs: {unknown}")
     out: list[dict[str, Any]] = []
     for sid, m in by_scene.items():
-        row = Path(m["style"]).stem if m["style"].endswith(".json") else m["style"]
+        row = mode_name(m["style"])
         base = {"mode": m["style"], "key": m["key"], "scene": sid}
         options: list[dict[str, Any]] = []
         picks = redone.get(sid)

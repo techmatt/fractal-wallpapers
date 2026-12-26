@@ -187,7 +187,7 @@ def corrected_map(
 
     def group_of(pixels):
         hue = np.degrees(np.arctan2(pixels[:, 2], pixels[:, 1]))
-        return np.argmin(np.stack([_angle(hue, g["hue"]) for g in groups]), 0)
+        return _nearest_hue(hue, groups)
 
     wanted = np.full((len(lab), 2), np.nan)
     got = np.full((len(lab), 2), np.nan)
@@ -240,6 +240,13 @@ def _mean_hue(angles) -> float:
 
     radians = np.radians(angles)
     return float(np.degrees(np.arctan2(np.sin(radians).mean(), np.cos(radians).mean())))
+
+
+def _nearest_hue(hue, groups):
+    """Which of `groups` each hue angle (degrees) lies nearest, by index."""
+    import numpy as np
+
+    return np.argmin(np.stack([_angle(hue, g["hue"]) for g in groups]), 0)
 
 
 def hue_groups(lab) -> list[dict[str, float]]:
@@ -332,10 +339,8 @@ def colour_groups(lab) -> list[dict[str, Any]]:
         groups, ranges = _chroma_split(groups, chroma, len(lab))
 
     def described(members, is_neutral, span=(0.0, None)):
-        radians = np.radians(hue[members])
-        mean = np.degrees(np.arctan2(np.sin(radians).mean(), np.cos(radians).mean()))
         row = {
-            "hue": round(float(mean), 1),
+            "hue": round(_mean_hue(hue[members]), 1),
             "share": round(len(members) / len(lab), 3),
             "neutral": is_neutral,
             "L": round(float(np.median(lab[members, 0])), 1),
@@ -604,7 +609,7 @@ def group_presence(picture: Path, target: Path) -> list[float]:
     hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))[np.hypot(lab[:, 1], lab[:, 2]) >= 12]
     if len(hue) == 0:
         return [0.0] * len(groups)
-    nearest = np.argmin(np.stack([_angle(hue, g["hue"]) for g in groups]), 0)
+    nearest = _nearest_hue(hue, groups)
     return [round(float((nearest == i).mean()) / g["share"], 2) for i, g in enumerate(groups)]
 
 
@@ -625,7 +630,7 @@ def _group_index(lab, groups):
     import numpy as np
 
     hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))
-    nearest = np.argmin(np.stack([_angle(hue, g["hue"]) for g in groups]), 0)
+    nearest = _nearest_hue(hue, groups)
     nearest[np.hypot(lab[:, 1], lab[:, 2]) < GREY_CHROMA] = -1
     return nearest
 
@@ -737,21 +742,13 @@ def tone_ramps(target: Path, bins: int = 16) -> list[list[list[float]]]:
     lab, ok = lab_of(small), oklab_of(small)
     groups = hue_groups(lab)
     hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))
-    nearest = np.argmin(np.stack([_angle(hue, g["hue"]) for g in groups]), 0)
+    nearest = _nearest_hue(hue, groups)
     out = []
     for i in range(len(groups)):
         own = ok[nearest == i]
         own = own[np.argsort(own[:, 0])]
-        ramp = []
-        for part in np.array_split(own, min(bins, max(1, len(own)))):
-            if not len(part):
-                continue
-            turn = np.arctan2(part[:, 2], part[:, 1])
-            mean = np.arctan2(np.sin(turn).mean(), np.cos(turn).mean())
-            c = float(np.median(np.hypot(part[:, 1], part[:, 2])))
-            l_mid = float(np.median(part[:, 0]))
-            ramp.append([round(l_mid, 4), round(c * np.cos(mean), 4), round(c * np.sin(mean), 4)])
-        out.append(ramp)
+        parts = np.array_split(own, min(bins, max(1, len(own))))
+        out.append([_ramp_point(part) for part in parts if len(part)])
     return out
 
 
@@ -768,7 +765,7 @@ class TargetColours:
         lab = picture_lab(target)
         self.groups = hue_groups(lab)
         hue = np.degrees(np.arctan2(lab[:, 2], lab[:, 1]))
-        nearest = np.argmin(np.stack([_angle(hue, g["hue"]) for g in self.groups]), 0)
+        nearest = _nearest_hue(hue, self.groups)
         self.ramps = []
         for i in range(len(self.groups)):
             own = lab[nearest == i]

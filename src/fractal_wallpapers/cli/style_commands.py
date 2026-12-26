@@ -208,6 +208,9 @@ def wasm_verb(args: argparse.Namespace, style_wasm) -> int:
             if args.new_only:
                 print("--new-only filters a parity run; --recolour has no record to filter")
                 return 1
+            if args.member:
+                print("--member picks a parity run's modes; name the modes to --recolour")
+                return 1
             return print_recolour(style_wasm, folder, args, started)
         if args.member:
             writers = style_wasm.knob_writers(args.member)
@@ -256,9 +259,24 @@ def wasm_verb(args: argparse.Namespace, style_wasm) -> int:
     return 0 if same == len(rows) else 1
 
 
+def _serve(server, no_open: bool) -> int:
+    """Serve a picker page (`picker_page.Server`) until Ctrl+C, opened unless `no_open`."""
+    import webbrowser
+
+    print(f"serving {server.url} ; Save writes {server.target} ; Ctrl+C stops", flush=True)
+    if not no_open:
+        webbrowser.open(server.url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
 def level_picker(args: argparse.Namespace) -> int:
     """The level picker: build its cards, serve its page, or read a saved round back."""
-    import webbrowser
     from pathlib import Path
 
     from fractal_wallpapers import style_catalog, style_levels
@@ -277,16 +295,7 @@ def level_picker(args: argparse.Namespace) -> int:
         if args.action == "serve":
             picks = Path(args.picks) if args.picks else None
             server = style_levels.Server(folder, args.port, picks)
-            print(f"serving {server.url} ; Save writes {server.target} ; Ctrl+C stops", flush=True)
-            if not args.no_open:
-                webbrowser.open(server.url)
-            try:
-                server.serve_forever()
-            except KeyboardInterrupt:
-                pass
-            finally:
-                server.server_close()
-            return 0
+            return _serve(server, args.no_open)
         name = style_levels.load_cards(folder)["name"]
         picks = Path(args.picks) if args.picks else None
         levels = style_levels.read(style_levels.choices_path(name, picks), folder)
@@ -313,7 +322,6 @@ def level_picker(args: argparse.Namespace) -> int:
 
 def wallpaper_picker(args: argparse.Namespace) -> int:
     """The wallpaper picker: build its cards, serve its page, or read a saved round back."""
-    import webbrowser
     from pathlib import Path
 
     from fractal_wallpapers import style_catalog, style_wallpapers
@@ -332,16 +340,7 @@ def wallpaper_picker(args: argparse.Namespace) -> int:
             return 0
         if args.action == "serve":
             server = style_wallpapers.Server(folder, args.port, picks)
-            print(f"serving {server.url} ; Save writes {server.target} ; Ctrl+C stops", flush=True)
-            if not args.no_open:
-                webbrowser.open(server.url)
-            try:
-                server.serve_forever()
-            except KeyboardInterrupt:
-                pass
-            finally:
-                server.server_close()
-            return 0
+            return _serve(server, args.no_open)
         name = style_wallpapers.load_cards(folder)["name"]
         kept = style_wallpapers.read(style_wallpapers.choices_path(name, picks), folder)
         if args.action == "keep":
@@ -867,17 +866,18 @@ def keep_clashes(args: argparse.Namespace) -> int:
     return 0
 
 
-def _redo_inputs(args: argparse.Namespace):
+def pass_folders(args: argparse.Namespace):
+    """The target-palette pass's pickers, saved choices and masters folders, as given or
+    where they are kept (`pass_sources`' flags)."""
     from pathlib import Path
 
-    from fractal_wallpapers import repalette, style_levels, target_finals
+    from fractal_wallpapers import style_levels, target_finals
     from fractal_wallpapers.paths import under
 
     pickers = Path(args.pickers) if args.pickers else under("pickers")
     picks = Path(args.picks) if args.picks else style_levels.control_picks()
     finals = Path(args.finals) if args.finals else target_finals.root()
-    listed = repalette.redo_list(finals, pickers / repalette.FAVORITES, picks, pickers)
-    return pickers, picks, finals, listed
+    return pickers, picks, finals
 
 
 def redo_list(args: argparse.Namespace) -> int:
@@ -886,7 +886,8 @@ def redo_list(args: argparse.Namespace) -> int:
     redo pickers (repalette.py; the pass is retired, its rounds with it)."""
     from fractal_wallpapers import repalette
 
-    pickers, picks, _finals, listed = _redo_inputs(args)
+    pickers, picks, finals = pass_folders(args)
+    listed = repalette.redo_list(finals, pickers / repalette.FAVORITES, picks, pickers)
     c = listed["counts"]
     print(
         f"redo list: {c['total']} scenes ({c['over-picked']} over-picked, {c['over-cap']} "
@@ -920,14 +921,9 @@ def redo_list(args: argparse.Namespace) -> int:
 def target_slots(args: argparse.Namespace) -> int:
     """Print the target-palette pass's slot table, derived from its pickers and saved
     choices (target_ledger.py); `--next N` proposes the next round's pairs."""
-    from pathlib import Path
+    from fractal_wallpapers import target_ledger
 
-    from fractal_wallpapers import style_levels, target_finals, target_ledger
-    from fractal_wallpapers.paths import under
-
-    pickers = Path(args.pickers) if args.pickers else under("pickers")
-    picks = Path(args.picks) if args.picks else style_levels.control_picks()
-    finals = Path(args.finals) if args.finals else target_finals.root()
+    pickers, picks, finals = pass_folders(args)
     try:
         ledger = target_ledger.drawn(target_ledger.read(pickers, picks), finals)
         for line in target_ledger.table(ledger):
@@ -1032,12 +1028,9 @@ def final_selection(args: argparse.Namespace) -> int:
     from pathlib import Path
 
     from fractal_wallpapers import final_selection as fs
-    from fractal_wallpapers import style_levels, target_finals
-    from fractal_wallpapers.paths import under
+    from fractal_wallpapers import target_finals
 
-    pickers = Path(args.pickers) if args.pickers else under("pickers")
-    picks = Path(args.picks) if args.picks else style_levels.control_picks()
-    finals = Path(args.finals) if args.finals else target_finals.root()
+    pickers, picks, finals = pass_folders(args)
     out = Path(args.out) if args.out else fs.root()
     if args.redraw_alternate:
         return _redraw_alternate(args, out)
@@ -1122,11 +1115,11 @@ def fit_target(args: argparse.Namespace) -> int:
     folder = resolve_output(args.out)
     if args.redraw:
         try:
-            palette_fit.redraw(folder, args.redraw.split(","), args.stage)
+            results = palette_fit.redraw(folder, args.redraw.split(","), args.stage)
         except (KeyError, FileNotFoundError) as refusal:
             print(refusal)
             return 1
-        return 0
+        return 0 if all(r["status"] == "ok" for r in results) else 1
     if not args.mode or not args.target or args.seed is None:
         print("style fit needs MODE, TARGET and --seed (only --redraw needs neither)")
         return 1
@@ -1428,7 +1421,7 @@ VERBS = {
 
 def add_commands(subcommands) -> None:
     """Register this group's commands, in the order they ship in."""
-    from fractal_wallpapers import palette_recipe, style_sheet, style_sweep
+    from fractal_wallpapers import palette_fit, palette_recipe, style_sheet, style_sweep
 
     group = subcommands.add_parser(
         "style",
@@ -1500,7 +1493,7 @@ def add_commands(subcommands) -> None:
     )
     fit_colours.add_argument(
         "--map",
-        choices=("auto", "picture", "recolour"),
+        choices=palette_recipe.MAPS,
         default="auto",
         help="picture: the target's colour at each lightness (134's map); recolour: the "
         "mode's own map in the target's colours at each stop's lightness; auto (default): "
@@ -1564,7 +1557,10 @@ def add_commands(subcommands) -> None:
         "palette_recipe.reaimed)",
     )
     fit_calibration.add_argument(
-        "--calibrate", type=int, default=24, help="drafts the map correction reads (0: none)"
+        "--calibrate",
+        type=int,
+        default=palette_fit.CALIBRATE,
+        help="drafts the map correction reads (0: none)",
     )
     fit_calibration.add_argument("--gain", type=float, default=0.6, help="the correction's gain")
     fit_stack.add_argument(
@@ -1698,7 +1694,7 @@ def add_commands(subcommands) -> None:
     clash.add_argument("choices", help="the picker's saved <name>.choices.json")
     clash.add_argument("sources", help="the sources file giving each key its group")
 
-    def redo_sources(parser) -> None:
+    def pass_sources(parser) -> None:
         parser.add_argument("--pickers", help="the pickers folder (default: artifacts/pickers/)")
         parser.add_argument(
             "--picks",
@@ -1716,7 +1712,7 @@ def add_commands(subcommands) -> None:
         "with its counts and each scene's state, derived from the favourites picker's "
         "saved choices and the redo pickers (repalette.py)",
     )
-    redo_sources(redo)
+    pass_sources(redo)
     redo.add_argument(
         "--brief", action="store_true", help="print the counts line and palette use alone"
     )
@@ -1727,20 +1723,11 @@ def add_commands(subcommands) -> None:
         "derived from the target_palette_* pickers and their saved choices "
         "(target_ledger.py)",
     )
-    ledger.add_argument("--pickers", help="the pickers folder (default: artifacts/pickers/)")
-    ledger.add_argument(
-        "--picks",
-        help="the saved choices folder (default: fractals-control/picks/ beside this checkout)",
-    )
+    pass_sources(ledger)
     ledger.add_argument(
         "--next", type=int, default=0, metavar="N", help="also propose N pairs for a round"
     )
     ledger.add_argument("--seed", type=int, default=0, help="breaks --next's ties")
-    ledger.add_argument(
-        "--finals",
-        help="the target-palette masters' folder a drawn slot is read from (default: "
-        "fractal-drive-sync/target-palette-finals/ beside this checkout)",
-    )
     ledger.add_argument(
         "--undrawn", action="store_true", help="also list every kept pick with no master"
     )
@@ -1751,7 +1738,7 @@ def add_commands(subcommands) -> None:
         "tier) at 2560x1440 in fractal-drive-sync/final-selection/: masters already at their "
         "spp copied, the rest drawn from their fit folders (final_selection.py)",
     )
-    redo_sources(selection)
+    pass_sources(selection)
     selection.add_argument(
         "--out",
         help="the selection's folder (default: fractal-drive-sync/final-selection/ beside "

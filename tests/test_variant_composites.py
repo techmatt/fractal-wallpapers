@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from fractal_wallpapers import cli
 from fractal_wallpapers import variant_composites as vc
 
 JULIA = {
@@ -74,6 +75,14 @@ def test_a_misspelt_operator_ink_or_axis_is_refused_not_dropped(tmp_path):
             vc.every_pair(operators, inks)
     with pytest.raises(vc.VariantsError):
         vc.matrix([], tmp_path, axes=["z00"])
+
+
+def test_the_command_prints_a_refusal_as_one_line(tmp_path, capsys):
+    out = str(tmp_path / "out")
+    assert cli.main(["variants", "matrix", "--axis", "z00", "--out", out]) == 1
+    assert "z00" in capsys.readouterr().out
+    assert cli.main(["variants", "picker", str(tmp_path), "--name", "p"]) == 1
+    assert capsys.readouterr().out.startswith("no ")
 
 
 def test_the_settings_stay_small():

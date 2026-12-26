@@ -71,19 +71,19 @@ def test_a_save_reads_back_as_a_level_and_a_rank_per_mode(tmp_path: Path) -> Non
 
 
 def test_landing_a_round_writes_level_and_rank_and_closes_up_a_merged_mode() -> None:
-    """`style levels land`: each published row takes its level and rank where its `tier`
-    stood; a placed mode merged away since closes up its level; an unplaced one refuses."""
+    """`style levels land`: each published row takes its level and rank; a placed mode
+    merged away since closes up its level; an unplaced one refuses."""
     rows = [
-        {"style": "a", "status": "publish", "tier": "lab", "item": "1"},
+        {"style": "a", "status": "publish", "item": "1"},
         {"style": "b", "status": "publish", "item": "2"},
-        {"style": "c", "status": "publish", "tier": "curated", "item": "3"},
+        {"style": "c", "status": "publish", "item": "3"},
         {"style": "x", "status": "drop"},
     ]
     levels = {"a": ("good", 1), "gone": ("good", 2), "b": ("good", 3), "c": ("okay", 1)}
     catalog = {"modes": rows}
     landed = style_levels.land(catalog, levels)
     assert landed == {"landed": 3, "gone": ["gone"]}
-    assert list(rows[0]) == ["style", "status", "level", "rank", "item"]
+    assert list(rows[0]) == ["style", "status", "item", "level", "rank"]
     assert [(row.get("level"), row.get("rank")) for row in rows] == [
         ("good", 1),
         ("good", 2),

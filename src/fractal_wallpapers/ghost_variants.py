@@ -55,7 +55,6 @@ base.
 from __future__ import annotations
 
 import cmath
-import json
 import math
 from pathlib import Path
 from typing import Any
@@ -153,6 +152,13 @@ class GhostsError(ValueError):
     """A base or key this experiment cannot read."""
 
 
+def read_rows(path: Path) -> list[dict[str, Any]]:
+    """A record's rows, one that is not there refused."""
+    if not path.is_file():
+        raise GhostsError(f"no {path}")
+    return jsonl.read(path)
+
+
 def gallery_julias() -> dict[str, dict[str, Any]]:
     """Every published gallery's Julia recipes as bases, by name (`g_<key>`), drawn in
     `smooth` through the recipe's own colormap and palette (its autolevel left out)."""
@@ -161,10 +167,7 @@ def gallery_julias() -> dict[str, dict[str, Any]]:
     bases: dict[str, dict[str, Any]] = {}
     for stamp in tentative.PUBLISHED:
         path = tentative.gallery_dir(stamp) / "recipes.jsonl"
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if not line:
-                continue
-            row = json.loads(line)
+        for row in read_rows(path):
             recipe = row["recipe"]
             if recipe["family"]["kind"] != "julia":
                 continue
@@ -189,10 +192,15 @@ def bases(names=None) -> list[dict[str, Any]]:
     chosen = list(names) if names else ["seed", *(f"g_{k}" for k in GALLERY_BASES)]
     known = gallery_julias() if any(n != "seed" for n in chosen) else {}
     known["seed"] = SEED
+    refuse_unknown(chosen, known)
+    return [known[n] for n in chosen]
+
+
+def refuse_unknown(chosen: list[str], known: dict[str, dict[str, Any]]) -> None:
+    """Refuse the chosen names that are no base."""
     missing = [n for n in chosen if n not in known]
     if missing:
         raise GhostsError(f"not a base: {', '.join(missing)} (the seed, or g_<gallery key>)")
-    return [known[n] for n in chosen]
 
 
 def base_spec(base: dict[str, Any], size, supersample: int, output: Path) -> dict[str, Any]:
@@ -358,6 +366,7 @@ def screen(folder: Path, names=None, log=print) -> list[dict[str, Any]]:
     known = gallery_julias()
     known["seed"] = SEED
     chosen = list(names) if names else list(known)
+    refuse_unknown(chosen, known)
     pictures = folder / "screen"
     pictures.mkdir(parents=True, exist_ok=True)
     rows = []
@@ -414,8 +423,7 @@ def append(rows: list[dict[str, Any]], folder: Path, name: str = RECORD) -> None
 def read(folder: Path, name: str = RECORD) -> dict[str, dict[str, Any]]:
     """A folder's record, by key (a later row for a key wins)."""
     path = folder / name
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
-    return {row.get("key", row.get("base")): row for row in rows}
+    return {row.get("key", row.get("base")): row for row in read_rows(path)}
 
 
 def label(row: dict[str, Any]) -> str:

@@ -80,13 +80,6 @@ SHORT_SHARE = 1 / 3
 MAPS = ("auto", "picture", "recolour")
 
 
-def tone_sets(target: Path) -> dict[str, float]:
-    from fractal_wallpapers import styles
-
-    held = styles.tones(target)
-    return {"/tone/median": round(held["median"], 3), "/tone/p10": round(held["p10"], 3)}
-
-
 def make_recipe(
     folder: Path,
     mode: str,
@@ -108,13 +101,16 @@ def make_recipe(
     gets `/tone/split` (`split_spec`, `split` naming its kind, `auto` taking `SPLIT_AUTO`)
     and the tint `TINT_SPLIT`."""
     from fractal_wallpapers import colour_match, styles
+    from fractal_wallpapers.paths import colormap_dir
 
     if map_kind not in MAPS:
         raise ValueError(f"map is one of {', '.join(MAPS)}, not {map_kind!r}")
     document = styles.load(mode)
     maps = folder / "maps"
-    hues = len(colour_match.hue_groups(colour_match.picture_lab(target)))
-    own = json.loads(library_map(document["suggested_colormap"]).read_text(encoding="utf-8"))
+    lab = colour_match.picture_lab(target)
+    hues = len(colour_match.hue_groups(lab))
+    library = colormap_dir() / f"{document['suggested_colormap']}.json"
+    own = json.loads(library.read_text(encoding="utf-8"))
     own_hues = len(colour_match.hue_groups(colour_match.lab_of([s[1] for s in own["stops"]])))
     recolour = map_kind == "recolour" or (map_kind == "auto" and hues > 1 and own_hues > 1)
     if recolour:
@@ -122,7 +118,11 @@ def make_recipe(
     else:
         written = colour_match.map_from_picture(target, f"{folder.name}_m0")
     colour_match.write_map(written, maps)
-    sets: dict[str, Any] = tone_sets(target)
+    tones = styles.tones(target)
+    sets: dict[str, Any] = {
+        "/tone/median": round(tones["median"], 3),
+        "/tone/p10": round(tones["p10"], 3),
+    }
     tint_given = tint
     if tint is None:
         tint = TINT_HUES if hues > 1 else TINT
@@ -137,7 +137,7 @@ def make_recipe(
             sets["/tone/tint_hues"] = True
     if highlights:
         # The engine takes a p90 inside (median, 1): one lit to white is held just under.
-        light = round(min(styles.tones(target)["p90"], P90_CEILING), 3)
+        light = round(min(tones["p90"], P90_CEILING), 3)
         if light > sets["/tone/median"]:
             sets["/tone/p90"] = light
     split = SPLIT_AUTO if split == "auto" else split
@@ -145,13 +145,13 @@ def make_recipe(
         raise ValueError(f"split is one of {', '.join(SPLITS)}, not {split!r}")
     split_kind = split if hues > 1 and own_hues == 1 and split != "none" else None
     if split_kind:
-        sets.setdefault("/tone/ramps", colour_match.tone_ramps(target))
+        if "/tone/ramps" not in sets:
+            sets["/tone/ramps"] = colour_match.tone_ramps(target)
         sets["/tone/split"] = split_spec(split_kind, sets["/tone/ramps"], target)
         sets["/tone/tint"] = TINT_SPLIT if tint_given is None else tint
     if accents:
         sets.update(dict(colour_match.recoloured_paints(document["style"], target)))
     sets.update(extra_sets or {})
-    lab = colour_match.picture_lab(target)
     groups = colour_match.colour_groups(lab)
     return {
         "schema": 1,
@@ -189,7 +189,7 @@ def band_spec(kind: str, groups: list[dict[str, Any]]) -> dict[str, Any]:
         "bands": [{"ramp": i, "share": groups[i]["share"]} for i in order],
     }
     if kind != "lightness":
-        spec["channel"] = {"field": {"kind": "smooth" if kind == "smooth" else "de"}}
+        spec["channel"] = {"field": {"kind": "de"}}
     return spec
 
 
@@ -261,12 +261,6 @@ def split_spec(kind: str, ramps: list, target: Path) -> dict[str, Any]:
     if kind == "near":
         spec["invert"] = True
     return spec
-
-
-def library_map(name: str) -> Path:
-    from fractal_wallpapers.paths import repo_root
-
-    return repo_root() / "data" / "palettes" / f"{name}.json"
 
 
 def reaimed(

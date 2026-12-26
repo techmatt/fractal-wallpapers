@@ -324,6 +324,16 @@ def test_a_draft_passes_only_with_both_ends_and_every_hue():
     assert not palette_fit.passing({**vivid, "missing": ["#848290", "#e4cc7c"], "lacking": 0.155})
 
 
+def test_a_redraw_that_fails_exits_one(tmp_path, monkeypatch):
+    from fractal_wallpapers import cli
+
+    command = ["style", "fit", "--out", str(tmp_path), "--redraw", "a__001,a__002"]
+    for second, code in (("ok", 0), ("failed", 1)):
+        rows = [{"status": "ok"}, {"status": second}]
+        monkeypatch.setattr(palette_fit, "redraw", lambda *args, rows=rows: rows)
+        assert cli.main(command) == code
+
+
 def test_drafts_are_read_at_the_redraws_supersample():
     assert palette_fit.STAGES["draft"][1] == palette_fit.STAGES["redraw"][1]
     assert palette_fit.STAGES["reaim"] == palette_fit.STAGES["draft"]

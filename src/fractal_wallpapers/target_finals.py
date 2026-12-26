@@ -99,14 +99,16 @@ def root() -> Path:
     return drive_sync() / ROOT_NAME
 
 
+def mode_name(mode: str) -> str:
+    """A mode's name: a draft style file's path (`<dir>/<name>.json`) reads its stem."""
+    return Path(mode).stem if mode.endswith(".json") else mode
+
+
 def picture_name(row: dict[str, Any]) -> str:
     """A pick's master's file name: `<mode>__<target>__<key>.png`, the target's spaces
-    read `_`; a mode given as a draft style file (`<dir>/<name>.json`) reads its stem."""
+    read `_`, the mode by `mode_name`."""
     target = row["target"].replace(" ", "_")
-    mode = row["mode"]
-    if mode.endswith(".json"):
-        mode = Path(mode).stem
-    return f"{mode}__{target}__{row['key']}.png"
+    return f"{mode_name(row['mode'])}__{target}__{row['key']}.png"
 
 
 def estimate(probe_seconds: float, supersample: int) -> float:
@@ -136,7 +138,9 @@ def logged(folder: Path) -> list[dict[str, Any]]:
 
 def read_manifest(path: Path) -> list[dict[str, Any]]:
     """The manifest's rows, refused when one lacks a field or two share a picture."""
-    rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+    if not path.is_file():
+        raise FinalsError(f"no {path}")
+    rows = jsonl.read(path)
     seen: set[str] = set()
     for n, row in enumerate(rows, 1):
         missing = [k for k in FIELDS if not row.get(k)]

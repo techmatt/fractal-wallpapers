@@ -13,9 +13,19 @@ GHOST_THREADS = 6
 
 
 def ghosts(args: argparse.Namespace) -> int:
-    """Run one step of the experiment: the bases' screen, a run, or the picker."""
-    from fractal_wallpapers import engine
+    """Run one step of the experiment: the bases' screen, a run, or the picker.
+    A name the experiment does not know prints as one line."""
     from fractal_wallpapers import ghost_variants as gv
+
+    try:
+        return ghosts_step(args, gv)
+    except gv.GhostsError as refusal:
+        print(refusal)
+        return 1
+
+
+def ghosts_step(args: argparse.Namespace, gv) -> int:
+    from fractal_wallpapers import engine
 
     os.environ.setdefault(engine.THREADS_ENV, str(GHOST_THREADS))
     log = lambda line: print(line, flush=True)  # noqa: E731

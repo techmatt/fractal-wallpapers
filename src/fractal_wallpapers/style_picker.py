@@ -170,15 +170,7 @@ def read_sidecar(path: Path) -> dict[str, dict[str, Any]]:
 
 def read_log(directory: Path) -> dict[str, dict[str, Any]]:
     """A folder's render log, by picture file name (empty when there is none)."""
-    path = directory / LOG_NAME
-    if not path.is_file():
-        return {}
-    rows = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            row = json.loads(line)
-            rows[row["picture"]] = row
-    return rows
+    return {row["picture"]: row for row in jsonl.read(directory / LOG_NAME)}
 
 
 def append_log(rows: list[dict[str, Any]], directory: Path) -> Path:

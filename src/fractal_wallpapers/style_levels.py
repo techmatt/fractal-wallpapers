@@ -5,8 +5,8 @@ sub-groups "Custom: Great", "Custom: Good" and "Custom: Okay" in that order, eac
 place inside its level Matt's (`docs/rulings.md`). This builds the page he sets them on.
 
 conductor's generic picker cannot ask this: its rows pick one image or keep some, and its
-save holds a key per row, never an order. So the page and its server live here, and the
-save is the generic choices file's shape with a level and a rank on each row:
+save holds a key per row, never an order. So the page lives here, on `picker_page.py`'s
+server, and the save is the generic choices file's shape with a level and a rank on each row:
 
     {"name": "<picker>", "title": "...", "manifest": "<repo>/<folder>/cards.json",
      "saved_at": "<ISO stamp with zone>", "changed": n, "notes": 0,
@@ -42,12 +42,13 @@ here (`serve --no-open --port <a port in the project's block>`; conductor opens 
 from __future__ import annotations
 
 import datetime
-import http.server
 import json
 from pathlib import Path
 from typing import Any
 
+from fractal_wallpapers import picker_page
 from fractal_wallpapers.paths import drive_sync, repo_root, under
+from fractal_wallpapers.picker_page import CARDS_FILE
 
 #: The levels, best first: the order the site shows its sub-groups in.
 LEVELS = ("great", "good", "okay")
@@ -59,8 +60,6 @@ TITLES = {"great": "Custom: Great", "good": "Custom: Good", "okay": "Custom: Oka
 NAME = "custom_levels_r1"
 
 TITLE = "Custom levels: Great, Good or Okay, then the order inside each"
-
-CARDS_FILE = "cards.json"
 
 #: Thumbnail width; the page shows them about 150px tall, so this is sharp at 2x.
 THUMB_WIDTH = 480
@@ -178,13 +177,7 @@ def build(folder: Path, catalog: dict[str, Any] | None = None) -> dict[str, Any]
 
 
 def load_cards(folder: Path) -> dict[str, Any]:
-    path = folder / CARDS_FILE
-    if not path.is_file():
-        raise LevelsError(f"no cards at {path}: run `style levels build` first")
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except ValueError as unreadable:
-        raise LevelsError(f"{path} is not JSON ({unreadable}): run `style levels build`") from None
+    return picker_page.load_cards(folder, LevelsError, "style levels build")
 
 
 def check_rows(rows: Any, ids: list[str]) -> list[str]:
@@ -255,24 +248,13 @@ def choices(document: dict[str, Any], body: Any) -> dict[str, Any]:
 
 
 def manifest_ref(name: str) -> str:
-    """The cards file as `<checkout>/<path>`, the way a choices file names its manifest."""
-    cards_file = picker_folder(name) / CARDS_FILE
-    try:
-        return cards_file.relative_to(repo_root().parent).as_posix()
-    except ValueError:  # the pickers tier is on another drive
-        return cards_file.as_posix()
+    """A round's cards file as a choices file names it (`picker_page.manifest_ref`)."""
+    return picker_page.manifest_ref(picker_folder(name) / CARDS_FILE)
 
 
 def read(path: Path, folder: Path | None = None) -> dict[str, tuple[str | None, int | None]]:
     """A saved round as `{mode: (level, rank)}`, held to the cards it was saved against."""
-    if not path.is_file():
-        raise LevelsError(f"no choices at {path}")
-    try:
-        saved = json.loads(path.read_text(encoding="utf-8"))
-    except ValueError as unreadable:
-        raise LevelsError(f"{path.name} is not JSON: {unreadable}") from None
-    if not isinstance(saved, dict):
-        raise LevelsError(f"{path.name} is not a choices file")
+    saved = picker_page.read_saved(path, LevelsError)
     folder = folder or picker_folder(saved.get("name", NAME))
     ids = [card["id"] for card in load_cards(folder)["cards"]]
     problems = check_rows(saved.get("rows"), ids)
@@ -311,100 +293,14 @@ def land(
         placed.update({mode: (level, rank) for rank, mode in enumerate(kept, start=1)})
     for row in published:
         level, rank = placed[row["style"]]
-        if "tier" not in row:
-            row["level"], row["rank"] = level, rank  # in place: a re-land moves no key
-            continue
-        # Where the row's old `tier` stood (the tiers are gone: 124).
-        fields = list(row.items())
-        row.clear()
-        for key, value in fields:
-            if key == "tier":
-                row.update(level=level, rank=rank)
-            elif key not in ("level", "rank"):
-                row[key] = value
+        row["level"], row["rank"] = level, rank  # in place: a re-land moves no key
     return {"landed": len(published), "gone": gone}
 
 
-class Handler(http.server.BaseHTTPRequestHandler):
-    """The page, its cards (with the last save), pictures by index, and Save."""
-
-    server: Server
-
-    def log_message(self, format, *args) -> None:  # noqa: A002 - the base class's name
-        pass
-
-    def _send(self, code: int, body: bytes, ctype: str) -> None:
-        self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.end_headers()
-        self.wfile.write(body)
-
-    def _json(self, code: int, obj: Any) -> None:
-        self._send(code, json.dumps(obj).encode("utf-8"), "application/json")
-
-    def _picture(self, parts: list[str]) -> Path | None:
-        kind, card, index = parts
-        if kind not in ("thumb", "full") or not card.isdigit() or not index.isdigit():
-            return None
-        listed = self.server.document["cards"]
-        if int(card) >= len(listed) or int(index) >= len(listed[int(card)]["pictures"]):
-            return None
-        picture = listed[int(card)]["pictures"][int(index)]
-        return Path(picture["full"]) if kind == "full" else self.server.folder / picture["thumb"]
-
-    def do_GET(self) -> None:
-        parts = [part for part in self.path.split("/") if part]
-        if not parts:
-            return self._send(200, PAGE_FILE.read_bytes(), "text/html; charset=utf-8")
-        if parts == [CARDS_FILE]:
-            return self._json(200, self.server.document | {"saved": self.server.saved()})
-        if len(parts) == 3:
-            path = self._picture(parts)
-            if path is not None and path.is_file():
-                return self._send(200, path.read_bytes(), "image/jpeg")
-        self._send(404, b"not found", "text/plain")
-
-    def do_POST(self) -> None:
-        if self.path != "/save" or self.headers.get("Content-Type") != "application/json":
-            return self._send(404, b"not found", "text/plain")
-        length = self.headers.get("Content-Length") or ""
-        if not length.isdigit() or int(length) > 1_000_000:
-            return self._json(400, {"error": "a body needs a Content-Length of at most 1 MB"})
-        try:
-            written = choices(self.server.document, json.loads(self.rfile.read(int(length))))
-        except ValueError as refusal:  # bad JSON, or a LevelsError naming the rows
-            return self._json(400, {"error": str(refusal)})
-        with self.server.target.open("w", encoding="utf-8", newline="\n") as handle:
-            handle.write(json.dumps(written, indent=1, ensure_ascii=False) + "\n")
-        self._json(200, {"saved_at": written["saved_at"], "path": str(self.server.target)})
-
-
-class Server(http.server.ThreadingHTTPServer):
-    """One round's page on `127.0.0.1`; saves one at a time, to `target`."""
+class Server(picker_page.Server):
+    """The page on `127.0.0.1`, saving to `choices_path` (`--picks` when given)."""
 
     def __init__(self, folder: Path, port: int, picks: Path | None = None):
-        self.folder = folder
-        self.document = load_cards(folder)
-        self.target = choices_path(self.document["name"], picks)
-        if not self.target.parent.is_dir():
-            raise LevelsError(f"no picks folder at {self.target.parent}: pass --picks")
-        super().__init__(("127.0.0.1", port), Handler)
-        self.daemon_threads = True
-
-    def saved(self) -> dict[str, Any] | None:
-        if not self.target.is_file():
-            return None
-        try:
-            saved = json.loads(self.target.read_text(encoding="utf-8"))
-        except ValueError:
-            return None
-        # A file of another shape is ignored, as conductor ignores one, so the page opens empty.
-        ok = isinstance(saved, dict) and isinstance(saved.get("rows"), list)
-        return saved if ok else None
-
-    @property
-    def url(self) -> str:
-        return f"http://127.0.0.1:{self.server_address[1]}/"
+        document = load_cards(folder)
+        target = choices_path(document["name"], picks)
+        super().__init__(folder, port, target, PAGE_FILE, choices, document, LevelsError)

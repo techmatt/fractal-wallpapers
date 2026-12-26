@@ -13,9 +13,19 @@ THREADS = 6
 
 
 def variants(args: argparse.Namespace) -> int:
-    """Run one step of the experiment: the small matrix, the finals, or the picker."""
-    from fractal_wallpapers import engine
+    """Run one step of the experiment: the small matrix, the finals, or the picker.
+    A name the experiment does not know prints as one line."""
     from fractal_wallpapers import variant_composites as vc
+
+    try:
+        return variants_step(args, vc)
+    except vc.VariantsError as refusal:
+        print(refusal)
+        return 1
+
+
+def variants_step(args: argparse.Namespace, vc) -> int:
+    from fractal_wallpapers import engine
 
     os.environ.setdefault(engine.THREADS_ENV, str(THREADS))
     if args.what == "matrix":

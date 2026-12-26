@@ -7,6 +7,7 @@ import json
 
 import pytest
 
+from fractal_wallpapers import cli
 from fractal_wallpapers import ghost_variants as gv
 
 
@@ -51,6 +52,19 @@ def test_an_unknown_base_or_style_is_refused(tmp_path):
         gv.bases(["seed", "g_nothing_here"])
     with pytest.raises(gv.GhostsError):
         gv.draw(gv.SEED, [], tmp_path, (8, 5), 1, styles=["blur"])
+
+
+def test_the_command_prints_a_refusal_as_one_line(tmp_path, monkeypatch, capsys):
+    """A misspelt base refuses before `screen` makes its folder; an empty folder has no
+    record to pick from."""
+    monkeypatch.setattr(gv, "gallery_julias", dict)
+    out = tmp_path / "out"
+    for step in ("screen", "run"):
+        assert cli.main(["ghosts", step, "--base", "typo", "--out", str(out)]) == 1
+        assert capsys.readouterr().out.startswith("not a base: typo")
+    assert not out.exists()
+    assert cli.main(["ghosts", "picker", str(tmp_path), "--name", "p"]) == 1
+    assert capsys.readouterr().out.startswith("no ")
 
 
 def test_the_offsets_read_in_widths_and_degrees():

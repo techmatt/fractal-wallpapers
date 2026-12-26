@@ -8,7 +8,15 @@ import sys
 
 import pytest
 
-from fractal_wallpapers import engine, style_catalog, style_keeps, style_levels, style_wasm, styles
+from fractal_wallpapers import (
+    cli,
+    engine,
+    style_catalog,
+    style_keeps,
+    style_levels,
+    style_wasm,
+    styles,
+)
 
 
 def test_the_bundle_carries_every_published_mode_whole():
@@ -113,6 +121,13 @@ def test_a_member_names_the_published_modes_whose_knobs_write_it():
             assert row["style"] in style_wasm.knob_writers([member])
             break
     assert style_wasm.knob_writers(["no_such_member"]) == []
+
+
+def test_recolour_refuses_a_member_rather_than_checking_every_mode(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(style_wasm, "recolour_check", lambda *args: pytest.fail("it ran"))
+    command = ["style", "wasm-parity", "--recolour", "--member", "steps", "--out", str(tmp_path)]
+    assert cli.main(command) == 1
+    assert "--member" in capsys.readouterr().out
 
 
 def test_the_module_s_integer_members_are_the_ones_the_style_files_write_as_integers():

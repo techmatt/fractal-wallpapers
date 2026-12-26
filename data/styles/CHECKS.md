@@ -161,12 +161,6 @@ patches: "childish", "forced"). It reads on a mode that draws the smooth count's
 (frost_stipple in Cobalt Furnace and in A); on a cloud of several views (soft_veils) the
 bands blur back into patches, and on bronze_packing the discs hide them.
 
-**A draft can panic in the tone solve** (155): two of storm_clouds' drafts in gold died
-with `min > max ... min = 1.0, max = 0.999`. `tone_of` in `engine/src/style.rs` clamps a
-re-aimed `p90` to `[median + 0.01, 0.999]` after the re-aimed median may reach 0.99, an
-empty range. The draft is recorded `failed` and the round goes on; the fix is an engine
-item (its parity is owed).
-
 **The re-palette pass** (164 to 167, `repalette.py`'s docstring) is retired (172): its
 rounds are gone, and `style redo-list` only reports the list and its saved picks, which
 `repalette.read_pick` reads for the final selection. Its palettes' pictures are deleted

@@ -31,7 +31,8 @@ power spectrum (texture), each feature scaled by its spread over the whole set.
 **The palettes** (`PALETTES`) are the website's Popular list (`explorer/popular.json` in
 the website repo: Matt's pinned maps first, then by gallery seats), taken in that order
 when its picture reads distinct from the ten working targets and from every palette
-already taken (`colour_match.match` both ways, `MIN_APART`); each was fitted to one of
+already taken (`colour_match.match` both ways, under 25 the same palette: the nearest two
+chromatic working targets, Coral Flame and gold, read 24.9); each was fitted to one of
 Matt's wallpapers in that map. 171 deleted those pictures; their colours are saved in
 `TARGETS_FILE` beside the final selection, and a recipe's target names its entry
 (`target_ref`, read back by `target_palette`), so a final-selection alternate still
@@ -55,15 +56,11 @@ FAVORITES = "finals_favorites_r1"
 CAP = 5
 #: The redo pickers: `artifacts/pickers/<PREFIX><n>/`.
 PREFIX = "repalette_r"
-#: Two pictures closer than this (`colour_match.match`'s score, the mean of both ways, at
-#: 2000 samples) are one palette: the nearest two chromatic working targets, Coral Flame
-#: and gold, read 24.9 (A, F and council, three light near-neutrals, read 18 to 30).
-MIN_APART = 25.0
 #: The new palettes, the website's Popular order (Matt's pinned first, then by seats, then
 #: the maps it skipped for overlap): `(map, name, wallpaper)`, the picture one of Matt's
 #: wallpapers in that map (164). Passed over: a map a working target is drawn in
 #: (Midnight Cobalt, Cobalt Furnace Ultra, Verdigris Foam), one with no wallpaper (Gilded
-#: Moss, Pale Fire Rose, Amethyst Veil, Ice Shaft, ...), one under `MIN_APART` from a
+#: Moss, Pale Fire Rose, Amethyst Veil, Ice Shaft, ...), one scoring under 25 against a
 #: target or a palette already taken, Emerald Ingot (Matt dropped it from Popular,
 #: 2026-09-16), and by eye Cathedral Violet (a third violet) and Amber Gold (Amber
 #: Signal's twin).
@@ -139,24 +136,24 @@ def target_colours(entry: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def scene_id(mode: str, key: str) -> str:
-    """A scene's id in the list and the redo pickers' row ids (a mode may be a draft
-    style file's path: its stem)."""
-    return f"{Path(mode).stem if mode.endswith('.json') else mode}__{key}"
+    """A scene's id in the list and the redo pickers' row ids (`target_finals.mode_name`)."""
+    from fractal_wallpapers.target_finals import mode_name
+
+    return f"{mode_name(mode)}__{key}"
 
 
 def scenes(finals: Path) -> list[dict[str, Any]]:
     """Every logged master as a scene: `{id, mode, row, key, palette, picture, location}`,
     `row` the favourites picker's row (the mode, a draft's stem)."""
-    from fractal_wallpapers.target_finals import logged
+    from fractal_wallpapers.target_finals import logged, mode_name
 
     out = []
     for r in logged(finals):
-        row = Path(r["style"]).stem if r["style"].endswith(".json") else r["style"]
         out.append(
             {
                 "id": scene_id(r["style"], r["key"]),
                 "mode": r["style"],
-                "row": row,
+                "row": mode_name(r["style"]),
                 "key": r["key"],
                 "palette": r["target"],
                 "picture": r["picture"],

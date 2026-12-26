@@ -39,6 +39,8 @@ def test_a_manifest_row_needs_every_field_and_a_picture_of_its_own(tmp_path):
         target_finals.read_manifest(_manifest(tmp_path, [PICK, {**PICK, "picker": "b"}]))
     with pytest.raises(target_finals.FinalsError, match="supersample 4"):
         target_finals.read_manifest(_manifest(tmp_path, [{**PICK, "supersample": 4}]))
+    with pytest.raises(target_finals.FinalsError, match="no .*absent.jsonl"):
+        target_finals.read_manifest(tmp_path / "absent.jsonl")
 
 
 def test_the_supersample_is_the_highest_whose_estimate_fits_the_budget():

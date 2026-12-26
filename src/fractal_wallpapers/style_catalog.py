@@ -142,8 +142,8 @@ def keeps_of(style: str) -> dict[str, dict[str, Any]]:
 def check(catalog: dict[str, Any]) -> list[str]:
     """Each way the catalog disagrees with itself or the styles; empty when it holds.
 
-    Run on every read by [`load`], which raises on any problem; only tests call it
-    directly. The dearer [`check_reached`] is the fast lane's alone.
+    Run on every read by [`load`], which raises on any problem; [`knob_check`] runs it and
+    the dearer [`check_reached`] on one row.
     """
     from fractal_wallpapers import style_palettes, styles
 
@@ -249,9 +249,9 @@ def check_reached(catalog: dict[str, Any]) -> list[str]:
     and [`UNREACHED_SHOWN`] does not name; empty when every Example opens at its keep.
 
     Not part of [`check`] (it costs ~0.4 s, and `load` runs on every read): the fast
-    lane's `tests/test_style_catalog.py` runs it, so it fires on the item whose `show`
-    first names such a keep, not one website rebake later (089's marbled_pour, 090's
-    veil_shards).
+    lane's `tests/test_style_catalog.py` runs it over the catalog and [`knob_check`] on
+    one row, so it fires on the item whose `show` first names such a keep, not one website
+    rebake later (089's marbled_pour, 090's veil_shards).
     """
     from fractal_wallpapers import style_keeps, styles
 

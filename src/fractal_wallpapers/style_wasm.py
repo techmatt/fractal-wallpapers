@@ -48,7 +48,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from fractal_wallpapers import engine
+from fractal_wallpapers import engine, jsonl
 from fractal_wallpapers.styles import DRAFT_RESOLUTION, DRAFT_SUPERSAMPLE
 
 #: The bundle's shape. A page reads it and nothing else of this checkout.
@@ -912,9 +912,7 @@ def recolour_check(
             ).read_bytes()
             line["ok"] = line["identical"]
         out.append(line)
-    with (folder / "recolour.jsonl").open("w", encoding="utf-8", newline="\n") as handle:
-        for line in out:
-            handle.write(json.dumps(line) + "\n")
+    jsonl.write(folder / "recolour.jsonl", out)
     return out
 
 
@@ -1040,9 +1038,7 @@ def cost(
         else:
             line["why"] = result["why"]
         out.append(line)
-    with (folder / "cost.jsonl").open("w", encoding="utf-8", newline="\n") as handle:
-        for line in out:
-            handle.write(json.dumps(line) + "\n")
+    jsonl.write(folder / "cost.jsonl", out)
     return out
 
 
@@ -1074,7 +1070,5 @@ def speed(folder: Path) -> list[dict[str, Any]]:
             }
         )
     results = run_node(jobs, folder)
-    with (folder / "speed.jsonl").open("w", encoding="utf-8", newline="\n") as handle:
-        for line in results:
-            handle.write(json.dumps(line) + "\n")
+    jsonl.write(folder / "speed.jsonl", results)
     return results

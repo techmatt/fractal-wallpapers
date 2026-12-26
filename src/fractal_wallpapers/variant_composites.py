@@ -302,11 +302,17 @@ class VariantsError(ValueError):
     """A location or key this experiment cannot read."""
 
 
+def read_rows(path: Path) -> list[dict[str, Any]]:
+    """A record's rows, one that is not there refused."""
+    if not path.is_file():
+        raise VariantsError(f"no {path}")
+    return jsonl.read(path)
+
+
 def selection() -> dict[str, dict[str, Any]]:
     """The final selection's log rows, by picture."""
     path = final_selection.root() / "renders.jsonl"
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
-    return {row["picture"]: row for row in rows}
+    return {row["picture"]: row for row in read_rows(path)}
 
 
 def location(name: str, picture: str, rows=None) -> dict[str, Any]:
@@ -339,8 +345,7 @@ def gallery() -> dict[str, dict[str, Any]]:
     from fractal_wallpapers.curation import tentative
 
     path = tentative.gallery_dir(tentative.DEFAULT) / "gallery.jsonl"
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
-    return {row["key"]: row for row in rows}
+    return {row["key"]: row for row in read_rows(path)}
 
 
 def gallery_location(name: str, key: str, palette: str, rows=None, chosen=None) -> dict:
@@ -644,8 +649,7 @@ def append(rows: list[dict[str, Any]], folder: Path, name: str = RECORD) -> None
 def read(folder: Path, name: str = RECORD) -> dict[str, dict[str, Any]]:
     """A folder's record, by key (a later row for a key wins)."""
     path = folder / name
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
-    return {row["key"]: row for row in rows}
+    return {row["key"]: row for row in read_rows(path)}
 
 
 def every_pair(operators=None, inks=None) -> list[tuple[str, str]]:
