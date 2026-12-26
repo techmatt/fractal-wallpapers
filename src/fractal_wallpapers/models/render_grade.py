@@ -660,7 +660,7 @@ def key_delta(candidate: list[dict], reference: list[dict]) -> dict:
 
 
 # --------------------------------------------------------------------------- #
-# The bar. Declared in `render_judge_grade.md` before any number here existed.
+# The bar. Declared before any number here existed.
 # --------------------------------------------------------------------------- #
 #: **The primary is the RANK KEY, not the judge's own AUC.** `P(>=4)` is one of
 #: four columns [`curation.rank_key`] reads, and the key is what orders seats —

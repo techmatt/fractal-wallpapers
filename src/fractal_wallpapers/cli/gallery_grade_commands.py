@@ -1,10 +1,13 @@
 """`gallery-grade`: the fine-tier head, from the ledger join to the band's pick.
 
-Nine verbs, and the first seven run in order. `population` and `split` are cheap
+Ten verbs, and the first seven run in order. `population` and `split` are cheap
 and are written down, because every arm has to be fitted on one join and read on
 one slice. `preregister` writes the bar and has to run **before** any fit of its
 band. `fit` and `band` are the only ones that cost a GPU — `band` being `fit`
 over the whole grid, one run at a time. `read` and `accept` cost nothing.
+
+`score-pool` reads the seating pool's above-bar rows through the picked run and
+writes the column `curate solve` orders by, keeping the superseded file.
 
 `ship` and `stamp-scores` came later and are about the ARTIFACT rather than the
 fit: one halves the k=3 ensemble into the single file a release carries, the

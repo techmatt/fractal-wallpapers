@@ -166,8 +166,7 @@ SCHEMA_NOTES: dict[str, str] = {
 
 
 #: What this head is called, everywhere it is named. The store's own name, because
-#: the corpus is what makes it a different head — not [`roster.HEADS`], which is
-#: what a release carries, and this ships nothing.
+#: the corpus is what makes it a different head; on [`roster.HEADS`] since 2026-09-14.
 HEAD = "gallery_grade"
 
 #: The shipped artifact this head starts from, relative to the checkout.
@@ -439,10 +438,10 @@ def say(*parts) -> None:
 def head_dir(run: str | None = None) -> Path:
     """Where a run's checkpoints and records land. Beside the shipped heads.
 
-    Not on [`roster.HEADS`], so no release carries it and `fetch-weights` never
-    asks for it; the `.pt` files are ignored by the same `models/**/*.pt` rule
-    every other head's are, so the weights stay out of history while the records
-    that describe them do not.
+    The per-run `.pt` files are ignored by the same `models/**/*.pt` rule every
+    other head's are, so the weights stay out of history while the records that
+    describe them do not. What a release carries is the k=3 ensemble,
+    [`shipped_path`].
     """
     base = repo_root() / "models" / HEAD
     return base / run if run else base
@@ -450,7 +449,7 @@ def head_dir(run: str | None = None) -> Path:
 
 def check_corpus(corpus: str) -> str:
     if str(corpus) not in CORPORA:
-        raise GradeTrainingError(f"{corpus!r} is not a corpus; the two are {sorted(CORPORA)}")
+        raise GradeTrainingError(f"{corpus!r} is not a corpus; the corpora are {sorted(CORPORA)}")
     return str(corpus)
 
 
@@ -1965,28 +1964,11 @@ def fit(
         best_rule = saved.get("best_rule", "")
         segments = list(saved.get("segments") or [])
         start = saved["epoch"] + 1
-        torch.set_rng_state(saved["torch_rng"].cpu().to(torch.uint8))
-        if where == "cuda" and saved.get("cuda_rng") is not None:
-            torch.cuda.set_rng_state_all(
-                [state_.cpu().to(torch.uint8) for state_ in saved["cuda_rng"]]
-            )
-        numpy.random.set_state(saved["numpy_rng"])
+        train.restore_rng(saved, where)
         log(f"[{HEAD}] resumed at epoch {start} (best {best_metric:.4f} at epoch {best_epoch})")
 
     began = time.time()
     stopped_early: dict | None = None
-
-    def launched(through: int) -> list[dict]:
-        if through < start:
-            return list(segments)
-        return [
-            *segments,
-            {
-                "from_epoch": start,
-                "through_epoch": through,
-                "wall_seconds": round(time.time() - began, 1),
-            },
-        ]
 
     for epoch in range(start, int(recipe["epochs"])):
         examples.set_epoch(epoch)
@@ -2066,7 +2048,7 @@ def fit(
                 "best_rule": best_rule,
                 "best_state": best_state,
                 "history": history,
-                "segments": launched(epoch),
+                "segments": train.segments_through(segments, start, began, epoch),
                 "torch_rng": torch.get_rng_state(),
                 "cuda_rng": torch.cuda.get_rng_state_all() if where == "cuda" else None,
                 "numpy_rng": numpy.random.get_state(),
@@ -2167,7 +2149,12 @@ def fit(
         "seed": int(seed),
         "device": where,
         "wall_seconds": round(time.time() - began, 1),
-        "segments": launched(history[-1]["epoch"] if history else int(recipe["epochs"]) - 1),
+        "segments": train.segments_through(
+            segments,
+            start,
+            began,
+            history[-1]["epoch"] if history else int(recipe["epochs"]) - 1,
+        ),
         "best_epoch": best_epoch,
         "best_selection_objective": best_metric,
         "best_selection_rule": best_rule,
@@ -3207,6 +3194,7 @@ def ship_head(
         "sha256": ship.sha256_of(artifact),
         "bytes": artifact.stat().st_size,
         "precision": "fp16",
+        "license": ship.LICENSE,
         "run": conversion["run"],
         "source_commit": ship.source_commit(),
         "provenance": ship.provenance(HEAD),

@@ -642,28 +642,10 @@ def run(
         best_state, history = saved["best_state"], saved["history"]
         segments = list(saved.get("segments") or [])
         start = saved["epoch"] + 1
-        torch.set_rng_state(saved["torch_rng"].cpu().to(torch.uint8))
-        if where == "cuda" and saved.get("cuda_rng") is not None:
-            torch.cuda.set_rng_state_all(
-                [state.cpu().to(torch.uint8) for state in saved["cuda_rng"]]
-            )
-        numpy.random.set_state(saved["numpy_rng"])
+        train.restore_rng(saved, where)
         log(f"resumed at epoch {start} (best {best_metric:.4f} at epoch {best_epoch})")
 
     began = time.time()
-
-    def launched(through: int) -> list[dict]:
-        """Every segment of this run, this launch's own included, up to `through`."""
-        if through < start:
-            return list(segments)
-        return [
-            *segments,
-            {
-                "from_epoch": start,
-                "through_epoch": through,
-                "wall_seconds": round(time.time() - began, 1),
-            },
-        ]
 
     for epoch in range(start, recipe["epochs"]):
         examples.set_epoch(epoch)
@@ -728,7 +710,7 @@ def run(
                 "best_epoch": best_epoch,
                 "best_state": best_state,
                 "history": history,
-                "segments": launched(epoch),
+                "segments": train.segments_through(segments, start, began, epoch),
                 "torch_rng": torch.get_rng_state(),
                 "cuda_rng": torch.cuda.get_rng_state_all() if where == "cuda" else None,
                 "numpy_rng": numpy.random.get_state(),
@@ -772,7 +754,7 @@ def run(
         "device": where,
         # This launch's clock; `segments` beside it is the whole run.
         "wall_seconds": round(time.time() - began, 1),
-        "segments": launched(recipe["epochs"] - 1),
+        "segments": train.segments_through(segments, start, began, recipe["epochs"] - 1),
         "best_epoch": best_epoch,
         "best_selection_objective": best_metric,
         "selection_metric": "validation loss (minimized)",

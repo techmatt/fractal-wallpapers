@@ -510,6 +510,12 @@ def judge_score(args: argparse.Namespace) -> int:
     from fractal_wallpapers.models import finished_scoring, render_train
 
     if args.head == render_train.HEAD:
+        if args.side != "eval":
+            print(
+                f"--head {args.head} is scored on its pinned evaluation sheets only, so "
+                f"--side {args.side} has nothing to read."
+            )
+            return 1
         kinds = [args.kind] if args.kind else list(render_train.KINDS)
         try:
             for kind in kinds:
@@ -647,6 +653,22 @@ def judge_glance(args: argparse.Namespace) -> int:
     return 0
 
 
+def _band_flag(parser: argparse.ArgumentParser) -> None:
+    """`--band`, which every `renders deploy` verb takes.
+
+    The default lives in the module and is resolved in the handler, not here: this
+    parser is built on the base install, where the module's import graph is not
+    available. `tests/test_base_install.py` says so.
+    """
+    parser.add_argument(
+        "--band",
+        help="which pass of this module the run belongs to (default: the module's, "
+        "`deploy`, which is the pass that shipped weights-v5). One band is three seeds "
+        "over the corpus as it stood, and the band is in every run name so a later pass "
+        "does not land on an earlier one's checkpoints",
+    )
+
+
 def add_commands(subcommands) -> None:
     """The finished-render cache: plan the pictures, then make them."""
     caching = subcommands.add_parser(
@@ -750,16 +772,7 @@ def add_commands(subcommands) -> None:
         help="what one seed's holdout holds, before anything is fitted on it",
     )
     deploy_split.add_argument("--seed", type=int, default=0, help="which seed's split")
-    deploy_split.add_argument(
-        "--band",
-        # The default lives in the module and is resolved in the handler, not
-        # here: this parser is built on the base install, where the module's
-        # import graph is not available. `tests/test_base_install.py` says so.
-        help="which pass of this module the run belongs to (default: the module's, "
-        "`deploy`, which is the pass that shipped weights-v5). One band is three seeds "
-        "over the corpus as it stood, and the band is in every run name so a later pass "
-        "does not land on an earlier one's checkpoints",
-    )
+    _band_flag(deploy_split)
     deploy_split.set_defaults(handler=renders_deploy_split)
 
     deploy_fitting = deployings.add_parser(
@@ -782,16 +795,7 @@ def add_commands(subcommands) -> None:
         choices=("average_precision", "auc"),
         help="the stopping rule; AUC is the stated fallback",
     )
-    deploy_fitting.add_argument(
-        "--band",
-        # The default lives in the module and is resolved in the handler, not
-        # here: this parser is built on the base install, where the module's
-        # import graph is not available. `tests/test_base_install.py` says so.
-        help="which pass of this module the run belongs to (default: the module's, "
-        "`deploy`, which is the pass that shipped weights-v5). One band is three seeds "
-        "over the corpus as it stood, and the band is in every run name so a later pass "
-        "does not land on an earlier one's checkpoints",
-    )
+    _band_flag(deploy_fitting)
     deploy_fitting.set_defaults(handler=renders_deploy_fit)
 
     deploy_choosing = deployings.add_parser(
@@ -799,16 +803,7 @@ def add_commands(subcommands) -> None:
         help="the seeds' epoch tables side by side, and the one that ships",
     )
     deploy_choosing.add_argument("--seeds", help="which seeds, comma separated (default: all)")
-    deploy_choosing.add_argument(
-        "--band",
-        # The default lives in the module and is resolved in the handler, not
-        # here: this parser is built on the base install, where the module's
-        # import graph is not available. `tests/test_base_install.py` says so.
-        help="which pass of this module the run belongs to (default: the module's, "
-        "`deploy`, which is the pass that shipped weights-v5). One band is three seeds "
-        "over the corpus as it stood, and the band is in every run name so a later pass "
-        "does not land on an earlier one's checkpoints",
-    )
+    _band_flag(deploy_choosing)
     deploy_choosing.set_defaults(handler=renders_deploy_choose)
 
     dosing = steps.add_parser(
@@ -1118,7 +1113,12 @@ def add_commands(subcommands) -> None:
         help="render only: read one label store's sheet rather than both",
     )
     reading.add_argument("--which", default="best", choices=["best", "last"])
-    reading.add_argument("--side", default="eval", choices=["eval", "train"])
+    reading.add_argument(
+        "--side",
+        default="eval",
+        choices=["eval", "train"],
+        help="which side of the corpus to score (default: eval; render has no other)",
+    )
     device_flag(reading)
     reading.add_argument("--run", help="the named training run to score")
     reading.set_defaults(handler=judge_score)

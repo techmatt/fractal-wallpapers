@@ -796,6 +796,70 @@ def render_finished(join: dict, output: Path, colormaps: Path | None = None) -> 
     scratch.replace(output)
 
 
+def _join(unit: dict, recipe: dict, map_name: str, resolution, supersample: int) -> dict:
+    """The whole join of one finished picture, in the shape its store's reader keys on.
+
+    So a verdict cast on the page is ingested without anything being rebuilt. `recipe`
+    is already normalized, by [`stated_recipe`] or `finished.recipe` — the render cache
+    hands the same object to the engine verbatim.
+    """
+    from fractal_wallpapers.curation import colorize
+    from fractal_wallpapers.supply.partitions import partition_of_family
+
+    return {
+        "family": unit["family"],
+        "viewport": unit["viewport"],
+        "mode": unit["mode"],
+        "mode_params": unit.get("mode_params") or {},
+        "curve": unit.get("curve") or colorize.CURVE,
+        "colormap": map_name,
+        "recipe": recipe,
+        "render": {
+            "resolution": list(resolution),
+            "supersample": supersample,
+            "maxiter": int(unit["maxiter"]),
+            "filter": LABEL_FILTER,
+        },
+        "partition": partition_of_family(unit["family"]),
+    }
+
+
+def _cached_or_rendered(
+    heads, join: dict, picture: Path, leveled, render, reuse_cache: bool, notes: dict
+) -> None:
+    """Put this join's picture at `picture`: already there, off a cache, or rendered.
+
+    `heads` are the finished stores whose caches may hold it. A name there is a digest
+    of the whole engine spec, so a hit is this picture whichever store it is in. A
+    leveled picture is never looked up: its colormap is not in that digest.
+    """
+    if not picture.is_file() and reuse_cache and leveled is None:
+        for head in heads:
+            cached = cached_picture(head, join)
+            if cached is not None:
+                picture.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(cached, picture)
+                _note(notes, "reused_from_cache")
+                break
+    if not picture.is_file():
+        render(join, picture, Path(leveled) if leveled else None)
+        _note(notes, "rendered")
+
+
+def _shuffled_order(rows: list[dict], seed: int) -> tuple[list[int], str]:
+    """A seeded shuffle, sections in the order the plan introduced them."""
+    sections: list[str] = []
+    for row in rows:
+        if row["section"] not in sections:
+            sections.append(row["section"])
+    indices = list(range(len(rows)))
+    random.Random(seed).shuffle(indices)
+    if len(sections) > 1:
+        indices.sort(key=lambda i: sections.index(rows[i]["section"]))
+        return indices, "sections, shuffle"
+    return indices, "shuffle"
+
+
 def score_pictures(head: str, pictures: list[Path]) -> tuple[list, int]:
     """Every picture through the shipped finished-render judge. Unconditional cutpoints.
 
@@ -852,13 +916,13 @@ def finished_source(
     reach. And `reuse_cache` takes the picture off the render cache when the
     cache already holds this exact spec, which is most of a revision sheet.
     """
-    from fractal_wallpapers.supply.partitions import partition_of_family
-
     head = finished.head_of(head)
     if order_by not in ORDERINGS:
         raise SheetError(f"unknown ordering {order_by!r} — known: {list(ORDERINGS)}")
     render = render_finished if renderer is None else renderer
     picked: dict = {"colorizer": None, "anchors": None, "cyclic": None}
+    # The cuts may run on several threads, and the first one to need a map sets these up.
+    picking = threading.Lock()
     notes: dict = {"reused_from_cache": 0, "rendered": 0}
 
     def _map_for(unit: dict, index: int, directory: Path) -> tuple[str, bool]:
@@ -870,10 +934,11 @@ def finished_source(
             picked["cyclic"] = palette_sets.cyclic()
         name, mirror = unit.get("colormap"), unit.get("mirror")
         if name is None:
-            if picked["colorizer"] is None:
-                pool = colorize.pool(seed)
-                picked["colorizer"] = colorize.Colorizer(directory / "picks", seed=seed)
-                picked["anchors"] = colorize.anchors(pool, unit["_of"], seed)
+            with picking:
+                if picked["anchors"] is None:
+                    pool = colorize.pool(seed)
+                    picked["colorizer"] = colorize.Colorizer(directory / "picks", seed=seed)
+                    picked["anchors"] = colorize.anchors(pool, unit["_of"], seed)
             candidates = colorize.candidate_set(picked["anchors"][index], picked["colorizer"].pool)
             name, _ = picked["colorizer"].pick_palette(
                 {
@@ -888,8 +953,6 @@ def finished_source(
         return colormap(name), bool(mirror)
 
     def cut(unit: dict, directory: Path, name: str) -> dict:
-        from fractal_wallpapers.curation import colorize
-
         if unit.get("recipe") is None:
             map_name, mirror = _map_for(unit, unit["_index"], directory)
             recipe_ = finished.recipe(mirror=mirror)
@@ -904,37 +967,10 @@ def finished_source(
                 )
             recipe_ = stated_recipe(unit["recipe"])
             map_name, mirror = colormap(unit["colormap"]), recipe_["mirror"]
-        # The whole join, in the shape the finished store's own reader keys on, so
-        # a verdict cast on this page is ingested without anything being rebuilt.
-        # The recipe comes from `finished.recipe`, which is the one owner of that
-        # object — the render cache hands the same one to the engine verbatim.
-        join = {
-            "family": unit["family"],
-            "viewport": unit["viewport"],
-            "mode": unit["mode"],
-            "mode_params": unit.get("mode_params") or {},
-            "curve": unit.get("curve") or colorize.CURVE,
-            "colormap": map_name,
-            "recipe": recipe_,
-            "render": {
-                "resolution": list(resolution),
-                "supersample": supersample,
-                "maxiter": int(unit["maxiter"]),
-                "filter": LABEL_FILTER,
-            },
-            "partition": partition_of_family(unit["family"]),
-        }
+        join = _join(unit, recipe_, map_name, resolution, supersample)
         picture = directory / "full" / f"{name}.jpg"
         leveled = unit.get("leveled")
-        if not picture.is_file() and reuse_cache and leveled is None:
-            held = cached_picture(head, join)
-            if held is not None:
-                picture.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(held, picture)
-                _note(notes, "reused_from_cache")
-        if not picture.is_file():
-            render(join, picture, Path(leveled) if leveled else None)
-            _note(notes, "rendered")
+        _cached_or_rendered((head,), join, picture, leveled, render, reuse_cache, notes)
         facts = [
             f"{join['partition']} · {family_line(unit['family'])}",
             viewport_line(unit["viewport"], unit["maxiter"]),
@@ -1091,15 +1127,11 @@ def attribute_source(
     words — see [`Source.prefill_note`] — because a labeler who reads a
     similarity hint as a model's tier is being told the wrong thing.
     """
-    from fractal_wallpapers.supply.partitions import partition_of_family
-
     held = attributes.attribute(name)
     render = render_finished if renderer is None else renderer
     notes: dict = {"reused_from_cache": 0, "rendered": 0}
 
     def cut(unit: dict, directory: Path, picture_name: str) -> dict:
-        from fractal_wallpapers.curation import colorize
-
         if unit.get("recipe") is None or unit.get("colormap") is None:
             raise SheetError(
                 "an attribute unit states its whole picture — the recipe AND the map it was "
@@ -1108,38 +1140,11 @@ def attribute_source(
             )
         recipe_ = stated_recipe(unit["recipe"])
         map_name = colormap(unit["colormap"])
-        join = {
-            "family": unit["family"],
-            "viewport": unit["viewport"],
-            "mode": unit["mode"],
-            "mode_params": unit.get("mode_params") or {},
-            "curve": unit.get("curve") or colorize.CURVE,
-            "colormap": map_name,
-            "recipe": recipe_,
-            "render": {
-                "resolution": list(resolution),
-                "supersample": supersample,
-                "maxiter": int(unit["maxiter"]),
-                "filter": LABEL_FILTER,
-            },
-            "partition": partition_of_family(unit["family"]),
-        }
+        join = _join(unit, recipe_, map_name, resolution, supersample)
         picture = directory / "full" / f"{picture_name}.jpg"
         leveled = unit.get("leveled")
-        if not picture.is_file() and reuse_cache and leveled is None:
-            # Either finished head's cache: the name is a digest of the whole
-            # engine spec, so a hit is this picture whichever store happens to
-            # hold it, and an attribute sheet has no store of its own to look in.
-            for head in finished.HEADS:
-                cached = cached_picture(head, join)
-                if cached is not None:
-                    picture.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(cached, picture)
-                    _note(notes, "reused_from_cache")
-                    break
-        if not picture.is_file():
-            render(join, picture, Path(leveled) if leveled else None)
-            _note(notes, "rendered")
+        # Either finished head's cache: an attribute sheet has none of its own.
+        _cached_or_rendered(finished.HEADS, join, picture, leveled, render, reuse_cache, notes)
         facts = [
             f"{join['partition']} · {family_line(unit['family'])}",
             viewport_line(unit["viewport"], unit["maxiter"]),
@@ -1177,25 +1182,12 @@ def attribute_source(
             row["suggestion_score"] = None
         return "none"
 
-    def order(rows: list[dict], seed: int) -> tuple[list[int], str]:
-        """A seeded shuffle, sections in the order the plan introduced them."""
-        sections: list[str] = []
-        for row in rows:
-            if row["section"] not in sections:
-                sections.append(row["section"])
-        indices = list(range(len(rows)))
-        random.Random(seed).shuffle(indices)
-        if len(sections) > 1:
-            indices.sort(key=lambda i: sections.index(rows[i]["section"]))
-            return indices, "sections, shuffle"
-        return indices, "shuffle"
-
     return Source(
         kind="attribute",
         head=held.name,
         cut=cut,
         suggest=suggest,
-        order=order,
+        order=_shuffled_order,
         tiers=held.tiers,
         rubric=held.rubric,
         words=held.word_map(),
@@ -1320,8 +1312,6 @@ def comparison_source(
     rendered through. Deriving either would serve a picture the plan did not
     choose.
     """
-    from fractal_wallpapers.supply.partitions import partition_of_family
-
     held = attributes.attribute(name)
     if not held.paired:
         raise SheetError(
@@ -1331,26 +1321,6 @@ def comparison_source(
         )
     render = render_finished if renderer is None else renderer
     notes: dict = {"rendered": 0, "composited": 0}
-
-    def _join(unit: dict, recipe_block: dict, map_name: str) -> dict:
-        from fractal_wallpapers.curation import colorize
-
-        return {
-            "family": unit["family"],
-            "viewport": unit["viewport"],
-            "mode": unit["mode"],
-            "mode_params": unit.get("mode_params") or {},
-            "curve": unit.get("curve") or colorize.CURVE,
-            "colormap": map_name,
-            "recipe": stated_recipe(recipe_block),
-            "render": {
-                "resolution": list(resolution),
-                "supersample": supersample,
-                "maxiter": int(unit["maxiter"]),
-                "filter": LABEL_FILTER,
-            },
-            "partition": partition_of_family(unit["family"]),
-        }
 
     def cut(unit: dict, directory: Path, picture_name: str) -> dict:
         missing = [key for key in ("recipe", "variant_recipe", "colormap") if not unit.get(key)]
@@ -1365,8 +1335,10 @@ def comparison_source(
         # `render` block records, and the variant is the same block with one knob
         # moved. Both recipe keys are on `selected_on`, which is what makes the
         # pair recoverable from the row after this directory is swept.
-        join = _join(unit, unit["recipe"], map_name)
-        variant = _join(unit, unit["variant_recipe"], map_name)
+        join = _join(unit, stated_recipe(unit["recipe"]), map_name, resolution, supersample)
+        variant = _join(
+            unit, stated_recipe(unit["variant_recipe"]), map_name, resolution, supersample
+        )
         if join["recipe"] == variant["recipe"]:
             raise SheetError(
                 f"unit {picture_name}'s two halves carry the same palette pass, so the tile "
@@ -1457,25 +1429,12 @@ def comparison_source(
             row["suggestion_score"] = None
         return "none"
 
-    def order(rows: list[dict], seed: int) -> tuple[list[int], str]:
-        """A seeded shuffle, sections in the order the plan introduced them."""
-        sections: list[str] = []
-        for row in rows:
-            if row["section"] not in sections:
-                sections.append(row["section"])
-        indices = list(range(len(rows)))
-        random.Random(seed).shuffle(indices)
-        if len(sections) > 1:
-            indices.sort(key=lambda i: sections.index(rows[i]["section"]))
-            return indices, "sections, shuffle"
-        return indices, "shuffle"
-
     return Source(
         kind="comparison",
         head=held.name,
         cut=cut,
         suggest=suggest,
-        order=order,
+        order=_shuffled_order,
         tiers=held.tiers,
         rubric=held.rubric,
         words=held.word_map(),
@@ -1653,14 +1612,11 @@ def gallery_grade_source(
             "their attention."
         )
     from fractal_wallpapers.labeling import gallery_grade
-    from fractal_wallpapers.supply.partitions import partition_of_family
 
     render = render_finished if renderer is None else renderer
     notes: dict = {"reused_from_cache": 0, "rendered": 0}
 
     def cut(unit: dict, directory: Path, name: str) -> dict:
-        from fractal_wallpapers.curation import colorize
-
         if unit.get("recipe") is None or unit.get("colormap") is None:
             raise SheetError(
                 "a gallery-grade unit states its whole picture — the recipe AND the map it "
@@ -1669,38 +1625,11 @@ def gallery_grade_source(
             )
         recipe_ = stated_recipe(unit["recipe"])
         map_name = colormap(unit["colormap"])
-        join = {
-            "family": unit["family"],
-            "viewport": unit["viewport"],
-            "mode": unit["mode"],
-            "mode_params": unit.get("mode_params") or {},
-            "curve": unit.get("curve") or colorize.CURVE,
-            "colormap": map_name,
-            "recipe": recipe_,
-            "render": {
-                "resolution": list(resolution),
-                "supersample": supersample,
-                "maxiter": int(unit["maxiter"]),
-                "filter": LABEL_FILTER,
-            },
-            "partition": partition_of_family(unit["family"]),
-        }
+        join = _join(unit, recipe_, map_name, resolution, supersample)
         picture = directory / "full" / f"{name}.jpg"
         leveled = unit.get("leveled")
-        if not picture.is_file() and reuse_cache and leveled is None:
-            # Either finished head's cache: the name is a digest of the whole
-            # engine spec, so a hit is this picture whichever store holds it, and
-            # this sheet has no cache of its own to look in.
-            for head in finished.HEADS:
-                cached = cached_picture(head, join)
-                if cached is not None:
-                    picture.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(cached, picture)
-                    _note(notes, "reused_from_cache")
-                    break
-        if not picture.is_file():
-            render(join, picture, Path(leveled) if leveled else None)
-            _note(notes, "rendered")
+        # Either finished head's cache: this sheet has none of its own.
+        _cached_or_rendered(finished.HEADS, join, picture, leveled, render, reuse_cache, notes)
         return {
             "join": join,
             "section": unit.get("section") or "",
@@ -1868,10 +1797,9 @@ def units_from_ledger(path: Path, admitted_only: bool = False) -> list[dict]:
 
     **The default population is everything the structural gates let through**,
     which is not the same as everything the supply engine admits. Admission also
-    requires a score above the keeper floor, and no scorer in this repository
-    produces one yet — so admitted material is empty today, and the survivors are
-    exactly the population the first labels have to be collected from. Once a
-    head exists, `admitted_only` cuts the sheet to what it kept.
+    requires a score above the keeper floor. `admitted_only` cuts the sheet to
+    what the scorer kept, which is empty only for a ledger walked with
+    `--no-scoring`.
     """
     from fractal_wallpapers.supply import ledgers
 
@@ -1993,6 +1921,28 @@ def units_from_plan(path: Path) -> list[dict]:
 # --------------------------------------------------------------------------- #
 # The cut.
 # --------------------------------------------------------------------------- #
+def _refuse_another_sheets_directory(directory: Path, head: str, batch: str) -> None:
+    """Refuse a directory that already holds a different sheet.
+
+    A picture is named for its position in the cut and kept where it already exists,
+    which is what resumes a killed build — so a second batch cut into the same
+    directory would show the first one's pictures under its own rows. A directory with
+    no manifest is a killed build and one with this same head and batch is a re-cut;
+    both go ahead.
+    """
+    manifest_path = directory / MANIFEST_NAME
+    if not manifest_path.is_file():
+        return
+    held = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if (held.get("head"), held.get("batch")) != (head, batch):
+        raise SheetError(
+            f"{directory} already holds the {held.get('head')} sheet of batch "
+            f"{held.get('batch')!r}, and this cut is the {head} sheet of batch {batch!r}. Its "
+            f"pictures would be served under the new rows. Pass another --out-dir, or clear "
+            f"this one."
+        )
+
+
 def build(
     source: Source,
     units: list[dict],
@@ -2035,6 +1985,7 @@ def build(
         except UnlabelledPartition as refusal:
             raise SheetError(str(refusal)) from None
     directory = Path(directory)
+    _refuse_another_sheets_directory(directory, source.head, batch)
     directory.mkdir(parents=True, exist_ok=True)
 
     # The screen runs BEFORE the cut, which is the whole point of it: a unit a

@@ -442,6 +442,21 @@ def test_every_candidate_takes_one_of_the_two_incumbents_backbones() -> None:
     assert {e["backbone"] for e in render_train.CANDIDATES.values()} == theirs
 
 
+def test_the_joint_judge_refuses_to_score_its_training_side(monkeypatch, capsys) -> None:
+    """`render_train.score` reads the pinned sheets and no other side, so `--side train`
+    says so rather than handing back the evaluation reading."""
+    import argparse
+
+    from fractal_wallpapers.cli import renders_commands
+
+    monkeypatch.setattr(render_train, "score", lambda *_, **__: pytest.fail("it scored"))
+    asked = argparse.Namespace(
+        head=render_train.HEAD, kind=None, side="train", which="best", device="cpu", run=None
+    )
+    assert renders_commands.judge_score(asked) == 1
+    assert "--side train" in capsys.readouterr().out
+
+
 def test_both_arms_weight_a_row_identically_whatever_kind_it_is() -> None:
     """ARM C, as a guard. The failure it forecloses: if the shared arm took one
     mean over the pooled batch while the split arm took a mean PER KIND and summed

@@ -200,6 +200,17 @@ def test_a_picture_is_named_for_the_build_so_re_ordering_costs_no_render(tmp_pat
     assert not (sheet.directory / "vivid" / "0001.png").exists()
 
 
+def test_a_second_batch_is_refused_the_first_ones_directory(tmp_path) -> None:
+    """Pictures are named by position and kept where they exist, so the second sheet
+    would show the first one's pictures. The same batch re-cut is a resume."""
+    build(tmp_path, [unit(0)])
+    build(tmp_path, [unit(0), unit(1)])
+    source = sheets.location_source(renderer=stub)
+    with pytest.raises(sheets.SheetError, match="'a_batch'.*'another_batch'"):
+        sheets.build(source, [unit(2)], tmp_path / "sheet", "another_batch", log=lambda _: None)
+    assert sheets.read(tmp_path / "sheet").manifest["units"] == 2
+
+
 def test_a_sheet_row_carries_no_verdict(tmp_path) -> None:
     sheet = build(tmp_path, [unit(0)])
     assert "score" not in sheet.rows[0]
@@ -672,6 +683,53 @@ def test_a_revision_row_keeps_the_batch_it_was_drawn_from(tmp_path) -> None:
 def test_a_unit_that_names_no_batch_falls_back_to_the_sheet(tmp_path) -> None:
     sheet = finished_sheet(tmp_path, [finished_unit(0)])
     assert sheet.rows[0]["batch"] == "a_sheet_name"
+
+
+def test_two_cuts_that_both_need_a_map_wait_for_one_setup(tmp_path, monkeypatch) -> None:
+    """A plan naming no map sets its palette pick up on the first cut to need one. A
+    second thread arriving part way through waits for the whole of it."""
+    import threading
+    from types import SimpleNamespace
+
+    from fractal_wallpapers.curation import colorize
+    from fractal_wallpapers.models import palette_sets
+
+    midway, second_done, made = threading.Event(), threading.Event(), []
+
+    def colorizer(*_, **__):
+        made.append(1)
+        name = sheets.CANONICAL_COLORMAP
+        return SimpleNamespace(pool=[], pick_palette=lambda *_: (name, None))
+
+    def anchors(_pool, count, _seed):
+        midway.set()
+        second_done.wait(0.2)
+        return ["an_anchor"] * count
+
+    monkeypatch.setattr(palette_sets, "cyclic", lambda: {sheets.CANONICAL_COLORMAP})
+    monkeypatch.setattr(colorize, "pool", lambda seed: [])
+    monkeypatch.setattr(colorize, "Colorizer", colorizer)
+    monkeypatch.setattr(colorize, "anchors", anchors)
+    monkeypatch.setattr(colorize, "candidate_set", lambda *_: [])
+    source = sheets.finished_source("smooth_render", renderer=picture_stub)
+    failed = []
+
+    def cut(index: int) -> None:
+        one = {**finished_unit(index), "_index": index, "_of": 2, "recipe": None, "colormap": None}
+        try:
+            source.cut(one, tmp_path, sheets.cut_name(index))
+        except TypeError as broken:
+            failed.append(broken)
+
+    first = threading.Thread(target=cut, args=(0,))
+    first.start()
+    assert midway.wait(10)
+    second = threading.Thread(target=lambda: (cut(1), second_done.set()))
+    second.start()
+    first.join()
+    second.join()
+    assert not failed
+    assert len(made) == 1
 
 
 def test_the_render_cache_is_reused_only_on_an_exact_spec(tmp_path, monkeypatch) -> None:

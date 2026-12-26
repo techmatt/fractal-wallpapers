@@ -580,7 +580,7 @@ def run(
             "cycles 1 and phase 0, above the fine bar, at the candidate regime, with a "
             "picture on disk and no human verdict in either finished store — a store with "
             "none of those is one this sitting has nothing to ask about. "
-            "`curate gallery-grade score-pool` is what writes the column the bar reads."
+            "`gallery-grade score-pool` is what writes the column the bar reads."
         )
     units_planned, plan = plan_of(drawn, seed=seed)
     jsonl.write(plan_path(name), units_planned)

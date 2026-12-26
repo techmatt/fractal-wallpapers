@@ -671,6 +671,12 @@ def provenance(name: str) -> dict:
     return record
 
 
+#: The terms every shipped asset carries. The assets are uploaded to a release, away
+#: from the repository's own `LICENSE`, so each manifest row states them;
+#: `cli.weights_commands.REQUIRED_FIELDS` says why the row is the place.
+LICENSE = "MIT"
+
+
 def entry(name: str = "location", tag: str = TAG, run: str | None = None) -> dict:
     """The manifest row a fetch resolves: tag, asset, and the hash to check.
 
@@ -684,6 +690,7 @@ def entry(name: str = "location", tag: str = TAG, run: str | None = None) -> dic
         "sha256": sha256_of(artifact),
         "bytes": artifact.stat().st_size,
         "precision": "fp16",
+        "license": LICENSE,
         "run": run or "its own",
         "source_commit": source_commit(),
         "provenance": provenance(name),

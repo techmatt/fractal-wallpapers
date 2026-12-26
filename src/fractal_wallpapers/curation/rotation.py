@@ -395,7 +395,7 @@ class Incumbent:
 def passing(bar: float | None = None, log=print) -> dict:
     """`{recipe key: p_fine}` for every row the shipped fine bar admits.
 
-    The column `curate gallery-grade score-pool` wrote, read through its own
+    The column `gallery-grade score-pool` wrote, read through its own
     module's accessor rather than off a path built here — a `p_fine` means nothing
     without the run that produced it, and there is one spelling of where it lives.
     """

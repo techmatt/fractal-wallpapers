@@ -273,7 +273,7 @@ def census(log=print) -> dict:
 
     ## What decides which rows the fine head runs on today
 
-    One condition in one place. `curate gallery-grade score-pool` builds its
+    One condition in one place. `gallery-grade score-pool` builds its
     population with [`solve.pool`] and hands it to
     `models.gallery_grade_train.score_pool`, which skips every candidate reading
     `above_bar is False` — and [`solve.Candidate.above_bar`] is

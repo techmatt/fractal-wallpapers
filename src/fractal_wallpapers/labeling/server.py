@@ -42,7 +42,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fractal_wallpapers.labeling import attributes, finished
+from fractal_wallpapers.labeling import attributes, finished, gallery_grade
 
 PAGE = Path(__file__).with_name("page.html")
 
@@ -62,9 +62,9 @@ SAVE_PREFIX = "/labels/"
 
 #: Every name a drop may be saved under: one per label store. `location` is the
 #: location corpus, the two finished-render names are the two stores rather than
-#: two judges — see [`target_of_save`] — and the rest are the location-attribute
-#: stores, which are not judges at all.
-DROPS: tuple[str, ...] = ("location", *finished.HEADS, *attributes.NAMES)
+#: two judges — see [`target_of_save`] — the location-attribute stores are not
+#: judges at all, and `gallery_grade` is the gallery-grade store.
+DROPS: tuple[str, ...] = ("location", *finished.HEADS, *attributes.NAMES, gallery_grade.NAME)
 
 
 def target_of_save(path: str) -> tuple[str, str] | None:

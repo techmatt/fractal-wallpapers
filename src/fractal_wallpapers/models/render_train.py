@@ -958,28 +958,11 @@ def run(
         second_state = saved.get("second_state")
         segments = list(saved.get("segments") or [])
         start = saved["epoch"] + 1
-        torch.set_rng_state(saved["torch_rng"].cpu().to(torch.uint8))
-        if where == "cuda" and saved.get("cuda_rng") is not None:
-            torch.cuda.set_rng_state_all(
-                [state.cpu().to(torch.uint8) for state in saved["cuda_rng"]]
-            )
-        numpy.random.set_state(saved["numpy_rng"])
+        train.restore_rng(saved, where)
         log(f"resumed at epoch {start} (best {best_metric:.4f} at epoch {best_epoch})")
 
     began = time.time()
     stopped_early: dict | None = None
-
-    def launched(through: int) -> list[dict]:
-        if through < start:
-            return list(segments)
-        return [
-            *segments,
-            {
-                "from_epoch": start,
-                "through_epoch": through,
-                "wall_seconds": round(time.time() - began, 1),
-            },
-        ]
 
     for epoch in range(start, recipe["epochs"]):
         examples.set_epoch(epoch)
@@ -1086,7 +1069,7 @@ def run(
                 "second_epoch": second_epoch,
                 "second_state": second_state,
                 "history": history,
-                "segments": launched(epoch),
+                "segments": train.segments_through(segments, start, began, epoch),
                 "torch_rng": torch.get_rng_state(),
                 "cuda_rng": torch.cuda.get_rng_state_all() if where == "cuda" else None,
                 "numpy_rng": numpy.random.get_state(),
@@ -1166,7 +1149,12 @@ def run(
         "wall_seconds": round(time.time() - began, 1),
         # The epoch actually reached, not the one the recipe declared: a run
         # that stopped on patience did not launch through the recipe's last.
-        "segments": launched(history[-1]["epoch"] if history else recipe["epochs"] - 1),
+        "segments": train.segments_through(
+            segments,
+            start,
+            began,
+            history[-1]["epoch"] if history else recipe["epochs"] - 1,
+        ),
         "best_epoch": best_epoch,
         "best_selection_objective": best_metric,
         "second_selection_epoch": second_epoch,

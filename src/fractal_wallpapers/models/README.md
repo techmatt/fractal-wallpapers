@@ -166,14 +166,15 @@ fractal-wallpapers renders top-slice sheet   # redraw the page from a run that l
 ## Training the head that ships: `renders deploy`
 
 Three seeds on the whole corpus under the incumbent recipe; the best chosen-epoch
-AP(≥3) ships. `--band` keeps passes apart and `render_deploy.BANDS` names them.
+AP(≥3) ships. `--band` keeps passes apart and `render_deploy.BANDS` names them; without it
+`fit` retrains over the first pass's tracked records.
 
 ```
-fractal-wallpapers renders deploy split --seed 0    # what one seed's holdout holds
-fractal-wallpapers renders deploy fit --seed 0      # one seed, ~13 min on this box
-fractal-wallpapers renders deploy fit --seed 1
-fractal-wallpapers renders deploy fit --seed 2
-fractal-wallpapers renders deploy choose            # the three curves, and the winner
+fractal-wallpapers renders deploy split --band <name> --seed 0 # what one seed's holdout holds
+fractal-wallpapers renders deploy fit --band <name> --seed 0   # one seed, ~13 min on this box
+fractal-wallpapers renders deploy fit --band <name> --seed 1
+fractal-wallpapers renders deploy fit --band <name> --seed 2
+fractal-wallpapers renders deploy choose --band <name>         # the three curves, and the winner
 ```
 
 - A seed-looping driver needs an `if __name__ == "__main__":` guard (spawned workers

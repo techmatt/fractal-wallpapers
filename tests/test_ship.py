@@ -59,6 +59,31 @@ def test_the_manifest_keeps_its_shape() -> None:
         assert entry["provenance"]["supervision"], name
 
 
+def test_both_row_builders_write_every_field_a_release_check_requires(
+    tmp_path, monkeypatch
+) -> None:
+    """`write_manifest` replaces a head's whole row, so a field a builder leaves out is
+    one the next shipment deletes and `fetch-weights --check` then refuses."""
+    from fractal_wallpapers.cli.weights_commands import REQUIRED_FIELDS
+    from fractal_wallpapers.models import gallery_grade_train as trainer
+
+    artifact = tmp_path / "head.fp16.pt"
+    artifact.write_bytes(b"weights")
+    monkeypatch.setattr(ship, "source_commit", lambda: "0" * 40)
+    monkeypatch.setattr(ship, "shipped_path", lambda name: artifact)
+    assert set(REQUIRED_FIELDS) <= set(ship.entry("location", "a_tag"))
+
+    written = {}
+    monkeypatch.setattr(ship, "write_manifest", lambda name, row: written.update({name: row}))
+    monkeypatch.setattr(trainer, "shipped_path", lambda: artifact)
+    monkeypatch.setattr(trainer, "fp16_disagreement", lambda **_: {})
+    monkeypatch.setattr(
+        trainer, "export_fp16", lambda *_, **__: {"run": "a_run", "members": 3, "seeds": [0, 1, 2]}
+    )
+    trainer.ship_head(tag="a_tag")
+    assert set(REQUIRED_FIELDS) <= set(written[trainer.HEAD])
+
+
 def test_the_manifest_is_release_complete() -> None:
     """A release is cut from this file and cannot be un-cut. A head missing from
     it is a clone that cannot run that head, and nothing else here would notice:

@@ -222,7 +222,7 @@ def sides_for(point: str, fold: int, document: dict | None = None, population=No
     rows, pictures, base = render_grade.sides_for(fold, document, (rows, pictures, record))
 
     dates = registration_dates()
-    keep = _dose_filter(entry, rows, pictures, group_of_row, dates, base)
+    keep = _dose_filter(entry, rows, pictures, group_of_row, dates)
 
     demoted = {"train": 0, render_train.SELECTION: 0}
     for index, picture in enumerate(pictures):
@@ -266,7 +266,7 @@ def sides_for(point: str, fold: int, document: dict | None = None, population=No
     return rows, pictures, split
 
 
-def _dose_filter(entry, rows, pictures, group_of_row, dates, base) -> list[bool]:
+def _dose_filter(entry, rows, pictures, group_of_row, dates) -> list[bool]:
     """Which pictures this dose lets train, as a mask over the whole population.
 
     The holdout and the pinned exclusions are already decided by the fold; this
@@ -284,7 +284,7 @@ def _dose_filter(entry, rows, pictures, group_of_row, dates, base) -> list[bool]
     # trainable side is the size the matched point's trainable side is. Lineages
     # rather than rows, because two views of one place on two sides of this
     # boundary is the leak the whole split exists to prevent.
-    target = _trainable_rows(entry["matches"], pictures, dates, base)
+    target = _trainable_rows(entry["matches"], pictures, dates)
     trainable = [
         index
         for index, picture in enumerate(pictures)
@@ -308,7 +308,7 @@ def _dose_filter(entry, rows, pictures, group_of_row, dates, base) -> list[bool]
     return keep
 
 
-def _trainable_rows(point: str, pictures, dates, base) -> int:
+def _trainable_rows(point: str, pictures, dates) -> int:
     """How many rows the matched point's training side holds on this same fold.
 
     Counted off the fold's own sides rather than off a written record, so the
@@ -480,7 +480,7 @@ def pooled(point: str, folds=None) -> list[dict]:
 
 
 # --------------------------------------------------------------------------- #
-# The readouts. Declared in `ABLATE_label_dose.md` before any number here existed.
+# The readouts. Declared before any number here existed.
 # --------------------------------------------------------------------------- #
 #: **Every number on this curve is a difference on identical rows.** The stores
 #: are overwhelmingly train-side and the holdout is not a population anything

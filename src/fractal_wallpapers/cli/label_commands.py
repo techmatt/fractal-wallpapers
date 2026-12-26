@@ -483,8 +483,8 @@ def add_commands(subcommands) -> None:
     building.add_argument(
         "--admitted-only",
         action="store_true",
-        help="cut to what the scorer admitted rather than to everything the gates passed; "
-        "empty until a head exists, because admission needs a score",
+        help="cut to what the scorer admitted rather than to everything the gates passed "
+        "(empty for a ledger walked with --no-scoring, because admission needs a score)",
     )
     building.add_argument(
         "--batch",

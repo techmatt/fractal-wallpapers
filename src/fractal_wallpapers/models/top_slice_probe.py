@@ -512,7 +512,7 @@ def neutral_embeddings(rows: list[dict], log=print):
     return (matrix[taken] if taken else numpy.zeros((0, 0), dtype=numpy.float32)), mask
 
 
-def arm_matrix(arm: str, rows: list[dict], device: str = "auto", log=print):
+def arm_matrix(arm: str, rows: list[dict], log=print):
     """`(matrix, mask)` for one arm — the rows it can read, and their columns."""
     import numpy
 
@@ -818,7 +818,7 @@ def run(
     arms: list[dict] = []
     baselines: list[dict] = []
     for arm in ARMS:
-        matrix, mask = arm_matrix(arm, held, device=device, log=log)
+        matrix, mask = arm_matrix(arm, held, log=log)
         population_of_arm = [row for at, row in enumerate(held) if mask[at]]
         if len(population_of_arm) < 50:
             log(f"[top-slice] {arm}: {len(population_of_arm)} rows covered — not fitted")

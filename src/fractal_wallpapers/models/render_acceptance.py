@@ -256,7 +256,7 @@ ABLATIONS: dict[str, tuple[str, ...]] = {
 #: pooled batch while the split arm took a mean **per kind** and summed them, the
 #: rarer kind's head would carry an effective weight of `n_pooled / n_kind` — about
 #: 2.6x for strange — and the two arms would differ in learning rate rather than
-#: in architecture. `tests/test_render_train.py` proves they do not: both arms
+#: in architecture. `tests/test_render_head.py` proves they do not: both arms
 #: reach one `corn_loss` over the whole batch through the same line, and every
 #: row's weight is `1 / (tasks * pooled subset size)` whatever kind it is.
 LOSS_PARITY = {

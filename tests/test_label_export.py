@@ -104,11 +104,12 @@ def test_every_sheet_names_a_drop_the_rig_will_accept() -> None:
     route is a page that saves an hour of work into a file nothing reads, and a
     store with no drop name is a sheet whose page cannot save at all — a literal
     set catches the second and neither catches the first."""
-    from fractal_wallpapers.labeling import attributes, intake
+    from fractal_wallpapers.labeling import attributes, gallery_grade, intake
 
     assert sheets.LOCATION_HEAD in server.DROPS
     assert all(head in server.DROPS for head in sheets.FINISHED_RUBRIC)
-    assert set(server.DROPS) == {"location", *finished.HEADS, *attributes.NAMES}
+    stores = {"location", *finished.HEADS, *attributes.NAMES, gallery_grade.NAME}
+    assert set(server.DROPS) == stores
     for name in server.DROPS:
         assert intake.records_for(name).head == name, f"{name} saves where nothing ingests"
 

@@ -460,7 +460,7 @@ def _caption_meaning(label: str) -> str:
     level = column[len("P(>=") : -1]
     reads = "place" if judge == "location judge" else "picture"
     return (
-        f"the {judge}'s probability that the {reads} rates at least {level} of 5, expected → yours"
+        f"the {judge}'s probability that the {reads} rates at least {level} of 4, expected → yours"
     )
 
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 
+numpy = pytest.importorskip("numpy")
 torch = pytest.importorskip("torch")
 
 
@@ -18,17 +19,34 @@ def snapshot() -> dict:
     return {
         "torch_rng": torch.get_rng_state(),
         "cuda_rng": torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
+        "numpy_rng": numpy.random.get_state(),
     }
 
 
-def test_a_snapshot_read_back_onto_the_cpu_is_accepted(tmp_path) -> None:
-    """What the trainers do now, and it has to keep working."""
+def test_a_snapshot_read_back_onto_the_cpu_redraws_the_same_numbers(tmp_path) -> None:
+    """The restore every trainer calls, off a file it could have written.
+
+    It covers `restore_rng` and not the trainers' own `torch.load`: the restore moves
+    each state to the CPU itself, so a wrong `map_location` there would still pass."""
+    from fractal_wallpapers.models import train
+
     path = tmp_path / "resume.pt"
     torch.save(snapshot(), path)
-    saved = torch.load(path, map_location="cpu", weights_only=False)
-    torch.set_rng_state(saved["torch_rng"].cpu().to(torch.uint8))
-    if saved["cuda_rng"] is not None:
-        torch.cuda.set_rng_state_all([state.cpu().to(torch.uint8) for state in saved["cuda_rng"]])
+    drawn = (torch.rand(1).item(), numpy.random.random())
+    train.restore_rng(torch.load(path, map_location="cpu", weights_only=False), "cpu")
+    assert (torch.rand(1).item(), numpy.random.random()) == drawn
+
+
+def test_a_relaunch_adds_its_own_segment_and_a_finished_one_adds_nothing(monkeypatch) -> None:
+    from fractal_wallpapers.models import train
+
+    monkeypatch.setattr(train.time, "time", lambda: 107.25)
+    earlier = [{"from_epoch": 0, "through_epoch": 3, "wall_seconds": 9.0}]
+    assert train.segments_through(earlier, 4, 100.0, 5) == [
+        *earlier,
+        {"from_epoch": 4, "through_epoch": 5, "wall_seconds": 7.2},
+    ]
+    assert train.segments_through(earlier, 4, 100.0, 3) == earlier
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="the bug needs a device to map onto")

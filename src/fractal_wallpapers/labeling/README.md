@@ -34,6 +34,7 @@ label split [--seed 0] [--share 0.20] --write
 ```
 
 Without `--write`, `ingest`, `pin` and `split` print their plan and write nothing.
+`build` refuses a directory holding another batch's sheet: name an `--out-dir` or clear it.
 
 ## The third kind of sheet: a location attribute
 

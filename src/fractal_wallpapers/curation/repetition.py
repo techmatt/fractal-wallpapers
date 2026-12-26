@@ -84,7 +84,7 @@ Matt labels has to be a row a label can key to.
 ## The page's own order is read, not inherited
 
 *Score everything and gate on nothing* has a second half the pool cannot supply.
-`curate gallery-grade score-pool` writes `p_fine` for the rows clearing the render
+`gallery-grade score-pool` writes `p_fine` for the rows clearing the render
 bar and for no others — **42,300 of 374,186** — so the column it leaves covers
 **8 of the first 125 controls drawn here**, and a page ordered off it would be 94%
 unread tail. [`fine_for`] runs the head over every tile instead, at the candidate
@@ -414,7 +414,7 @@ def population(log=print) -> dict:
 def _fine_column(grade, log=print) -> dict:
     """`{recipe key: p_fine}` off the pool's own column, which is **bar-gated**.
 
-    What `curate gallery-grade score-pool` wrote, and it is not the whole store:
+    What `gallery-grade score-pool` wrote, and it is not the whole store:
     the fine head is deployed over rows clearing the render bar and nothing else
     ([`solve.at_fine_bar`]), so this covers **42,300 of 374,186** rows. That is
     fine for a reader asking what the pool thinks and useless as this page's
@@ -966,7 +966,7 @@ def merge(name: str, log=print) -> dict:
     its reason too — the ledger is rewritten whole on every upsert, so a merge per
     candidate is not a write.
 
-    **`curate gallery-grade score-pool` has to run after this.**
+    **`gallery-grade score-pool` has to run after this.**
     `pool_scores.jsonl` is a one-shot file, so a repeat merged and not scored
     carries no `p_fine` — and `p_fine` is what the sheet is ordered in.
     """

@@ -430,6 +430,40 @@ def assert_the_pin_holds(locations: list) -> dict:
     return report
 
 
+def restore_rng(saved: dict, where: str) -> None:
+    """Put back the random-number state a `resume.pt` holds: torch, CUDA and numpy.
+
+    `saved` is loaded with `map_location="cpu"`, and that stays the caller's: the state
+    is a CPU byte tensor, and the `.cpu()` here would hide a load onto the device.
+    """
+    import numpy
+    import torch
+
+    torch.set_rng_state(saved["torch_rng"].cpu().to(torch.uint8))
+    if where == "cuda" and saved.get("cuda_rng") is not None:
+        torch.cuda.set_rng_state_all([state.cpu().to(torch.uint8) for state in saved["cuda_rng"]])
+    numpy.random.set_state(saved["numpy_rng"])
+
+
+def segments_through(segments: list[dict], start: int, began: float, through: int) -> list[dict]:
+    """Every segment of a run, this launch's own included, up to epoch `through`.
+
+    `segments` are the earlier launches', `start` this launch's first epoch and `began`
+    its clock. A relaunch of an already-finished run adds nothing: a segment that ran no
+    epoch is not a launch the record has anything to say about.
+    """
+    if through < start:
+        return list(segments)
+    return [
+        *segments,
+        {
+            "from_epoch": start,
+            "through_epoch": through,
+            "wall_seconds": round(time.time() - began, 1),
+        },
+    ]
+
+
 def train(
     name: str = "location",
     device: str = "auto",
@@ -595,32 +629,10 @@ def train(
         best_state, history = saved["best_state"], saved["history"]
         segments = list(saved.get("segments") or [])
         start = saved["epoch"] + 1
-        torch.set_rng_state(saved["torch_rng"].cpu().to(torch.uint8))
-        if where == "cuda" and saved.get("cuda_rng") is not None:
-            torch.cuda.set_rng_state_all(
-                [state.cpu().to(torch.uint8) for state in saved["cuda_rng"]]
-            )
-        numpy.random.set_state(saved["numpy_rng"])
+        restore_rng(saved, where)
         log(f"resumed at epoch {start} (best {best_metric:.4f} at epoch {best_epoch})")
 
     began = time.time()
-
-    def launched(through: int) -> list[dict]:
-        """Every segment of this run, this launch's own included, up to `through`.
-
-        A relaunch of an already-finished run adds nothing: a segment that ran no
-        epoch is not a launch the record has anything to say about.
-        """
-        if through < start:
-            return list(segments)
-        return [
-            *segments,
-            {
-                "from_epoch": start,
-                "through_epoch": through,
-                "wall_seconds": round(time.time() - began, 1),
-            },
-        ]
 
     for epoch in range(start, recipe["epochs"]):
         examples.set_epoch(epoch)
@@ -698,7 +710,7 @@ def train(
                 "best_state": best_state,
                 "selection_objective": chosen_by,
                 "history": history,
-                "segments": launched(epoch),
+                "segments": segments_through(segments, start, began, epoch),
                 "torch_rng": torch.get_rng_state(),
                 "cuda_rng": torch.cuda.get_rng_state_all() if where == "cuda" else None,
                 "numpy_rng": numpy.random.get_state(),
@@ -743,7 +755,7 @@ def train(
         # it covers a suffix of `history` — `segments` beside it is the whole
         # story, and it is the field a reader checks against.
         "wall_seconds": round(time.time() - began, 1),
-        "segments": launched(recipe["epochs"] - 1),
+        "segments": segments_through(segments, start, began, recipe["epochs"] - 1),
         "best_epoch": best_epoch,
         "selection_objective": chosen_by,
         "best_selection_objective": best_metric,
