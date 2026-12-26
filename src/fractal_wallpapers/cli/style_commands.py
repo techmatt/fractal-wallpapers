@@ -991,6 +991,7 @@ def draw_finals(args: argparse.Namespace) -> int:
         log=lambda line: print(line, flush=True),
         workers=args.workers,
         budget=args.budget_minutes * 60 or None,
+        stop_file=Path(args.stop_file).absolute() if args.stop_file else None,
     )
     counts = {s: sum(o["status"] == s for o in outcomes) for s in ("ok", "skipped", "failed")}
     print(f"drawn {counts['ok']}, skipped {counts['skipped']}, failed {counts['failed']}")
@@ -1813,6 +1814,13 @@ def add_commands(subcommands) -> None:
         "--until",
         help="a local 12-hour clock time (11:40am): a pick whose estimate would end past "
         "it is not started, and one running is killed at it",
+    )
+    finals.add_argument(
+        "--stop-file",
+        metavar="PATH",
+        help="a file that stops the run by hand: once PATH exists no new master starts, "
+        "those drawing finish and are logged as usual, and the run exits cleanly; delete "
+        "it and re-run to draw the rest",
     )
     finals.add_argument(
         "--workers",

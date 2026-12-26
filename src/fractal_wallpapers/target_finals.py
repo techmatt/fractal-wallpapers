@@ -38,7 +38,9 @@ a picker's key lives in is the item's to say, never this module's; an optional `
 is merged into the pick's log row (`final_selection.py`'s tier). A pick (picker, key and
 target) already logged is skipped, so a re-run finishes what a killed one left. `until`
 (a time.time() stamp) bounds the run: a pick whose estimate would end past it is not
-started, and one running is killed at it (`engine.deadline`).
+started, and one running is killed at it (`engine.deadline`). `stop_file` ends a run by
+hand and kills nothing: once that file exists no master starts (a pick still in its probe
+stops there), those drawing finish and are logged, and a re-run draws the rest.
 """
 
 from __future__ import annotations
@@ -84,6 +86,10 @@ FIELDS = ("picker", "key", "mode", "target", "folder", "id")
 
 class FinalsError(ValueError):
     """A manifest the batch cannot draw."""
+
+
+class Stopped(Exception):
+    """The stop file appeared before a pick's master started."""
 
 
 def root() -> Path:
@@ -147,10 +153,13 @@ def read_manifest(path: Path) -> list[dict[str, Any]]:
 
 def draw_one(job: tuple) -> dict[str, Any]:
     """One pick drawn into the masters' folder: its log row, or a row with `status`
-    `skipped` (its estimate ends past `until`) or `failed`. `job` is `(pick, out_root,
-    until, budget)`, `budget` None for ss3 with no probe."""
-    pick, out_root, until, budget = job
+    `skipped` (its estimate ends past `until`, or the stop file exists) or `failed`. `job`
+    is `(pick, out_root, until, budget, stop_file)`, `budget` None for ss3 with no probe,
+    `stop_file` None for none."""
+    pick, out_root, until, budget, stop_file = job
     base = {"picker": pick["picker"], "key": pick["key"], "mode": pick["mode"]}
+    if stop_file is not None and stop_file.exists():
+        return {**base, "status": "skipped", "why": "stop file"}
     unknown = DEFAULT_ESTIMATE if budget is None else budget * SLACK * OVERRUN
     guess = float(pick.get("estimate_seconds") or unknown)
     left = None if until is None else until - time.time()
@@ -159,10 +168,12 @@ def draw_one(job: tuple) -> dict[str, Any]:
     output = out_root / picture_name(pick)
     maps = out_root / "maps" / output.stem
     try:
-        return {**base, "status": "ok", "row": _drawn(pick, out_root, until, budget)}
+        return {**base, "status": "ok", "row": _drawn(pick, out_root, until, budget, stop_file)}
     except Exception as refusal:  # one pick's failure never costs the batch its log
         output.unlink(missing_ok=True)
         shutil.rmtree(maps, ignore_errors=True)
+        if isinstance(refusal, Stopped):
+            return {**base, "status": "skipped", "why": "stop file, after its probe"}
         return {**base, "status": "failed", "why": f"{type(refusal).__name__}: {refusal}"[-300:]}
 
 
@@ -219,10 +230,14 @@ def _prepared(pick: dict[str, Any], out_root: Path) -> tuple[Any, dict[str, Any]
 
 
 def _drawn(
-    pick: dict[str, Any], out_root: Path, until: float | None, budget: float | None
+    pick: dict[str, Any],
+    out_root: Path,
+    until: float | None,
+    budget: float | None,
+    stop_file: Path | None = None,
 ) -> dict[str, Any]:
     """Draw one pick (`draw_one`): probe, choose a supersample, draw; its log row. Any
-    failure raises."""
+    failure raises, as does a stop file that appeared during the probe (`Stopped`)."""
     from fractal_wallpapers import colour_match, engine, palette_fit
     from fractal_wallpapers.style_picker import log_row
 
@@ -233,6 +248,8 @@ def _drawn(
         drawn["probe_seconds"] = probe(pick, out_root, until)
         supersample = choose(drawn["probe_seconds"], budget)
         drawn["estimate_seconds"] = round(estimate(drawn["probe_seconds"], supersample))
+        if stop_file is not None and stop_file.exists():
+            raise Stopped
     supersample = supersample or SUPERSAMPLES[0]
     spec_at, facts = _prepared(pick, out_root)
     folder, recipe, planned = facts["folder"], facts["recipe"], facts["planned"]
@@ -302,11 +319,13 @@ def run(
     log=print,
     workers: int | None = None,
     budget: float | None = BUDGET,
+    stop_file: Path | None = None,
 ) -> list[dict[str, Any]]:
     """Draw every pick not yet logged in `out_root`, in manifest order, on the engine's
     pool (`workers` engines, at most and by default `engine.POOL_WORKERS`, of
     `palette_fit.ENGINE_THREADS` threads), each row appended to the log as it lands.
-    `budget` seconds bounds each master (module docstring; None draws ss3 unprobed).
+    `budget` seconds bounds each master (module docstring; None draws ss3 unprobed), and
+    `stop_file`, once it exists, lets no further master start.
     Returns every pick's outcome. The pool's size is fixed for the run: a box short of
     threads is met by a smaller `workers` at launch (146 could only mask a live one)."""
     from fractal_wallpapers import engine, palette_fit
@@ -324,7 +343,7 @@ def run(
     os.environ.setdefault(engine.THREADS_ENV, str(palette_fit.ENGINE_THREADS))
     outcomes = []
     with concurrent.futures.ProcessPoolExecutor(workers) as pool:
-        futures = {pool.submit(draw_one, (p, out_root, until, budget)): p for p in todo}
+        futures = {pool.submit(draw_one, (p, out_root, until, budget, stop_file)): p for p in todo}
         for n, future in enumerate(concurrent.futures.as_completed(futures), 1):
             try:
                 outcome = future.result()
@@ -347,4 +366,7 @@ def run(
                 f"[{time.strftime('%I:%M:%S%p').lower()}] {n}/{len(todo)} {outcome['mode']} "
                 f"{outcome['key']} {outcome['status']} {what}"
             )
+    stopped = sum(o.get("why", "").startswith("stop file") for o in outcomes)
+    if stopped:
+        log(f"stopped by {stop_file}: {stopped} left; delete it and re-run to draw them")
     return outcomes

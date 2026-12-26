@@ -1,5 +1,6 @@
 """`style finals`: the target-palette picks' masters, drawn from a manifest (no engine here)."""
 
+import concurrent.futures
 import json
 import time
 
@@ -55,7 +56,7 @@ def test_the_supersample_is_the_highest_whose_estimate_fits_the_budget():
 
 def test_a_pick_whose_estimate_ends_past_the_bound_is_not_started(tmp_path):
     late = {**PICK, "estimate_seconds": 600}
-    outcome = target_finals.draw_one((late, tmp_path, time.time() + 60, None))
+    outcome = target_finals.draw_one((late, tmp_path, time.time() + 60, None, None))
     assert outcome["status"] == "skipped"
     assert not list(tmp_path.iterdir())
 
@@ -74,3 +75,53 @@ def test_a_logged_pick_is_not_drawn_again_in_either_layout(tmp_path):
     assert [r["key"] for r in target_finals.logged(tmp_path)] == ["x1", "x2"]
     second = {**PICK, "key": "x2"}
     assert target_finals.run([PICK, second], tmp_path, log=lambda _: None, workers=1) == []
+
+
+def test_a_stop_file_lets_no_new_master_start_and_a_rerun_draws_the_rest(tmp_path, monkeypatch):
+    stop, out = tmp_path / "stop", tmp_path / "out"
+    picks = [{**PICK, "key": k} for k in ("x1", "x2", "x3")]
+
+    class Inline:  # (the pool, in this process: jobs run one after another)
+        def __init__(self, workers):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def submit(self, call, job):
+            future = concurrent.futures.Future()
+            future.set_result(call(job))
+            return future
+
+    def drawn(pick, out_root, until, budget, stop_file):
+        if pick["key"] == "x2":
+            stop.write_text("", encoding="utf-8")  # (appears while x2 draws: it finishes)
+        return {k: pick[k] for k in ("picker", "key", "target")} | {"spp": 9, "wall_seconds": 1}
+
+    monkeypatch.setattr(target_finals.concurrent.futures, "ProcessPoolExecutor", Inline)
+    monkeypatch.setattr(target_finals, "_drawn", drawn)
+    said = []
+    outcomes = target_finals.run(picks, out, log=said.append, stop_file=stop)
+    assert sorted(o["status"] for o in outcomes) == ["ok", "ok", "skipped"]
+    assert [r["key"] for r in target_finals.logged(out)] == ["x1", "x2"]
+    assert "1 left" in said[-1]
+    stop.unlink()
+    (last,) = target_finals.run(picks, out, log=said.append, stop_file=stop)
+    assert last["row"]["key"] == "x3"
+
+
+def test_a_stop_file_that_appears_during_the_probe_leaves_the_master_undrawn(tmp_path, monkeypatch):
+    stop, out = tmp_path / "stop", tmp_path / "out"
+
+    def probe(pick, out_root, until=None):
+        (out_root / "maps" / "grain_fans__Cobalt_Furnace__x1").mkdir(parents=True)
+        stop.write_text("", encoding="utf-8")
+        return 1.0
+
+    monkeypatch.setattr(target_finals, "probe", probe)
+    outcome = target_finals.draw_one((PICK, out, None, target_finals.BUDGET, stop))
+    assert (outcome["status"], outcome["why"]) == ("skipped", "stop file, after its probe")
+    assert list((out / "maps").iterdir()) == []
