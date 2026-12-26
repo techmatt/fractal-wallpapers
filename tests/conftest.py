@@ -41,6 +41,13 @@ from fractal_wallpapers.labeling import registry as registry_module
 from fractal_wallpapers.labeling import store
 from fractal_wallpapers.paths import repo_root
 
+# Under `pytest-xdist` every worker's numpy and torch would start a thread a core, and
+# the workers would fight: a 0.1 s fit read 12 s at `-n 4`. One thread each, set before
+# anything here imports either; a serial run keeps them all.
+if "PYTEST_XDIST_WORKER" in os.environ:
+    for _threads in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS"):
+        os.environ.setdefault(_threads, "1")
+
 #: Skip a test that drives the engine when no binary is built. Asked through
 #: [`engine.is_built`], never the raising `engine.engine_path()`, so a module that
 #: imports it is still collected on a checkout without an engine.

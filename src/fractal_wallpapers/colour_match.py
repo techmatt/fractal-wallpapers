@@ -234,6 +234,14 @@ def _angle(a, b):
     return np.abs((np.asarray(a) - np.asarray(b) + 180.0) % 360.0 - 180.0)
 
 
+def _mean_hue(angles) -> float:
+    """The circular mean of hue angles, in degrees."""
+    import numpy as np
+
+    radians = np.radians(angles)
+    return float(np.degrees(np.arctan2(np.sin(radians).mean(), np.cos(radians).mean())))
+
+
 def hue_groups(lab) -> list[dict[str, float]]:
     """The hues a set of CIELAB colours is made of: one group, or two where the
     chromatic colours split into two hues `GROUP_APART` apart each holding
@@ -247,22 +255,10 @@ def hue_groups(lab) -> list[dict[str, float]]:
     if len(hue) == 0:
         return [{"hue": 0.0, "share": 1.0}]
 
-    def centre(angles):
-        radians = np.radians(angles)
-        return float(np.degrees(np.arctan2(np.sin(radians).mean(), np.cos(radians).mean())))
-
-    one = centre(hue)
-    # Two-means on the circle, started from the colour farthest from the mean hue.
-    centres = [one, float(hue[np.argmax(_angle(hue, one))])]
-    for _ in range(20):
-        nearer = _angle(hue, centres[0]) <= _angle(hue, centres[1])
-        if nearer.all() or not nearer.any():
-            break
-        centres = [centre(hue[nearer]), centre(hue[~nearer])]
-    nearer = _angle(hue, centres[0]) <= _angle(hue, centres[1])
+    centres, nearer = _two_means(hue)
     shares = [float(nearer.mean()), float(1 - nearer.mean())]
     if min(shares) < GROUP_SHARE or _angle(*centres) < GROUP_APART:
-        return [{"hue": round(one, 1), "share": 1.0}]
+        return [{"hue": round(_mean_hue(hue), 1), "share": 1.0}]
     order = np.argsort(shares)[::-1]
     return [{"hue": round(centres[i], 1), "share": round(shares[i], 3)} for i in order]
 
@@ -288,17 +284,16 @@ def _two_means(hue):
     hue farthest from it: the two centres and which angles are nearer the first."""
     import numpy as np
 
-    def centre(angles):
-        radians = np.radians(angles)
-        return float(np.degrees(np.arctan2(np.sin(radians).mean(), np.cos(radians).mean())))
-
-    one = centre(hue)
+    one = _mean_hue(hue)
     centres = [one, float(hue[np.argmax(_angle(hue, one))])]
     for _ in range(20):
         nearer = _angle(hue, centres[0]) <= _angle(hue, centres[1])
         if nearer.all() or not nearer.any():
             break
-        centres = [centre(hue[nearer]), centre(hue[~nearer])]
+        moved = [_mean_hue(hue[nearer]), _mean_hue(hue[~nearer])]
+        if moved == centres:  # settled: every further round is this one
+            break
+        centres = moved
     return centres, _angle(hue, centres[0]) <= _angle(hue, centres[1])
 
 
@@ -532,9 +527,12 @@ def palette_colours(target: Path, k: int = PALETTE_K, seed: int = 142) -> list[d
     centres = lab[rng.choice(len(lab), k, replace=False)]
     for _ in range(30):
         near = ((lab[:, None] - centres[None]) ** 2).sum(-1).argmin(1)
-        centres = np.array(
+        moved = np.array(
             [lab[near == i].mean(0) if (near == i).any() else centres[i] for i in range(k)]
         )
+        if np.array_equal(moved, centres):  # settled: every further round is this one
+            break
+        centres = moved
     near = ((lab[:, None] - centres[None]) ** 2).sum(-1).argmin(1)
     shares = np.bincount(near, minlength=k) / len(lab)
     rgb = srgb8_of(centres)
