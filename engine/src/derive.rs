@@ -108,7 +108,7 @@ pub fn roughness(base: &Field, texture: &Field, transform: Transform, stride: u3
             }
         }
     }
-    (count > 0).then(|| sum / count as f64)
+    (count > 0).then_some(sum / count as f64)
 }
 
 /// The weight at which this texture's contribution lands at [`WEIGHT_TARGET`], held to

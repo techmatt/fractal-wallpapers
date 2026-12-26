@@ -152,7 +152,7 @@ impl Sample {
         let x = unit[0] * dx.re + unit[1] * dx.im;
         let y = unit[0] * dy.re + unit[1] * dy.im;
         let length = x.hypot(y);
-        (length.is_finite() && length > 0.0).then(|| [x / length, y / length])
+        (length.is_finite() && length > 0.0).then_some([x / length, y / length])
     }
 }
 

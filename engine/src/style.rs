@@ -2499,7 +2499,7 @@ fn across_axis(trap: &Bubble) -> Complex<f64> {
 fn pulled_back(derivative: Complex<f64>, direction: Complex<f64>) -> Option<[f64; 2]> {
     let pulled = derivative.conj() * direction;
     let length = pulled.norm();
-    (length.is_finite() && length > 0.0).then(|| [pulled.re / length, pulled.im / length])
+    (length.is_finite() && length > 0.0).then_some([pulled.re / length, pulled.im / length])
 }
 
 /// Where the orbit of `pixel` enters `trap`'s disc for the `hit`-th time, within
@@ -2614,7 +2614,7 @@ pub(crate) fn gradient(last: Complex<f64>, derivative: Complex<f64>) -> Option<[
     let w = derivative / last;
     let (x, y) = (-w.re, w.im);
     let length = x.hypot(y);
-    (length.is_finite() && length > 0.0).then(|| [x / length, y / length])
+    (length.is_finite() && length > 0.0).then_some([x / length, y / length])
 }
 
 /// What one escape loop asks for its fields, with the proof of interior it may stop on.

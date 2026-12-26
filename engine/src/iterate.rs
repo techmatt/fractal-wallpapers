@@ -608,7 +608,7 @@ impl Lattice {
 
     /// Mean distance to the lattice over the orbit, if it had any iterates.
     pub fn mean(&self) -> Option<f64> {
-        (self.count > 0).then(|| self.sum / self.count as f64)
+        (self.count > 0).then_some(self.sum / self.count as f64)
     }
 
     fn push(&mut self, z: Complex<f64>, step: u32) {
