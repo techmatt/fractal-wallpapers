@@ -278,7 +278,7 @@ class Sample:
             self.rows[index] = kept
 
 
-def dual_score(sample: Sample, scorer, directory: Path, log=print) -> dict | None:
+def dual_score(sample: Sample, scorer, directory: Path) -> dict | None:
     """Read the sample again at the deploy geometry and count the moved decisions.
 
     Serial, and into a directory of the run's own: `location_views` is the record

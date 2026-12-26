@@ -196,6 +196,11 @@ def _probe(args: argparse.Namespace) -> int:
     else:
         partition = args.partition
         center_re, center_im, width = args.center_re, args.center_im, args.width
+        if center_re is None or center_im is None or width is None:
+            print(
+                "name the frame with --link, or with --center-re, --center-im and --width together"
+            )
+            return 1
     degree = minibrot.degree_of(partition)
     if degree is None:
         print(f"{minibrot.NOT_A_PLANE}: {partition}")
@@ -555,7 +560,7 @@ def _descent_chains(globs, k: float) -> list[dict]:
     return out
 
 
-def _examples_summary(census, cuts, kept_at, rows, chains, walk, shown, seats) -> dict:
+def _examples_summary(census, cuts, kept_at, rows, chains, walk) -> dict:
     """The header row: what a writeup quotes, and the population it is quoting from."""
     import math
     import statistics
@@ -585,7 +590,7 @@ def _examples_summary(census, cuts, kept_at, rows, chains, walk, shown, seats) -
         widths[name] += 1
         if place in kept_places:
             enclosed_widths[name] += 1
-    order = sorted(widths, key=lambda name: int(name[2:]) if name.startswith("1e") else 1 << 30)
+    order = [name for name, _count in sorted(widths.items(), key=_decade_order)]
     return {
         "schema": 1,
         "summary": "minibrots examples",
@@ -607,7 +612,7 @@ def _examples_summary(census, cuts, kept_at, rows, chains, walk, shown, seats) -
         "by_ratio_decade": dict(
             sorted(
                 Counter(minibrot.ratio_decade(row["ratio"]) for row in rows).items(),
-                key=lambda item: int(item[0][2:]) if item[0].startswith("1e") else 1 << 30,
+                key=_decade_order,
             )
         ),
         "by_width_decade": {name: [enclosed_widths[name], widths[name]] for name in order},
@@ -658,7 +663,7 @@ def _examples(args: argparse.Namespace) -> int:
     print(f"[examples] {len(chains)} descent chain(s)")
 
     cuts = sorted({minibrot.TIGHT_ENCLOSE_K, minibrot.ENCLOSE_K, args.k, *REPORTED_CUTS})
-    summary = _examples_summary(census, cuts, args.k, rows, chains, walk, shown, seats)
+    summary = _examples_summary(census, cuts, args.k, rows, chains, walk)
     out = resolve_output(args.out) if args.out else minibrot.examples_path()
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8", newline="\n") as handle:

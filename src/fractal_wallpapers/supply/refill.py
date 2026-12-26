@@ -191,7 +191,7 @@ class Refill:
         # the parent plane is what fills it. It is extended rather than re-made —
         # see [`_twin_queue`], which carries what re-making it cost.
         if self._is_twin(partition):
-            return self._with_proven(partition, self._twin_queue(partition))
+            return self._twin_queue(partition)
         if self._is_continuous(partition):
             return self._continuous_queue(partition, need=0)
         if partition in self._pools:

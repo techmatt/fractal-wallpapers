@@ -392,6 +392,52 @@ def _add(cell: dict, shares: dict) -> None:
         cell["sum"][name] = cell["sum"].get(name, 0.0) + float(value)
 
 
+def _add_sweep(table: dict, sweep: Path, skip=frozenset()) -> dict:
+    """Add the sweep log's renders to `table`, passing over the groups in `skip`.
+
+    Returns how many renders were added and how many of them were colourless. The
+    log is read row by row, for the reason [`tally`] gives.
+    """
+    from fractal_wallpapers.palettes import codebook
+
+    kinds = {entry["swatch"]: entry["kind"] for entry in codebook.swatches()}
+    counts = {"sweep": 0, "colourless": 0}
+    with Path(sweep).open(encoding="utf-8") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if row.get("kind") != "render":
+                continue
+            group = str(row.get("group"))
+            if group in skip:
+                continue
+            if row.get("error"):
+                raise ColorMassError(
+                    f"{sweep} holds a failed render for {group} x {row.get('mode')}: "
+                    f"{row['error']}. A map cut over a file that has one has a hole in it."
+                )
+            cell = _cell(table, (group, str(row["mode"])))
+            cell["sweep"] += 1
+            counts["sweep"] += 1
+            # The sweep's rows are the raw 52-cell census, neutrals included, so
+            # they go through the same reduction the census's did.
+            chromatic = {
+                name: float(value)
+                for name, value in (row.get("shares") or {}).items()
+                if kinds.get(name) == "hue"
+            }
+            total = sum(chromatic.values())
+            if total > 0.0:
+                _add(cell, {name: value / total for name, value in chromatic.items()})
+            else:
+                cell["colourless"] += 1
+                counts["colourless"] += 1
+            if row.get("leveled"):
+                cell["levelled"] += 1
+    return counts
+
+
 def tally(census: Path, sweep: Path, log=print) -> tuple[dict, dict]:
     """`(table, counts)` — every (group, mode) pair's running totals, over both sources.
 
@@ -405,9 +451,6 @@ def tally(census: Path, sweep: Path, log=print) -> tuple[dict, dict]:
     happened and it made no colour, so it belongs in the denominator. 1,576 of the
     sweep's renders and 217 of the census's are in that position.
     """
-    from fractal_wallpapers.palettes import codebook
-
-    kinds = {entry["swatch"]: entry["kind"] for entry in codebook.swatches()}
     levelled = _levelled_by_picture()
     log(f"[color-mass] autolevel read for {len(levelled):,} pool picture(s)")
 
@@ -436,37 +479,9 @@ def tally(census: Path, sweep: Path, log=print) -> tuple[dict, dict]:
             elif acted:
                 cell["levelled"] += 1
 
-    with Path(sweep).open(encoding="utf-8") as handle:
-        for line in handle:
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            if row.get("kind") != "render":
-                continue
-            if row.get("error"):
-                raise ColorMassError(
-                    f"{sweep} holds a failed render for {row.get('group')} x "
-                    f"{row.get('mode')}: {row['error']}. The sweep reported zero failures; "
-                    f"a map cut over a file that has some is a map with a hole in it."
-                )
-            cell = _cell(table, (str(row["group"]), str(row["mode"])))
-            cell["sweep"] += 1
-            counts["sweep"] += 1
-            # The sweep's rows are the raw 52-cell census, neutrals included, so
-            # they go through the same reduction the census's did.
-            chromatic = {
-                name: float(value)
-                for name, value in (row.get("shares") or {}).items()
-                if kinds.get(name) == "hue"
-            }
-            total = sum(chromatic.values())
-            if total > 0.0:
-                _add(cell, {name: value / total for name, value in chromatic.items()})
-            else:
-                cell["colourless"] += 1
-                counts["colourless"] += 1
-            if row.get("leveled"):
-                cell["levelled"] += 1
+    added = _add_sweep(table, sweep)
+    counts["sweep"] += added["sweep"]
+    counts["colourless"] += added["colourless"]
     log(
         f"[color-mass] {counts['census']:,} census + {counts['sweep']:,} sweep observation(s) "
         f"over {len(table):,} pair(s)"
@@ -591,8 +606,8 @@ def extend(sweep: Path, floor: float = STORED_FLOOR, log=print) -> dict:
     **What a colormap drop needs, and the only cut available today.** [`build`]
     reads both measurements and writes every file from scratch; the census's
     per-observation record ran out of a disposable `scratch/` and is not kept, so
-    a full rebuild now would silently drop 15,681 observations and move all
-    14,796 existing rows. This reads the sweep log alone, takes only the pairs
+    a full rebuild now would silently drop 15,681 observations and move every
+    existing row. This reads the sweep log alone, takes only the pairs
     whose **group has no row in any mode's file**, and appends them — every row
     that was already there comes back byte-identical, which is the property that
     makes this safe to run against a tracked record.
@@ -608,47 +623,14 @@ def extend(sweep: Path, floor: float = STORED_FLOOR, log=print) -> dict:
     group means unioning new observations into means that were taken over the
     census as well, and the census half cannot be re-read.
     """
-    from fractal_wallpapers.palettes import codebook
-
     sweep = Path(sweep)
-    kinds = {entry["swatch"]: entry["kind"] for entry in codebook.swatches()}
     stored: dict[str, tuple[dict, list[dict]]] = {}
     for mode in stored_modes():
         stored[mode] = read_mode(mode)
     measured = {str(row["group"]) for _method, pairs in stored.values() for row in pairs}
 
     table: dict[tuple[str, str], dict] = {}
-    read_rows = 0
-    with sweep.open(encoding="utf-8") as handle:
-        for line in handle:
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            if row.get("kind") != "render":
-                continue
-            group = str(row.get("group"))
-            if group in measured:
-                continue
-            if row.get("error"):
-                raise ColorMassError(
-                    f"{sweep} holds a failed render for {group} x {row.get('mode')}: "
-                    f"{row['error']}. A map cut over a file that has one has a hole in it."
-                )
-            cell = _cell(table, (group, str(row["mode"])))
-            cell["sweep"] += 1
-            read_rows += 1
-            chromatic = {
-                name: float(value)
-                for name, value in (row.get("shares") or {}).items()
-                if kinds.get(name) == "hue"
-            }
-            total = sum(chromatic.values())
-            if total > 0.0:
-                _add(cell, {name: value / total for name, value in chromatic.items()})
-            else:
-                cell["colourless"] += 1
-            if row.get("leveled"):
-                cell["levelled"] += 1
+    read_rows = _add_sweep(table, sweep, skip=measured)["sweep"]
     if not table:
         raise ColorMassError(
             f"{sweep} holds no render for a group the map has no row for, so there is "

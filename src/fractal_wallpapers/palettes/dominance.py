@@ -222,7 +222,7 @@ def cells() -> tuple[str, ...]:
     the three constants rather than off the built swatches: this is a closed list
     an argparse `choices` reads at parser-build time, and the swatches cost a
     gamut bisection and an import of numpy. The order is the same one and
-    `tests/test_palette_codebook.py` is what keeps it so.
+    `tests/test_color_codebook.py` is what keeps it so.
     """
     return codebook.cell_names()
 

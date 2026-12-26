@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import pytest
 
+from fractal_wallpapers import cli
 from fractal_wallpapers.discovery import minibrot
 from fractal_wallpapers.discovery import operators as ops
 
@@ -332,6 +333,12 @@ def test_a_cut_moved_off_the_chain_table_agrees_with_probing_again():
         assert head["period"] == fresh["period"]
         assert [[one["period"] for one in group] for group in groups] == fresh["generations"]
         assert [one["period"] for one in solved] == [row[0] for row in cost["chain_table"]]
+
+
+def test_a_probe_given_no_whole_frame_says_how_to_name_one(capsys):
+    for typed in ([], ["--center-re", "-0.5", "--center-im", "0.0"]):
+        assert cli.main(["minibrots", "probe", *typed]) == 1
+        assert "--center-re, --center-im and --width together" in capsys.readouterr().out
 
 
 def test_the_example_set_lands_at_its_name():

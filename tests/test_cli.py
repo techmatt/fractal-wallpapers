@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from fractal_wallpapers import cli
+from fractal_wallpapers import cli, engine
 from fractal_wallpapers.discovery import boundary
 
 
@@ -593,6 +593,8 @@ def test_a_record_and_a_flag_cannot_both_describe_one_render() -> None:
         parse(["render", "--manifest", "r.jsonl", "--supersample", "4"])
     )
     assert "--supersample" in (complaint or "")
+    complaint = cli.refuse_two_descriptions(parse(["render", "--recipe", "r", "--lambda", "0.5"]))
+    assert "--lambda" in (complaint or ""), "the flag as it is typed, not its `box_cox` name"
     both = cli.refuse_two_descriptions(parse(["render", "--location", "a", "--manifest", "b"]))
     assert "one of them" in (both or "")
 
@@ -606,6 +608,34 @@ def test_the_flag_defaults_a_render_compares_against_are_the_ones_argparse_holds
         assert getattr(args, flag) == default, flag
     assert "width" in args.flag_defaults and "colormap" in args.flag_defaults
     assert "location" not in args.flag_defaults, "not one of the flags that spells a location out"
+
+
+def test_an_engine_refusal_prints_one_line_at_every_drawing_door(
+    monkeypatch, capsys, tmp_path
+) -> None:
+    def refuse(*_args, **_kwargs):
+        raise RuntimeError("engine failed: no scalar field to dump")
+
+    for door in ("render_report", "dump_field", "recolor"):
+        monkeypatch.setattr(engine, door, refuse)
+    row = {
+        "family": {"kind": "mandelbrot"},
+        "viewport": {"center_re": "-0.5", "center_im": "0.0", "width": "3.0"},
+    }
+    rows = tmp_path / "rows.jsonl"
+    rows.write_text(json.dumps(row) + "\n", encoding="utf-8", newline="\n")
+    out = ["--out", str(tmp_path / "out.png")]
+    for command in (
+        ["render", *out],
+        ["render", "--location", str(rows), *out],
+        ["dump-field", *out],
+        ["recolor", "--field", str(tmp_path / "gone.bin"), *out],
+    ):
+        assert cli.main(command) == 1, command
+        assert capsys.readouterr().out.strip() == "no scalar field to dump", command
+    assert cli.main(["render", "--manifest", str(rows), "--out-dir", str(tmp_path / "all")]) == 1
+    said = capsys.readouterr().out
+    assert said.startswith("row 1 of 1") and "no scalar field to dump" in said
 
 
 def test_the_structural_gates_are_reachable_without_proposing_anything() -> None:

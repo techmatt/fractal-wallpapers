@@ -733,9 +733,8 @@ def fire(
 # --------------------------------------------------------------------------- #
 # Drawing the rungs and reading them.
 # --------------------------------------------------------------------------- #
-def frame_of(nucleus: Nucleus, rung: float, row: operators.Reframing) -> dict:
-    """One rung as the location it is: the seed's family, the atom's frame."""
-    del nucleus, rung
+def frame_of(row: operators.Reframing) -> dict:
+    """One rung as the frame it is; the seed's family is the caller's."""
     return {
         "center_re": str(row.center_re),
         "center_im": str(row.center_im),
@@ -764,7 +763,7 @@ def screen_rungs(pairs: list[tuple], directory: Path, log=print) -> list[dict]:
         spec = {
             "schema": 1,
             "frames": [
-                {"family": nucleus.seed.family, **frame_of(nucleus, rung, nucleus.rungs[rung])}
+                {"family": nucleus.seed.family, **frame_of(nucleus.rungs[rung])}
                 for nucleus, rung in chunk
             ],
             "colormap": colormap,
@@ -2068,7 +2067,7 @@ class Channel:
         for nucleus, rung in pairs:
             self.refuse_a_pinned_frame(
                 nucleus.seed.family,
-                frame_of(nucleus, rung, nucleus.rungs[rung]),
+                frame_of(nucleus.rungs[rung]),
                 f"the {rung:g}x rung of atom {nucleus.key}",
             )
         drawn = screen_rungs(pairs, self.frames_dir, log=self.log)

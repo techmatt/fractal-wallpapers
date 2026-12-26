@@ -219,6 +219,7 @@ fractal-wallpapers palettes add data/palettes/<name>.json            first admis
 fractal-wallpapers palettes add data/palettes/<name>.json --replace  a re-tune of it
 fractal-wallpapers palettes add <map.json> --mode <mode>            a palette for a mode's set
 fractal-wallpapers palettes remove <name>                           a map no tile kept leaves
+fractal-wallpapers palettes rename <old> <new>                      its new name everywhere it is read
 ```
 
 Each `add` takes about a minute (it re-reads the candidate ledger for the shares): admit a

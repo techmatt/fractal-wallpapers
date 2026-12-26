@@ -72,7 +72,7 @@ def drawn(monkeypatch, fates=None, passed=True):
         del directory, log
         out = []
         for index, (nucleus, rung) in enumerate(pairs):
-            frame = reframing.frame_of(nucleus, rung, nucleus.rungs[rung])
+            frame = reframing.frame_of(nucleus.rungs[rung])
             out.append(
                 {
                     "nucleus": nucleus,
@@ -177,8 +177,8 @@ def test_a_derived_frame_that_lands_on_a_pinned_place_is_refused(tmp_path, monke
     drawn(monkeypatch)
     nuclei, _cost = reframing.fire(ON_AN_ATOM, random.Random(0), rungs=reframing.RUNGS)
     assert nuclei, "the fixture seed must find an atom for this guard to mean anything"
-    rung, row = nuclei[0].frames()[0]
-    pin = location_key(ON_AN_ATOM.family, reframing.frame_of(nuclei[0], rung, row))
+    _rung, row = nuclei[0].frames()[0]
+    pin = location_key(ON_AN_ATOM.family, reframing.frame_of(row))
 
     run = channel(tmp_path, pinned={pin})
     with pytest.raises(reframing.PinnedPlace, match="rung"):

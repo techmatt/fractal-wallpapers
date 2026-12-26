@@ -291,18 +291,34 @@ def test_the_reference_travels_with_a_readme_the_manifest_names(box, monkeypatch
         portable.verify_export(to, portable.read_manifest(to), log=lambda *_: None)
 
 
+def test_the_checks_are_found_though_git_tracks_their_text(box, monkeypatch) -> None:
+    """Both are published, so `resolve` never carries their rows or manifest."""
+    roster = _with_reference(box, monkeypatch)
+    text = {
+        f"artifacts/curation/tentative/{stamp}/{name}"
+        for stamp in ("S9", "G1")
+        for name in ("gallery.jsonl", "manifest.json")
+    }
+    monkeypatch.setattr(portable, "tracked_files", lambda: text)
+    to = box["tmp"] / "export"
+    manifest = portable.export(to, roster=roster, pictures=False, log=lambda *_: None)
+    assert manifest["reference"]["stamp"] == "S9"
+    assert not text & {row["path"] for row in manifest["files"]}
+
+
 def test_an_export_whose_reference_is_not_on_the_machine_refuses(box, monkeypatch) -> None:
     roster = _with_reference(box, monkeypatch, carried=False)
     with pytest.raises(portable.PortableRefusal, match="reference record S9"):
         portable.export(box["tmp"] / "export", roster=roster, pictures=False, log=lambda *_: None)
+    assert not (box["tmp"] / "export").exists(), "refused before a file was copied"
 
 
 def test_both_checks_are_on_the_keep_list() -> None:
     """The reason neither needs a roster entry of its own.
 
-    Both are kept records, so `{kept}` carries their rows and `{kept_solves}`
-    their `solve.json`. A stamp that fell off the keep list is a README naming a
-    comparison target the export does not carry.
+    Both are published records, so the clone brings their rows and `{kept_solves}`
+    carries their `solve.json`. A stamp that fell off the keep list is a README naming
+    a comparison target the export does not carry.
     """
     from fractal_wallpapers.curation import targets, tentative
 

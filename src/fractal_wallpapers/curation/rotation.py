@@ -1857,7 +1857,7 @@ def refuse_unreachable_resume(from_block: int, *, log=print, **identity) -> dict
             f"--from-block {int(from_block):,} names a plan no mine leg on record ran, so "
             f"there is nothing to continue and every block skipped would be a block nobody "
             f"rendered. A resume rebuilds the first leg's plan exactly, which means "
-            f"restating its --seed, --rate, --plan-budget, --width, --workers, --roster and "
+            f"restating its --seed, --rate, --plan-budget, --width, --workers, --modes and "
             f"--shares: the plan is PLAN_HEADROOM * workers * plan_budget / rate, and --rate "
             f"defaulting to {MINE_RATE:g} where the first leg ran at another value is the "
             f"usual cause."

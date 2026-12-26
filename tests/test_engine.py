@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 import unittest.mock
 from pathlib import Path
 
@@ -185,6 +186,14 @@ def test_every_engine_call_is_started_below_normal() -> None:
             engine.run("render", {"schema": 1}, log=log)
         assert calls, "the engine was never spawned"
         assert calls[0]["creationflags"] == process_control.child_priority_flags()
+
+
+def test_a_refusal_is_read_as_the_utf8_the_engine_writes(monkeypatch) -> None:
+    """Not as the console's codepage, which garbles a dash. An interpreter stands in."""
+    monkeypatch.setattr(engine, "engine_path", lambda: Path(sys.executable))
+    script = "import sys; sys.stderr.buffer.write(b'no field \\xe2\\x80\\x94 a trap'); sys.exit(1)"
+    with pytest.raises(RuntimeError, match="no field \u2014 a trap"):
+        engine.run("-c", arguments=(script,))
 
 
 def test_the_priority_flag_is_a_windows_argument_and_nothing_elsewhere() -> None:

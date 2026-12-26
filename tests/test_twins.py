@@ -11,7 +11,7 @@ from conftest import needs_engine
 from fractal_wallpapers.discovery import ledger as ledger_module
 from fractal_wallpapers.discovery.pools import C_SPACING_FLOOR
 from fractal_wallpapers.discovery.walk import Limits, Policy, Walk
-from fractal_wallpapers.supply import twins
+from fractal_wallpapers.supply import proven, twins
 from fractal_wallpapers.supply.harvest import Budget, Harvest
 from fractal_wallpapers.supply.partitions import DYNAMICAL_PLANES
 from fractal_wallpapers.supply.refill import Refill
@@ -258,6 +258,41 @@ def test_a_parameter_derived_mid_run_lands_behind_the_cursor_and_moves_nothing(
     assert after[: len(before)] == before, "the queue grew; it did not shuffle"
     assert len(after) == len(before) + 1
     assert after[-1].id == "twin-mandelbrot-0001", "a parameter derived mid-run is at the tail"
+
+
+def test_a_twin_with_both_channels_hands_over_each_proven_root_once(tmp_path) -> None:
+    """The twin's queue carries its proven roots already, so nothing wraps them in again."""
+    twin = "julia:multibrot3"
+    roots = [
+        {
+            "id": f"proven-{step}",
+            "family": {"kind": "julia", "degree": 3, "c": [f"0.{step}", "0.1"]},
+            "viewport": {"center_re": "0.0", "center_im": "0.0", "width": "3.0"},
+        }
+        for step in range(1, 7)
+    ]
+    live = channel()
+    live.offer(location("multibrot3", "0.4"), "run")
+    walk = Walk(out_dir=tmp_path / "run", seed=1, limits=Limits(batch=2))
+    refill = Refill(
+        walk,
+        low_water=2,
+        per_draw=2,
+        twins=live,
+        proven=proven.ProvenChannel(roots),
+        partitions=[twin],
+    )
+
+    def ids() -> list[str]:
+        return [
+            entry["id"] if isinstance(entry, dict) else entry.id for entry in refill._pool(twin)
+        ]
+
+    before = ids()
+    assert sorted(before) == sorted([*(root["id"] for root in roots), "twin-multibrot3-0000"])
+
+    live.offer(location("multibrot3", "0.9"), "run")
+    assert ids() == [*before, "twin-multibrot3-0001"]
 
 
 def test_a_pooled_twins_two_kinds_of_seed_keep_their_own_provenance(tmp_path) -> None:

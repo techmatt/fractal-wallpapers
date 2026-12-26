@@ -157,13 +157,6 @@ class Parabolic:
     #: How often a step had to be halved. Zero on the two large components.
     halvings: int
 
-    def as_strings(self, digits: int = nucleus_module.EMIT_DIGITS) -> tuple[str, str]:
-        """`(re, im)` of `c`, written the way a record writes a coordinate."""
-        return (
-            mp.nstr(self.c.real, digits, strip_zeros=False),
-            mp.nstr(self.c.imag, digits, strip_zeros=False),
-        )
-
 
 def _cycle_pass(z, c, period: int, degree: int):
     """One pass of `f_c^p` carrying everything Newton on the system needs.

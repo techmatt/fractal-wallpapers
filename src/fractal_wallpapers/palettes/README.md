@@ -11,6 +11,7 @@ fractal-wallpapers palettes produced
 fractal-wallpapers palettes color-mass [--only-new]
 fractal-wallpapers palettes add data/palettes/<name>.json [--replace] [--mode <mode>]
 fractal-wallpapers palettes remove <name>
+fractal-wallpapers palettes rename <old> <new>
 fractal-wallpapers palettes strip --name "Bone Vault" --out artifacts/figures/bone.png
 fractal-wallpapers palettes strip --manifest names.txt --width 1600 --height 120 [--no-mirror]
 ```

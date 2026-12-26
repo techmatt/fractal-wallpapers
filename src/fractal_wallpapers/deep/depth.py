@@ -192,7 +192,7 @@ def band_ceiling(name: str) -> float:
 #: it on this side. A mirror rather than a door because the question is asked
 #: about *seats that do not exist yet* — a hundred candidate atoms before any of
 #: them is framed — and a subprocess per answer is not a thing sourcing can
-#: afford. `tests/test_deep_depth.py` holds the two honest against each other by
+#: afford. `tests/test_deep.py` holds the two honest against each other by
 #: bisecting the engine's real refusal, which is the same discipline
 #: `engine.DYNAMICAL_KINDS` is kept under.
 RESOLUTION_ULPS = 4.0

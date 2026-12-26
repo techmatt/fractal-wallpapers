@@ -109,14 +109,14 @@ CHECKOUT = "checkout"
 #: `curation.targets` sets, taken over the pool as mining closed. It re-seated
 #: **300 of 300 in order** `--no-render` on 2026-09-22.
 #:
-#: **It travels on the keep list, as [`GENERAL_CHECK`] does**: `{kept}` carries its
-#: rows and `{kept_solves}` its `solve.json`, so the roster needs no entry of its
-#: own. Until 2026-09-22 the reference was a separate record off the keep list,
-#: re-cut at every export, because a themed record decays as the pool grows — its
-#: bar is read off the cell's own `multiple * n`-th best candidate, so a leg that
-#: adds rows to the cell re-ranks it. Mining closed on 2026-09-21, and the last
-#: re-cut seated exactly what `final139_green` seats in the same order, so the
-#: separate record bought nothing a kept one does not.
+#: **It is a published record, as [`GENERAL_CHECK`] is**: its rows and manifest are
+#: tracked and come with the clone, and `{kept_solves}` carries its `solve.json`, so
+#: the roster needs no entry of its own. Until 2026-09-22 the reference was a separate
+#: record off the keep list, re-cut at every export, because a themed record decays
+#: as the pool grows — its bar is read off the cell's own `multiple * n`-th best
+#: candidate, so a leg that adds rows to the cell re-ranks it. Mining closed on
+#: 2026-09-21, and the last re-cut seated exactly what `final139_green` seats in the
+#: same order, so the separate record bought nothing a kept one does not.
 REFERENCE = {"stamp": "20260922T013423Z", "name": "final139_green", "collection": "green"}
 
 #: **The n = 1000 check beside [`REFERENCE`].**
@@ -600,6 +600,9 @@ def export(to: Path, roster=ROSTER, pictures: bool = True, log=print) -> dict:
             "is the whole of what is there."
         )
     rows = resolve(roster)
+    kept = any(entry.name == KEPT_ENTRY for entry in roster)
+    if kept:
+        _refuse_missing_checks()
     log(f"[export] {len(rows):,} file(s) named by {len(roster)} roster entries")
     started = time.perf_counter()
     total = 0
@@ -634,11 +637,7 @@ def export(to: Path, roster=ROSTER, pictures: bool = True, log=print) -> dict:
                 "puts back with `curate candidate-ledger re-render` before it solves"
             ),
         }
-    reference = (
-        _write_reference(to, rows, log=log)
-        if any(entry.name == KEPT_ENTRY for entry in roster)
-        else None
-    )
+    reference = _write_reference(to, log=log) if kept else None
     manifest = _manifest(rows, roster, picture_summary)
     manifest["reference"] = reference
     (to / MANIFEST_NAME).write_text(
@@ -648,8 +647,9 @@ def export(to: Path, roster=ROSTER, pictures: bool = True, log=print) -> dict:
     return manifest
 
 
-#: The roster entry [`REFERENCE`] and [`GENERAL_CHECK`] travel in, both being kept
-#: records. An export whose roster carries it writes `reference/README.md`.
+#: The roster entry of the kept records. An export whose roster carries it writes
+#: `reference/README.md` for [`REFERENCE`] and [`GENERAL_CHECK`], whose own text is
+#: published and comes with the clone.
 KEPT_ENTRY = "kept tentative records"
 
 
@@ -673,29 +673,31 @@ def general_check_invocation() -> str:
     )
 
 
-def _write_reference(to: Path, rows: list, log=print) -> dict:
-    """Write `reference/README.md` for the two checks; refuse if either record did not travel.
+def _refuse_missing_checks() -> None:
+    """Refuse unless both checks' rows and manifest are in this machine's store.
 
-    Both are kept records, so the kept entry carries them. One it resolved to
-    nothing is an export that would send a fresh box looking for a comparison
-    target it does not have, so it refuses rather than writing a README about a
-    record that is not there.
+    Read off the store and not off the resolved rows: both records are published,
+    so git tracks their text and [`resolve`] never names it. A check that is not here
+    would send a fresh box looking for a comparison target it does not have.
     """
-    stamp = REFERENCE["stamp"]
-    carried = [row for row in rows if KEPT_ENTRY in row["entries"]]
+    from fractal_wallpapers.curation import tentative
+
     for check in (REFERENCE, GENERAL_CHECK):
-        if not any(
-            row["path"].endswith(f"tentative/{check['stamp']}/gallery.jsonl") for row in carried
-        ):
+        stamp = check["stamp"]
+        if not (tentative.rows_path(stamp).is_file() and tentative.manifest_path(stamp).is_file()):
             raise PortableRefusal(
-                f"the reference record {check['stamp']} ({check['name']}) is not on this "
-                "machine, so the export has no comparison target to carry. Repoint "
+                f"the reference record {stamp} ({check['name']}) is not on this "
+                "machine, so the export has no comparison target to name. Repoint "
                 "`portable.REFERENCE` or `portable.GENERAL_CHECK` at a kept record that is."
             )
-    manifest_row = next(
-        row for row in carried if row["path"].endswith(f"tentative/{stamp}/manifest.json")
-    )
-    held = json.loads(Path(manifest_row["source"]).read_text(encoding="utf-8"))
+
+
+def _write_reference(to: Path, log=print) -> dict:
+    """Write `reference/README.md` for the two checks, which [`_refuse_missing_checks`] found."""
+    from fractal_wallpapers.curation import tentative
+
+    stamp = REFERENCE["stamp"]
+    held = json.loads(tentative.manifest_path(stamp).read_text(encoding="utf-8"))
     n = int(held["solve"]["config"]["n"])
     record = held["solve"]["record"]
     text = "\n".join(
@@ -705,8 +707,8 @@ def _write_reference(to: Path, rows: list, log=print) -> dict:
             "**Two checks and they are two different passes.** The themed one below is the "
             "only comparison target on the collection path; the n = "
             f"{GENERAL_CHECK['n']} one after it is the general pass over the whole pool. "
-            "A box that ran one has not run the other. Both are kept records and travel "
-            "with the rest of them.",
+            "A box that ran one has not run the other. Both are published records: their "
+            "rows and manifest come with the clone, and their `solve.json` travels here.",
             "",
             "## The themed check",
             "",

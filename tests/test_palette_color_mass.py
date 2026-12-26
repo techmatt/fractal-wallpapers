@@ -261,6 +261,10 @@ def test_a_failed_sweep_render_refuses_rather_than_leaving_a_hole(tmp_path, monk
     )
     with pytest.raises(color_mass.ColorMassError, match="failed render"):
         color_mass.tally(census, sweep, log=lambda *_: None)
+    # An extension passes over a group already measured, failed renders and all.
+    table: dict = {}
+    assert color_mass._add_sweep(table, sweep, skip={"m01"}) == {"sweep": 0, "colourless": 0}
+    assert table == {}
 
 
 # --------------------------------------------------------------------------- #

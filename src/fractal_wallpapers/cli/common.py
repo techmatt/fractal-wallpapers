@@ -779,7 +779,13 @@ def location_arguments(draw: argparse.ArgumentParser, palette: bool = False) -> 
             action.dest: action.default
             for action in draw._actions
             if action.dest not in ("help", "handler")
-        }
+        },
+        # How each is typed, which is not always its name: `--lambda` fills `box_cox`.
+        flag_spellings={
+            action.dest: action.option_strings[0]
+            for action in draw._actions
+            if action.option_strings
+        },
     )
 
 

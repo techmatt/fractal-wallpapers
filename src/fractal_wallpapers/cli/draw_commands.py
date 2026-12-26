@@ -277,6 +277,15 @@ def render_recipe(args: argparse.Namespace) -> int:
     return 0
 
 
+def refusal_of(error: RuntimeError) -> str:
+    """The engine's own refusal as one line to print.
+
+    A mirror on a cyclic map, a mode with no single field, a dump that is not there:
+    each is a sentence about the arguments, and a traceback would bury it.
+    """
+    return str(error).removeprefix("engine failed: ")
+
+
 def refuse_two_descriptions(args: argparse.Namespace) -> str | None:
     """Say why a record and a flag both describe this render, or `None`.
 
@@ -299,7 +308,7 @@ def refuse_two_descriptions(args: argparse.Namespace) -> str | None:
     )
     if typed:
         return (
-            f"--{given[0]} and {', '.join('--' + flag.replace('_', '-') for flag in typed)} "
+            f"--{given[0]} and {', '.join(args.flag_spellings[flag] for flag in typed)} "
             f"both say what to render. A record already carries all of it — drop the flags, "
             f"or edit the record."
         )
@@ -331,7 +340,12 @@ def render(args: argparse.Namespace) -> int:
             print(refusal)
             return 1
         spec = locations.spec_of(row, resolve_output(args.out))
-        print(json.dumps(engine.render_report(spec), indent=2))
+        try:
+            report = engine.render_report(spec)
+        except RuntimeError as refusal:
+            print(refusal_of(refusal))
+            return 1
+        print(json.dumps(report, indent=2))
         return 0
 
     complaint = refuse_impossible_location(args)
@@ -342,9 +356,7 @@ def render(args: argparse.Namespace) -> int:
     try:
         report = engine.render_report(render_spec(args))
     except RuntimeError as refusal:
-        # The engine's own refusal — a mirror on a cyclic map, a knob out of range —
-        # is a sentence about the flags, and a traceback would bury it.
-        print(str(refusal).removeprefix("engine failed: "))
+        print(refusal_of(refusal))
         return 1
     print(json.dumps(report, indent=2))
     return 0
@@ -357,7 +369,12 @@ def dump_field(args: argparse.Namespace) -> int:
         print(complaint)
         return 1
 
-    print(json.dumps(engine.dump_field(render_spec(args)), indent=2))
+    try:
+        report = engine.dump_field(render_spec(args))
+    except RuntimeError as refusal:
+        print(refusal_of(refusal))
+        return 1
+    print(json.dumps(report, indent=2))
     return 0
 
 
@@ -407,7 +424,12 @@ def recolor(args: argparse.Namespace) -> int:
         spec["palette"] = finished.recipe(mirror=strip.mirror_for(name, args.mirror))
     elif args.mirror is not None:
         spec["palette"] = finished.recipe(mirror=bool(args.mirror))
-    print(json.dumps(engine.recolor(spec), indent=2))
+    try:
+        report = engine.recolor(spec)
+    except RuntimeError as refusal:
+        print(refusal_of(refusal))
+        return 1
+    print(json.dumps(report, indent=2))
     return 0
 
 
@@ -448,7 +470,12 @@ def render_manifest(args: argparse.Namespace) -> int:
                 reused += 1
                 report = None
             else:
-                report = engine.render_report(locations.spec_of(row, output))
+                try:
+                    report = engine.render_report(locations.spec_of(row, output))
+                except RuntimeError as refusal:
+                    named = f"row {index + 1} of {len(rows)} ({locations.name_of(row)})"
+                    print(f"{named} was refused: {refusal_of(refusal)}")
+                    return 1
                 made += 1
             handle.write(
                 json.dumps(

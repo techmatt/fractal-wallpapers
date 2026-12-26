@@ -142,7 +142,7 @@ NEUTRALS: tuple[tuple[str, float], ...] = (
 
 #: The Gaussian width of the soft assignment, in Oklab units. Calibrated, not
 #: chosen; the three checks it was fixed against are in the module docstring and
-#: are asserted by `tests/test_colour_codebook.py`.
+#: are asserted by `tests/test_color_codebook.py`.
 SIGMA = 0.015
 
 #: A swatch is "present" in an image above this share. Used only for the
@@ -278,7 +278,7 @@ def cell_names() -> tuple[str, ...]:
 
     **It is a second spelling of an order [`swatches`] owns**, which that
     function's own docstring is right to warn about, so
-    `tests/test_palette_codebook.py` holds the two to agreeing rather than
+    `tests/test_color_codebook.py` holds the two to agreeing rather than
     trusting the loop nesting to stay copied correctly.
     """
     return tuple(

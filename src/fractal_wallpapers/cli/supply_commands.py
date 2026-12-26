@@ -709,7 +709,7 @@ def add_commands(subcommands) -> None:
         "--no-twins",
         action="store_true",
         help="do not derive Julia parameters from admitted parameter-plane locations; the "
-        "three higher-degree Julia partitions then have no channel at all and say so",
+        "four higher-degree Julia partitions then have no channel at all and say so",
     )
     roots.add_argument(
         "--root-channel",

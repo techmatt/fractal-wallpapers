@@ -483,8 +483,8 @@ def add_commands(subcommands) -> None:
         "color-mass",
         help="cut the tracked map of what colour each (palette group, mode) pair makes",
         description=(
-            "The mean chromatic share per codebook cell for every one of the 14,796 "
-            "(palette group, mode) pairs, unioned over the two measurements that exist: "
+            "The mean chromatic share per codebook cell for every "
+            "(palette group, mode) pair, unioned over the two measurements that exist: "
             "the judged pool, which is where the palette head went, and the seeded "
             "two-location sweep, which covers the grid it never visited. Stored sparse, "
             "one tracked file per mode. Reads records only and renders nothing; the two "
