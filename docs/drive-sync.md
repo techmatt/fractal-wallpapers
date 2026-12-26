@@ -7,7 +7,7 @@ for its name; what no record can redraw, or nobody here made, is Matt's to decid
 | folder | what it is | who reads it | safe to clear? |
 | --- | --- | --- | --- |
 | `style-refs/` | reference images | every style file's `reference` | no |
-| `final-selection/` | the last selection's records: `renders.jsonl`, `alternates.jsonl` (the unchosen, with recipes), `maps/`, `repalette-targets.json` (target palettes as hex) | `style final-selection` | no: the recipes redraw it |
+| `final-selection/` | the last selection's records: `renders.jsonl`, `alternates.jsonl` (the unchosen, with recipes), `maps/` (both kinds'), `repalette-targets.json` (target palettes as hex) | `style final-selection` | no: the recipes redraw it |
 | `target-palette-finals/` | each target-palette master's `renders.jsonl` row and `maps/` | `style finals` (a logged pick is skipped), `style ledger` | no, same reason |
 | `final-wallpapers/` | kept wallpaper finals' log; `target-palettes/`, the first masters' records | `style wallpapers` | no, same reason |
 | `wallpapers-custom/` | each round's render logs, a folder per mode | `style wallpapers` | no, same reason |

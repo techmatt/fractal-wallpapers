@@ -4,7 +4,8 @@ The goal (Matt, 2026-12-12, item 168, amendment 7293): one flat folder holding e
 one render per accepted scene, `fractal-drive-sync/final-selection/<mode>__<palette>__<key>.png`,
 chosen so the set is as diverse in palettes and colours as it can be, beside one
 `renders.jsonl` (a row per file) and `alternates.jsonl` (every scene's other acceptable
-options, each with the recipe to draw it later). **The selection is derived, never
+options, each with the recipe to draw it later, its colormap in `maps/` beside the
+selected files': `redraw_alternate` reads this folder alone). **The selection is derived, never
 hand-kept**, from three inputs:
 
 - the masters' log (`target_finals.root()`): every scene, a mode at a location in a
@@ -568,13 +569,34 @@ def draw_row(entry: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def alternate_row(entry: dict[str, Any], finals: Path) -> dict[str, Any]:
-    """An option not chosen, with what draws it: an original's master (its file in the
-    masters' folder and its whole log row), a new palette's fit folder, plan id, the
-    folder's recipe and the plan's location."""
+def save_map(source: Path, out_root: Path, file: str) -> str:
+    """An alternate's colormap copied into the selection's own `maps/<stem>/`, where a
+    selected file's is; its path from `out_root`. A source gone since leaves the copy
+    already there standing."""
+    saved = out_root / "maps" / Path(file).stem / source.name
+    if source.is_file():
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, saved)
+    elif not saved.is_file():
+        raise SelectionError(f"{file}: no colormap {source} and no saved copy")
+    return saved.relative_to(out_root).as_posix()
+
+
+def alternate_row(
+    entry: dict[str, Any],
+    finals: Path,
+    out_root: Path,
+    earlier: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """An option not chosen, with all that draws it (`redraw_alternate`), its colormap
+    saved under `out_root` (`save_map`; `colormap_file` is that path): an original's whole
+    master log row; a new palette's recipe and location, read from its fit folder or, once
+    that is gone, from its `earlier` row. `master`, `folder` and a recipe's `plan` say
+    where it came from; nothing reads them to draw."""
+    file = file_name(entry)
     row = {
         "scene": entry["scene"],
-        "file": file_name(entry),
+        "file": file,
         "kind": entry["kind"],
         "mode": entry["mode"],
         "key": entry["key"],
@@ -584,7 +606,10 @@ def alternate_row(entry: dict[str, Any], finals: Path) -> dict[str, Any]:
     }
     if entry["kind"] == "original":
         row["master"] = f"{finals.as_posix()}/{entry['master']['picture']}"
-        row["recipe"] = entry["master"]
+        row["recipe"] = dict(entry["master"])
+        if entry["master"].get("colormap_file"):
+            source = finals / entry["master"]["colormap_file"]
+            row["recipe"]["colormap_file"] = save_map(source, out_root, file)
         return row
     folder = Path(entry["folder"])
     row.update({"palette_map": entry["map"], "folder": folder.as_posix(), "id": entry["id"]})
@@ -599,40 +624,60 @@ def alternate_row(entry: dict[str, Any], finals: Path) -> dict[str, Any]:
         saved = repalette.target_palette(full["target"])
         if saved is not None:
             row["recipe"]["target"] = repalette.target_ref(saved)
-        if full.get("colormap"):
-            row["recipe"]["colormap_file"] = (
-                folder / "maps" / f"{full['colormap']}.json"
-            ).as_posix()
-    for planned in jsonl.read(folder / "plan.jsonl"):
-        if planned.get("id") == entry["id"]:
-            row["location"] = planned["location"]
+        for planned in jsonl.read(folder / "plan.jsonl"):
+            if planned.get("id") == entry["id"]:
+                row["location"] = planned["location"]
+    elif earlier and earlier.get("id") == entry["id"]:
+        row.update({k: earlier[k] for k in ("recipe", "location") if k in earlier})
+        row["recipe"] = dict(row.get("recipe") or {})
+    if "location" not in row or not row.get("recipe", {}).get("colormap"):
+        raise SelectionError(f"{file}: no recipe and location in {folder} or an earlier row")
+    source = folder / "maps" / f"{row['recipe']['colormap']}.json"
+    row["recipe"]["colormap_file"] = save_map(source, out_root, file)
     return row
 
 
-def redraw_alternate(row: dict[str, Any], folder: Path, stage: str = "draft", log=print):
-    """Redraw a re-palette alternate (an `alternates.jsonl` row) from its recipe alone into
-    a fresh fit folder `folder` at a `palette_fit.STAGES` size: its colormap copied into
-    `folder/maps`, its location as the plan, scored by the saved palette its recipe names
-    (`repalette.target_palette`); `palette_fit.redraw`'s result."""
-    from fractal_wallpapers import palette_fit
+def redraw_alternate(
+    row: dict[str, Any], out_root: Path, folder: Path, stage: str = "draft", log=print
+):
+    """Redraw an alternate (an `alternates.jsonl` row of the selection in `out_root`) from
+    that folder alone into a fresh fit folder `folder` at a `palette_fit.STAGES` size: its
+    saved colormap copied into `folder/maps`, its location as the plan, scored by the saved
+    palette of its target (`repalette.target_palette`; unscored when none is saved);
+    `palette_fit.redraw`'s result."""
+    from fractal_wallpapers import palette_fit, repalette
 
-    if row.get("kind") != "repalette" or "location" not in row:
-        raise SelectionError(f"{row.get('file')}: not a re-palette alternate with a location")
-    if not row.get("recipe", {}).get("colormap_file"):
+    recipe = dict(row.get("recipe") or {})
+    if not recipe.get("colormap_file"):
         raise SelectionError(f"{row.get('file')}: its recipe names no colormap file")
+    source = out_root / recipe.pop("colormap_file")
+    if row.get("kind") == "original":  # (its recipe is its master's log row)
+        saved = repalette.target_palette(recipe["target"])
+        at, location = recipe["draft"], recipe["location"]
+        recipe = {
+            "mode": recipe["style"],
+            "target": repalette.target_ref(saved) if saved else None,
+            "colormap": recipe["colormap"],
+            "knobs": recipe.get("knobs") or {},
+            "sets": recipe.get("sets") or {},
+        }
+    elif "location" in row:
+        at, location = row["id"], row["location"]
+    else:
+        raise SelectionError(f"{row.get('file')}: its row carries no location")
+    if not source.is_file():
+        raise SelectionError(f"{row.get('file')}: no colormap {source}")
     if (folder / "recipe.json").exists():
         raise SelectionError(f"{folder} holds a recipe already: a redraw takes a fresh folder")
-    recipe = dict(row["recipe"])
-    source = Path(recipe.pop("colormap_file"))
     (folder / "maps").mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, folder / "maps" / source.name)
     recipe.setdefault("schema", 1)
     text = json.dumps(recipe, indent=1) + "\n"
     (folder / "recipe.json").write_text(text, encoding="utf-8", newline="\n")
-    plan_row = {"id": row["id"], "seed": 0, "source": f"alternate:{row['file']}"}
-    plan_row["location"] = row["location"]
+    plan_row = {"id": at, "seed": 0, "source": f"alternate:{row['file']}"}
+    plan_row["location"] = location
     jsonl.write(folder / "plan.jsonl", [plan_row])
-    return palette_fit.redraw(folder, [row["id"]], stage, log=log)
+    return palette_fit.redraw(folder, [at], stage, log=log)
 
 
 def write_alternates(rows: list[dict[str, Any]], out_root: Path) -> Path:
@@ -667,21 +712,22 @@ def refresh(chosen: list[dict[str, Any]], out_root: Path) -> int:
     return changed
 
 
-def prune(chosen: list[dict[str, Any]], out_root: Path) -> list[str]:
-    """Drop every logged file no longer chosen: its png, its map folder and its log row.
-    The names dropped."""
+def prune(chosen: list[dict[str, Any]], out_root: Path, others: list[dict[str, Any]]) -> list[str]:
+    """Drop every logged file no longer chosen: its png, its log row and its map folder,
+    unless it is one of `others` (the alternates), whose maps stay. The names dropped."""
     wanted = {file_name(e) for e in chosen}
+    stems = {Path(n).stem for n in wanted | {file_name(e) for e in others}}
     rows = jsonl.read(_log(out_root))
     gone = [r["picture"] for r in rows if r["picture"] not in wanted]
     for name in gone:
         (out_root / name).unlink(missing_ok=True)
-        shutil.rmtree(out_root / "maps" / Path(name).stem, ignore_errors=True)
+        if Path(name).stem not in stems:
+            shutil.rmtree(out_root / "maps" / Path(name).stem, ignore_errors=True)
     if gone:
         jsonl.write(_log(out_root), (r for r in rows if r["picture"] in wanted))
-    # (a map folder a killed drawing left for a file no longer chosen goes too, and a
+    # (a map folder a killed drawing left for a file no longer an option goes too, and a
     # killed probe's scratch folder; the synced folder can hold an emptied folder a
     # while, refusing its removal: it is named as kept, and the next prune takes it)
-    stems = {Path(n).stem for n in wanted}
     maps = out_root / "maps"
     leftovers = [f for f in sorted(maps.iterdir()) if f.name not in stems] if maps.is_dir() else []
     leftovers += sorted(out_root.glob(".probe-*"))

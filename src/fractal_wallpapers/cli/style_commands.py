@@ -999,29 +999,29 @@ def draw_finals(args: argparse.Namespace) -> int:
 
 
 def _redraw_alternate(args: argparse.Namespace, out) -> int:
-    """`style final-selection --redraw-alternate FILE`: one re-palette alternate redrawn
-    from its `alternates.jsonl` recipe by its saved palette (final_selection.py)."""
-    import json
+    """`style final-selection --redraw-alternate FILE`: one alternate redrawn from its
+    `alternates.jsonl` row and the maps beside it (final_selection.py)."""
     from pathlib import Path
 
     from fractal_wallpapers import final_selection as fs
+    from fractal_wallpapers import jsonl
 
     if not args.into:
         print("--redraw-alternate takes --into, a fresh folder")
         return 2
+    into = Path(args.into).absolute()  # (the engine runs in the checkout's folder)
     path = out / fs.ALTERNATES
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
-    row = next((r for r in rows if r["file"] == args.redraw_alternate), None)
+    row = next((r for r in jsonl.read(path) if r["file"] == args.redraw_alternate), None)
     if row is None:
         print(f"no alternate {args.redraw_alternate!r} in {path}")
         return 1
     try:
-        results = fs.redraw_alternate(row, Path(args.into), args.stage)
+        results = fs.redraw_alternate(row, out, into, args.stage)
     except fs.SelectionError as refusal:
         print(refusal)
         return 1
     for r in results:
-        print(f"{r['status']}: {Path(args.into) / args.stage / r.get('picture', '')}")
+        print(f"{r['status']}: {into / args.stage / r.get('picture', '')}")
     return 0 if all(r["status"] == "ok" for r in results) else 1
 
 
@@ -1032,7 +1032,7 @@ def final_selection(args: argparse.Namespace) -> int:
     from pathlib import Path
 
     from fractal_wallpapers import final_selection as fs
-    from fractal_wallpapers import style_levels, target_finals
+    from fractal_wallpapers import jsonl, style_levels, target_finals
     from fractal_wallpapers.paths import under
 
     pickers = Path(args.pickers) if args.pickers else under("pickers")
@@ -1064,8 +1064,14 @@ def final_selection(args: argparse.Namespace) -> int:
         if len(s["options"]) > 1:
             others = ", ".join(f"{o['target']} ({o['tier']})" for o in s["options"])
             print(f"  {s['scene']}: chose {e['target']} of {others}; {e['why']}")
+    others = [
+        o
+        for s, e in zip(scenes, chosen, strict=True)
+        for o in s["options"]
+        if fs.file_name(o) != fs.file_name(e)
+    ]
     if args.prune and not args.plan_only:
-        for name in fs.prune(chosen, out):
+        for name in fs.prune(chosen, out, others):
             print(f"  pruned {name}")
     to_copy, to_draw = fs.plan(chosen, out)
     try:
@@ -1078,12 +1084,14 @@ def final_selection(args: argparse.Namespace) -> int:
         print(f"  draw {fs.file_name(e)} ({e['kind']}, {e['tier']}, {e['selected_by']})")
     if args.plan_only:
         return 0
-    alternates = [
-        fs.alternate_row(o, finals)
-        for s, e in zip(scenes, chosen, strict=True)
-        for o in s["options"]
-        if fs.file_name(o) != fs.file_name(e)
-    ]
+    earlier = {r["file"]: r for r in jsonl.read(out / fs.ALTERNATES)}
+    try:
+        alternates = [
+            fs.alternate_row(o, finals, out, earlier.get(fs.file_name(o))) for o in others
+        ]
+    except fs.SelectionError as refusal:
+        print(refusal)
+        return 1
     print(f"{len(alternates)} alternates in {fs.write_alternates(alternates, out)}")
     for e in to_copy:
         fs.copy_original(e, finals, out)
@@ -1773,8 +1781,9 @@ def add_commands(subcommands) -> None:
     selection.add_argument(
         "--redraw-alternate",
         metavar="FILE",
-        help="instead of a run: redraw one re-palette alternate (its alternates.jsonl "
-        "`file`) from its recipe, scored by its saved palette, into --into",
+        help="instead of a run: redraw one alternate (its alternates.jsonl `file`) from "
+        "its recipe and the maps in the selection's folder, scored by its saved palette "
+        "when it has one, into --into",
     )
     selection.add_argument(
         "--into", help="--redraw-alternate's fresh fit folder (refused if it holds a recipe)"

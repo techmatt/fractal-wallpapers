@@ -215,6 +215,10 @@ def draw_one(job: tuple) -> dict[str, Any]:
             report = engine.render_report(spec)
     except (RuntimeError, styles.StyleError, locations.LocationError) as refusal:
         return {**base, "status": "failed", "why": str(refusal)[-300:]}
+    if recipe["target"] is None:  # (an alternate with no saved palette: drawn, unscored)
+        seconds = round(time.perf_counter() - started, 1)
+        drawn = {"status": "ok", "picture": output.name, "seconds": seconds}
+        return {**base, **drawn, "interior": report.get("interior_fraction")}
     target = Path(recipe["target"])
     if not target.is_file():
         return {**base, **_by_palette(output, recipe, started, report)}

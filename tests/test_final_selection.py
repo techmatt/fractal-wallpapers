@@ -187,8 +187,78 @@ def test_a_copied_original_keeps_its_recipe_and_a_pruned_one_leaves(tmp_path):
     assert fs.summary([entry], out)[0] == "selection: 1 files, 1 logged, 0 missing"
     assert fs.refresh([entry | {"why": "now"}], out) == 1
     assert json.loads((out / "renders.jsonl").read_text(encoding="utf-8"))["why"] == "now"
-    alternate = fs.alternate_row(entry, finals)
+    alternate = fs.alternate_row(entry, finals, out)
     assert alternate["recipe"]["plan"] == "fit/k/plan.jsonl"
-    assert fs.prune([], out) == [row["picture"]]
+    # (now an alternate: its png and row go, the map it redraws from stays)
+    assert fs.prune([], out, [entry]) == [row["picture"]]
+    assert not (out / row["picture"]).exists()
+    assert (out / alternate["recipe"]["colormap_file"]).is_file()
+    fs.copy_original(entry, finals, out)
+    assert fs.prune([], out, []) == [row["picture"]]
     assert not (out / row["picture"]).exists() and not (out / "maps" / "m__T__k").exists()
     assert (out / "renders.jsonl").read_text(encoding="utf-8") == ""
+
+
+def _fit(folder, plan_id):
+    """A fit folder as the re-palette pass left one: recipe, plan and map."""
+    (folder / "maps").mkdir(parents=True)
+    recipe = {"mode": "m", "target": "gone.png", "colormap": "cm", "sets": {}, "scores": {}}
+    (folder / "recipe.json").write_text(json.dumps(recipe), encoding="utf-8")
+    (folder / "maps" / "cm.json").write_text('{"stops": []}', encoding="utf-8")
+    planned = {"id": plan_id, "location": {"family": {"kind": "mandelbrot"}}}
+    (folder / "plan.jsonl").write_text(json.dumps(planned) + "\n", encoding="utf-8")
+
+
+def _redrawn(monkeypatch):
+    """`palette_fit.redraw` stubbed: what each call found in its folder."""
+    from fractal_wallpapers import palette_fit, repalette
+
+    seen = []
+
+    def redraw(folder, ids, stage, log=print):
+        recipe = json.loads((folder / "recipe.json").read_text(encoding="utf-8"))
+        assert (folder / "maps" / f"{recipe['colormap']}.json").is_file()
+        plan = json.loads((folder / "plan.jsonl").read_text(encoding="utf-8"))
+        assert plan["id"] == ids[0] and plan["location"]
+        seen.append(recipe)
+        return [{"status": "ok"}]
+
+    monkeypatch.setattr(palette_fit, "redraw", redraw)
+    monkeypatch.setattr(repalette, "target_palette", lambda ref, path=None: None)
+    return seen
+
+
+def test_an_alternate_redraws_once_its_fit_folder_is_gone(tmp_path, monkeypatch):
+    import shutil
+
+    seen = _redrawn(monkeypatch)
+    out, fit = tmp_path / "out", tmp_path / "fit"
+    _fit(fit, "a__000")
+    entry = {"kind": "repalette", "tier": "okay", "selected_by": "r1", "scene": "m__a"}
+    entry |= {"mode": "m", "key": "a", "target": "Map A", "map": "Map A"}
+    entry |= {"folder": fit.as_posix(), "id": "a__000"}
+    row = fs.alternate_row(entry, tmp_path / "finals", out)
+    assert row["recipe"]["colormap_file"] == "maps/m__Map_A__a/cm.json"
+    shutil.rmtree(fit)
+    fs.redraw_alternate(row, out, tmp_path / "into")
+    assert seen[0]["mode"] == "m" and "colormap_file" not in seen[0]
+    # (a run made after the fit folder went keeps the recipe the row already had)
+    assert fs.alternate_row(entry, tmp_path / "finals", out, earlier=row) == row
+    with pytest.raises(fs.SelectionError, match="earlier row"):
+        fs.alternate_row(entry, tmp_path / "finals", out)
+    with pytest.raises(fs.SelectionError, match="fresh folder"):
+        fs.redraw_alternate(row, out, tmp_path / "into")
+
+
+def test_an_original_alternate_redraws_from_its_masters_log_row(tmp_path, monkeypatch):
+    seen = _redrawn(monkeypatch)
+    finals, out = tmp_path / "finals", tmp_path / "out"
+    (finals / "maps" / "m__T__k").mkdir(parents=True)
+    (finals / "maps" / "m__T__k" / "cm.json").write_text("{}", encoding="utf-8")
+    master = _master("k", "T") | {"colormap_file": "maps/m__T__k/cm.json", "colormap": "cm"}
+    master |= {"location": {"family": {"kind": "mandelbrot"}}, "sets": {"/tone/median": 0.4}}
+    entry = {"kind": "original", "tier": "better", "selected_by": "f", "scene": "m__k"}
+    entry |= {"mode": "m", "key": "k", "target": "T", "master": master}
+    fs.redraw_alternate(fs.alternate_row(entry, finals, out), out, tmp_path / "into")
+    assert seen[0]["mode"] == "m" and seen[0]["sets"] == {"/tone/median": 0.4}
+    assert seen[0]["target"] is None  # (no saved palette: drawn, unscored)

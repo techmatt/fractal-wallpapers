@@ -109,10 +109,9 @@ the threads. Re-probed one at a time afterwards, 4 rose a step (probes 1.2 to 3.
 shared box, only 2 of the 4 drew higher, because the in-run probe under-picked again. The
 other 2 took a manifest row with a fixed `supersample`, estimated from their own masters'
 wall clock. A fixed supersample is never stepped down: it draws to the fit's own bound.
-To go from three engines to two, 157's `pause_queue.py` starves the queue by hiding the
-queued picks' fit folders, and the run then relaunches with `--workers 2`. Most masters in
-flight finish. A pick between its probe and its draw re-reads its folder, so it fails
-unlogged and draws on the relaunch.
+To stop a run early, or go from three engines to two, give it `--stop-file <path>` and
+create that file: no new master starts, those drawing finish and are logged, and the run
+exits. Delete the file and re-run (`--workers 2`) for the rest.
 
 **Stopping a fit round between pairs** (149): `taskkill /T` on a round's bash launcher
 can leave its Python driver alive (seen once, its parent pid not the launcher's), each
@@ -173,8 +172,9 @@ rounds are gone, and `style redo-list` only reports the list and its saved picks
 `repalette.read_pick` reads for the final selection. Its palettes' pictures are deleted
 (171); their colours sit in `final-selection/repalette-targets.json`, a recipe's `target`
 names an entry (`<file>#<name>`), and `style final-selection --redraw-alternate <file>
---into <fresh dir>` redraws an alternate from its recipe, scored by those colours (172's
-draft matched 166's pixel for pixel).
+--into <fresh dir>` redraws any alternate from that folder alone (its recipe, its map in
+`maps/`), scored by those colours when its palette is among them (172's draft matched
+166's pixel for pixel).
 
 **The final selection** (168, `final_selection.py`'s docstring): `style final-selection`
 reads each accepted scene's options (kept original, every kept new palette) from the
@@ -182,7 +182,7 @@ favourites and the saved redo picks (`read_pick`). It picks one per scene by a s
 `milp` for palette spread, alike palettes counted together (rendered-frame hues; target
 pictures misread it). Files go to `fractal-drive-sync/final-selection/`, with
 `renders.jsonl` (`tier`, `selected_by`, `why`) and `alternates.jsonl` (the rest, with
-recipes). Originals at their spp are copied; new palettes are drawn as in `style finals`.
+recipes), both kinds' colormaps in `maps/`. Originals at their spp are copied; new palettes are drawn as in `style finals`.
 `--plan-only` prints the choice and why; `--prune` drops files no longer chosen. 168:
 134 scenes of 160 options; the most-used palette fell from 16 to 13, the most crowded
 neighbourhood from 29 to 21. One engine at `RAYON_NUM_THREADS=6` drew 50 masters in

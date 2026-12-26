@@ -89,15 +89,15 @@ def test_a_recipe_target_resolves_to_its_saved_palette(tmp_path):
     assert red["share"] == 0.6 and red["lab"][1] > 50 and blue["lab"][2] < -50
 
 
-def test_an_alternate_redraw_takes_a_fresh_folder_and_a_recipe(tmp_path):
+def test_an_alternate_redraw_takes_a_saved_map_and_a_location(tmp_path):
     from fractal_wallpapers import final_selection as fs
 
     row = {"file": "f.png", "kind": "repalette", "id": "x", "location": {}}
-    with pytest.raises(fs.SelectionError, match="no colormap"):
-        fs.redraw_alternate({**row, "recipe": {}}, tmp_path)
-    (tmp_path / "recipe.json").write_text("{}", encoding="utf-8")
-    recipe = {"colormap_file": "m.json"}
-    with pytest.raises(fs.SelectionError, match="fresh folder"):
-        fs.redraw_alternate({**row, "recipe": recipe}, tmp_path)
-    with pytest.raises(fs.SelectionError, match="not a re-palette"):
-        fs.redraw_alternate({**row, "kind": "original", "recipe": recipe}, tmp_path)
+    recipe = {"colormap_file": "maps/f/m.json"}
+    with pytest.raises(fs.SelectionError, match="names no colormap"):
+        fs.redraw_alternate({**row, "recipe": {}}, tmp_path, tmp_path / "into")
+    with pytest.raises(fs.SelectionError, match="no colormap .*m.json"):
+        fs.redraw_alternate({**row, "recipe": recipe}, tmp_path, tmp_path / "into")
+    del row["location"]
+    with pytest.raises(fs.SelectionError, match="no location"):
+        fs.redraw_alternate({**row, "recipe": recipe}, tmp_path, tmp_path / "into")
