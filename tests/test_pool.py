@@ -16,23 +16,11 @@ from unittest import mock
 
 import pytest
 
+from conftest import quiet
 from fractal_wallpapers import paths
 from fractal_wallpapers.curation import colorize, distinct, rules, solve
 
-
-@pytest.fixture(autouse=True)
-def artifacts_on_disk(tmp_path, monkeypatch):
-    """A hot root these fixtures can actually plant a picture in.
-
-    [`solve.pool`] asks whether a row's picture is **on disk**, not whether the row
-    names one, so a fixture that only names a path is a fixture the pool refuses.
-    Planting is what makes the exclusion testable in both directions.
-    """
-    root = tmp_path / "artifacts"
-    root.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv(paths.HOT_ROOT_VARIABLE, str(root))
-    monkeypatch.setenv(paths.ARCHIVE_ROOT_VARIABLE, "")
-    return root
+pytestmark = pytest.mark.usefixtures("artifacts_on_disk")
 
 
 def ledger_row(key, on_disk: bool = True, **overrides):
@@ -74,10 +62,6 @@ def score_row(key, p_ge4=0.9, artifact=ARTIFACT):
         "head": "smooth_render",
         "judge_artifact": artifact,
     }
-
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing."""
 
 
 # --------------------------------------------------------------------------- #

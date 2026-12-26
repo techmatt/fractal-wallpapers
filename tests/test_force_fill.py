@@ -10,18 +10,13 @@ tentative manifest, where a collection publish path refuses it.
 from __future__ import annotations
 
 import pytest
-from tests.test_forced import column, quiet
+from tests.test_forced import column
 from tests.test_headroom import candidate
 
+from conftest import quiet
 from fractal_wallpapers.curation import solve, tentative
 
-
-@pytest.fixture(autouse=True)
-def no_neutral_store(monkeypatch):
-    """No place here is in the real embedding store; see `test_forced.py`."""
-    from fractal_wallpapers.curation import embeddings
-
-    monkeypatch.setattr(embeddings, "read", lambda *_args, **_rest: [])
+pytestmark = pytest.mark.usefixtures("no_neutral_store")
 
 
 def weak_pool() -> list:

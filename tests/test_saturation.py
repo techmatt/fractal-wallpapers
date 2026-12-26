@@ -9,11 +9,11 @@ it reorders nothing.
 
 from __future__ import annotations
 
-import json
 import random
 
 import pytest
 
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.supply import saturation
 from fractal_wallpapers.supply.saturation import VisitedIndex
 
@@ -31,13 +31,6 @@ def visit(family: dict, re: str, im: str, width: str, fate: str = "survived") ->
         "family": family,
         "viewport": {"center_re": re, "center_im": im, "width": width},
     }
-
-
-def write(path, rows) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row) + "\n")
 
 
 def test_the_index_is_exact_against_the_definition_it_accelerates() -> None:
@@ -92,7 +85,7 @@ def test_a_place_that_was_checked_and_refused_was_still_visited(tmp_path) -> Non
     score whose meaning moves with the scorer, so a quality-filtered memory would
     silently re-shape itself at every retrain."""
     ledger = tmp_path / "run" / "walk.jsonl"
-    write(ledger, [visit(MANDELBROT, "0.0", "0.0", "1.0", fate="flat")])
+    jsonl.write(ledger, [visit(MANDELBROT, "0.0", "0.0", "1.0", fate="flat")])
     index = saturation.build(root=tmp_path)
     assert index.visits == 1
 
@@ -102,8 +95,8 @@ def test_the_current_runs_own_ledger_is_excluded(tmp_path) -> None:
     the ground it is standing on."""
     mine = tmp_path / "mine" / "walk.jsonl"
     theirs = tmp_path / "theirs" / "walk.jsonl"
-    write(mine, [visit(MANDELBROT, "0.0", "0.0", "1.0")])
-    write(theirs, [visit(MANDELBROT, "0.5", "0.0", "1.0")])
+    jsonl.write(mine, [visit(MANDELBROT, "0.0", "0.0", "1.0")])
+    jsonl.write(theirs, [visit(MANDELBROT, "0.5", "0.0", "1.0")])
     index = saturation.build(root=tmp_path, exclude=mine)
     assert index.visits == 1
     assert index.summary()["ledgers"] == 1

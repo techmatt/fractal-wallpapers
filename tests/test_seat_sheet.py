@@ -21,11 +21,8 @@ from __future__ import annotations
 import pytest
 from tests.test_headroom import candidate
 
+from conftest import quiet
 from fractal_wallpapers.curation import seat_sheet, solve
-
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing."""
 
 
 def _trainer():
@@ -324,4 +321,4 @@ def test_a_runs_page_says_before_and_after_where_a_rules_page_says_the_two_keys(
     page, _record = seat_sheet.build("rules", diff, log=quiet)
     body = page.read_text(encoding="utf-8")
     assert "Seats the cascade moves" in body, "the default axis is unchanged"
-    assert "under the shipped rank key" in body
+    assert "under the retired rank key" in body

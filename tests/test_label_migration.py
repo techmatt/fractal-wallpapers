@@ -26,11 +26,8 @@ import json
 
 import pytest
 
+from conftest import quiet
 from fractal_wallpapers.curation import colorize, label_migration, recipes
-
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing."""
 
 
 def label_row(**over) -> dict:

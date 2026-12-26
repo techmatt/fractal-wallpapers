@@ -17,6 +17,7 @@ the state above and is invisible until somebody runs `check`.
 
 from __future__ import annotations
 
+import inspect
 import json
 import re
 from pathlib import Path
@@ -24,7 +25,7 @@ from pathlib import Path
 import pytest
 
 from fractal_wallpapers import paths
-from fractal_wallpapers.curation import candidate_ledger, durability
+from fractal_wallpapers.curation import candidate_ledger, durability, hunt
 
 #: The package this guard reads. Every module of it, not a list that can go stale.
 #: Three parents, not two: `candidate_ledger` is a package now, so its `__file__`
@@ -208,9 +209,13 @@ def test_a_second_merge_of_the_same_rows_leaves_the_manifest_saying_the_same_thi
 
 @pytest.mark.parametrize("leg", ["hunt", "mine", "depth"])
 def test_every_merge_leg_reaches_the_ledger_through_the_door(leg: str) -> None:
-    """The three legs that add rows, named, so a fourth one arriving is a visible edit."""
+    """The three legs that add rows, named, so a fourth one arriving is a visible edit.
+
+    `hunt.merge_leg` is the body all three share, and it holds the door."""
     text = (SOURCE / "curation" / f"{leg}.py").read_text(encoding="utf-8")
-    assert "candidate_ledger.merge(" in text
+    assert "merge_leg(" in text
+    shared = inspect.getsource(hunt.merge_leg)
+    assert "candidate_ledger.merge(" in shared
 
 
 @pytest.mark.slow

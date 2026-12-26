@@ -18,22 +18,6 @@ import pytest
 from fractal_wallpapers.models import render_folds, render_grade, render_train
 
 
-@pytest.fixture(scope="module")
-def dealt(shipped_render_cache, shipped_label_pool):
-    """The population and the deal, derived once for every guard in this file.
-
-    The population through `conftest.shipped_label_pool` — the session's one reading —
-    and the deal **derived** rather than read off disk. A written assignment is dealt
-    over the corpus of the day it was written, and these guards assert over row
-    indices into it, so a store that has grown since reds every one of them for a
-    reason that is not in the code. `assignment` is the same call a run makes.
-    """
-    short = {kind: len(shipped_render_cache.missing(kind)) for kind in render_train.KINDS}
-    if any(short.values()):
-        pytest.skip(f"the render cache is short {short} — `renders plan` then `renders build`")
-    return shipped_label_pool.pool(), shipped_label_pool.assignment()
-
-
 def an_out_of_fold_row(name: str, score: int, p_ge4: float, **changes) -> dict:
     row = {
         "kind": "strange_render",

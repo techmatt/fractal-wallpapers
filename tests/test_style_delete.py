@@ -11,6 +11,7 @@ import json
 import shutil
 
 import pytest
+from tests.test_palette_add import carrier_text, produced_text
 
 from fractal_wallpapers import style_catalog, style_delete, styles
 from fractal_wallpapers.palettes import carriers, groups, produced
@@ -28,20 +29,6 @@ LIBRARY = sorted([ALONE, PLACED, SHARED, "atlas_grey"])
 # Spelled in pieces: `delete` lists tracked files naming the mode, this one included if
 # the name stood whole here.
 GONE, STAYS, ALIAS = ("zz_delete_" + part for part in ("probe", "survivor", "alias"))
-
-
-def _carrier_text(names: list[str]) -> str:
-    rows = carriers.read()
-    header = dict(rows[0])
-    kept = [row for row in rows[1:] if row["map"] in names]
-    header["maps"] = len(names)
-    header["carriers"] = sum(1 for row in kept if row["kind"] == carriers.CARRIER_ROW)
-    header["uncarried"] = sum(1 for row in kept if row["kind"] == carriers.UNCARRIED_ROW)
-    return carriers.text_of([header, *kept])
-
-
-def _produced_text(names: list[str]) -> str:
-    return produced.text_of([row for row in produced.read() if row[produced.NAME_COLUMN] in names])
 
 
 def _write_json(path, document) -> None:
@@ -69,10 +56,10 @@ def box(tmp_path, monkeypatch):
         shutil.copyfile(colormap_dir() / f"{name}.json", library / f"{name}.json")
     shutil.copyfile(groups.record_path(), library / groups.RECORD_NAME)
     (library / produced.RECORD_NAME).write_text(
-        _produced_text(LIBRARY), encoding="utf-8", newline="\n"
+        produced_text(LIBRARY), encoding="utf-8", newline="\n"
     )
     (library / carriers.RECORD_NAME).write_text(
-        _carrier_text(LIBRARY), encoding="utf-8", newline="\n"
+        carrier_text(LIBRARY), encoding="utf-8", newline="\n"
     )
     _write_json(where / f"{GONE}.json", _style(GONE, ALONE))
     _write_json(where / f"{GONE}.keeps.json", _keeps(GONE, ALONE))
@@ -109,7 +96,7 @@ def test_delete_takes_the_mode_and_only_the_maps_nothing_else_draws_in(box) -> N
     assert report["row"] and [r["style"] for r in styles.catalog_rows()] == [STAYS]
     assert report["removed"] == [ALONE]
     assert not (library / f"{ALONE}.json").exists()
-    assert (library / produced.RECORD_NAME).read_text(encoding="utf-8") == _produced_text(
+    assert (library / produced.RECORD_NAME).read_text(encoding="utf-8") == produced_text(
         sorted(set(LIBRARY) - {ALONE})
     )
     assert not [r for r in groups.read(library) if r.get("map") == ALONE]

@@ -29,7 +29,7 @@ ELSEWHERE = {"center_re": "0.28", "center_im": "0.01", "width": "0.001"}
 
 
 @pytest.fixture(autouse=True)
-def unbound(tmp_path, monkeypatch):
+def unbound(artifacts_on_disk):
     """The artifacts tier redirected at its root, for every test in this file.
 
     `retire_repeats` redraws each affected run's release sheet, and
@@ -39,11 +39,6 @@ def unbound(tmp_path, monkeypatch):
     tree on every run until 2026-09-07. `tests/test_release_bar.py`'s `unbound`
     carries the full reasoning; the two files leaked through the same call.
     """
-    from fractal_wallpapers import paths
-
-    monkeypatch.setenv(paths.HOT_ROOT_VARIABLE, str(tmp_path / "artifacts"))
-    monkeypatch.setenv(paths.ARCHIVE_ROOT_VARIABLE, "")
-    (tmp_path / "artifacts").mkdir(parents=True, exist_ok=True)
     yield
     records.use(None)
 

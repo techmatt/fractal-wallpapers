@@ -9,13 +9,12 @@ shows up in the one number somebody was about to publish.
 
 from __future__ import annotations
 
-import ast
 import json
 from pathlib import Path
 
 import pytest
 
-from conftest import tracked_sources
+from conftest import addresses_the_records, tracked_sources
 from fractal_wallpapers.labeling import store
 
 JULIA = {"kind": "julia", "degree": 2, "c": ["-0.4", "0.6"]}
@@ -177,53 +176,16 @@ STORE_MODULE = "src/fractal_wallpapers/labeling/store.py"
 SEGMENT = "labels"
 
 
-def addresses_the_records(source: str) -> bool:
-    """Whether this source builds a path through the label directory's own name.
-
-    Read off the syntax tree rather than the text, and read as *path building*
-    rather than as the word: the prose that explains the store in half a dozen
-    module docstrings is not a second reader of it, and neither is a report key
-    that happens to be spelled the same. What a second reader has to write is a
-    join — `something / "labels"`, or a path with the segment inside it.
-    """
-
-    def joined(node) -> bool:
-        return isinstance(node, ast.Constant) and node.value == SEGMENT
-
-    for node in ast.walk(ast.parse(source)):
-        if (
-            isinstance(node, ast.BinOp)
-            and isinstance(node.op, ast.Div)
-            and (joined(node.left) or joined(node.right))
-        ):
-            return True
-        if isinstance(node, ast.Call):
-            for argument in node.args:
-                if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
-                    spelled = argument.value.replace("\\", "/")
-                    if f"/{SEGMENT}/" in spelled or spelled.endswith(f"/{SEGMENT}"):
-                        return True
-    return False
-
-
 @pytest.mark.slow
 def test_only_the_store_addresses_the_label_records() -> None:
     offenders = [
         name
         for name in tracked_sources()
         if name.replace("\\", "/") != STORE_MODULE
-        and addresses_the_records((REPO_ROOT / name).read_text(encoding="utf-8"))
+        and addresses_the_records((REPO_ROOT / name).read_text(encoding="utf-8"), SEGMENT)
     ]
     assert not offenders, (
         "these modules address data/labels themselves instead of going through "
         f"{STORE_MODULE}: {offenders}. A second reader is a second answer to what the "
         "corpus says."
     )
-
-
-def test_the_choke_point_guard_would_actually_catch_something() -> None:
-    """A guard that cannot fire is not a guard."""
-    assert addresses_the_records('path = repo_root() / "data" / "labels" / "rows"')
-    assert addresses_the_records('path = Path("data/labels")')
-    assert not addresses_the_records('"""Prose about data/labels is not a second reader."""')
-    assert not addresses_the_records('report = {"labels": len(rows)}')

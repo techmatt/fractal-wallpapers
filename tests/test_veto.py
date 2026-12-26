@@ -21,9 +21,13 @@ from pathlib import Path
 
 import pytest
 
+from conftest import quiet
 from fractal_wallpapers import paths
 from fractal_wallpapers.curation import solve, veto
 from fractal_wallpapers.labeling import finished, gallery_grade, sheets, store
+
+pytestmark = pytest.mark.usefixtures("artifacts_on_disk")
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -31,10 +35,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 #: one artifact, so a fixture that left it off would test a join that cannot
 #: happen.
 ARTIFACT = "judge-under-test"
-
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing."""
 
 
 # --------------------------------------------------------------------------- #
@@ -84,16 +84,6 @@ def a_label(recipe: dict, grade: int = 1, origin: str = store.HUMAN, **changes) 
     }
     fields.update(changes)
     return gallery_grade.grade_row(**fields)
-
-
-@pytest.fixture(autouse=True)
-def artifacts_on_disk(tmp_path, monkeypatch):
-    """A hot root a fixture can plant a picture in — [`solve.pool`] opens the file."""
-    root = tmp_path / "artifacts"
-    root.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv(paths.HOT_ROOT_VARIABLE, str(root))
-    monkeypatch.setenv(paths.ARCHIVE_ROOT_VARIABLE, "")
-    return root
 
 
 def ledger_row(key: str, recipe: dict, **overrides) -> dict:

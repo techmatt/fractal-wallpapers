@@ -315,7 +315,8 @@ def resplit(
         return None
     target = Path(recipe["target"])
     sets = dict(recipe["sets"])
-    sets.setdefault("/tone/ramps", colour_match.tone_ramps(target))
+    if "/tone/ramps" not in sets:
+        sets["/tone/ramps"] = colour_match.tone_ramps(target)
     sets["/tone/split"] = split_spec(kind, sets["/tone/ramps"], target)
     sets["/tone/tint"] = max(float(sets.get("/tone/tint", 0.0)), TINT_SPLIT)
     return {**recipe, "sets": sets, "split": kind, "resplit": {"short": round(short, 2)}}

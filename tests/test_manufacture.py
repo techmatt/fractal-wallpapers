@@ -187,12 +187,6 @@ def selection(tmp_path, monkeypatch, rows, targets_, rows_per_kind=6):
     return manufacture.select(rows_per_kind=rows_per_kind, log=lambda _: None)
 
 
-def written_units(tmp_path) -> list[dict]:
-    """The smooth sheet's plan, as `label build --from-plan` would read it."""
-    text = (tmp_path / "smooth_render.jsonl").read_text(encoding="utf-8")
-    return [json.loads(line) for line in text.splitlines() if line]
-
-
 def offered(count: int, **extra) -> list[dict]:
     return [
         screened(attempt=index, key=f"place_{index}", share=0.5 - index * 0.01, **extra)

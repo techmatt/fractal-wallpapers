@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 from tests.test_candidate_ledger import decision, isolated  # noqa: F401  (a fixture)
 
+from conftest import quiet
 from fractal_wallpapers import cli
 from fractal_wallpapers.curation import (
     candidate_ledger,
@@ -70,10 +71,6 @@ def record_of(*seats, n: int = 10) -> dict:
         "taken_at": "2026-09-02T00:00:00Z",
         "seconds": 1.0,
     }
-
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing."""
 
 
 def recipes_beside(stamp: str, *keys: str) -> Path:

@@ -17,21 +17,7 @@ from conftest import needs_engine
 from fractal_wallpapers import engine, paths
 from fractal_wallpapers.curation import mode_policy
 
-
-@pytest.fixture(autouse=True)
-def artifacts_on_disk(tmp_path, monkeypatch):
-    """A hot root these fixtures can plant a picture in that is not the real one.
-
-    [`solve.pool`] asks whether a row's picture is **on disk**, so `_ledger_row`
-    has to plant one — and without this it would plant its pictures into the
-    checkout's own `artifacts/`, where they outlive the run. The same fixture
-    `test_pool` uses, for the same reason.
-    """
-    root = tmp_path / "artifacts"
-    root.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv(paths.HOT_ROOT_VARIABLE, str(root))
-    monkeypatch.setenv(paths.ARCHIVE_ROOT_VARIABLE, "")
-    return root
+pytestmark = pytest.mark.usefixtures("artifacts_on_disk")
 
 
 # --------------------------------------------------------------------------- #
@@ -167,7 +153,6 @@ def _ledger_row(key: str, mode: str) -> dict:
     and it has to be planted, or both rows would be refused for a reason that is
     not the one under test.
     """
-    from fractal_wallpapers import paths
 
     made = paths.hot_root() / f"{key}.jpg"
     made.parent.mkdir(parents=True, exist_ok=True)

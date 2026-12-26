@@ -27,6 +27,9 @@ from fractal_wallpapers.coloring import texture_flat
 from fractal_wallpapers.curation import budget, candidate_ledger, colorize, hunt, mode_policy
 from fractal_wallpapers.labeling import finished
 
+pytestmark = pytest.mark.usefixtures("artifacts_on_disk")
+
+
 #: The production modes whose coloring has a texture layer that can be flat.
 #: `MODULATE` is the one every test below is written against; `TAIL_MODULATE` is
 #: the second, and it is here to hold the rule to being about the *shape* rather
@@ -236,19 +239,6 @@ def test_a_mode_with_no_texture_never_reaches_the_register(monkeypatch):
     _register(monkeypatch, {texture_flat.field_key(row): True})
     assert texture_flat.flat_for(row) is False
     assert finished.routes_to(row) == "smooth_render"
-
-
-@pytest.fixture(autouse=True)
-def artifacts_on_disk(tmp_path, monkeypatch):
-    """A hot root these fixtures can plant a picture in. [`test_pool`]'s fixture,
-    for its reason: `solve.pool` refuses a row whose named picture is not on disk,
-    so a fixture that only names a path is a fixture the pool drops."""
-    from fractal_wallpapers import paths
-
-    root = tmp_path / "artifacts"
-    root.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setenv(paths.HOT_ROOT_VARIABLE, str(root))
-    monkeypatch.setenv(paths.ARCHIVE_ROOT_VARIABLE, "")
 
 
 def _ledger_row(key, *, mode=MODULATE, flat=False):

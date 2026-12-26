@@ -201,7 +201,10 @@ def test_the_server_serves_by_index_and_saves_to_its_picks_folder(tmp_path: Path
     picks = tmp_path / "picks"
     picks.mkdir()
     server = style_wallpapers.Server(folder, 0, picks)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    # `shutdown` waits for the loop to look; the default is half a second.
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+    ).start()
     try:
 
         def get(path: str) -> bytes:

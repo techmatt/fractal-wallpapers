@@ -11,19 +11,11 @@ from __future__ import annotations
 import math
 import random
 
-import mpmath as mp
 import pytest
 
-from fractal_wallpapers.discovery import nucleus as nuc
 from fractal_wallpapers.discovery import operators
 
-
-@pytest.fixture(autouse=True)
-def working_precision():
-    previous = mp.mp.dps
-    nuc.set_precision()
-    yield
-    mp.mp.dps = previous
+pytestmark = pytest.mark.usefixtures("working_precision")
 
 
 def view(center_re: str, center_im: str, width: str, node_id: int = 1) -> dict:

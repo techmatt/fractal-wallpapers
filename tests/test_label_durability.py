@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import tracked_sources
+from conftest import addresses_the_records, tracked_sources
 from fractal_wallpapers.labeling import finished, store
 from fractal_wallpapers.labeling import registry as registry_module
 
@@ -35,32 +35,8 @@ FINISHED_MODULE = "src/fractal_wallpapers/labeling/finished.py"
 # One reader, per corpus.
 # --------------------------------------------------------------------------- #
 def addresses_a_finished_store(source: str) -> bool:
-    """Whether this source builds a path through a finished-render store's own name.
-
-    Path *building* rather than the word, for the same reason the location guard
-    reads it that way: half a dozen module docstrings name these corpora, a
-    report key is spelled the same, and neither is a second reader. What a second
-    reader has to write is a join — `something / "smooth_render"` — or a path
-    with the directory inside it.
-    """
-
-    def named(node) -> bool:
-        return isinstance(node, ast.Constant) and node.value in finished.HEADS
-
-    for node in ast.walk(ast.parse(source)):
-        if (
-            isinstance(node, ast.BinOp)
-            and isinstance(node.op, ast.Div)
-            and (named(node.left) or named(node.right))
-        ):
-            return True
-        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "Path":
-            for argument in node.args:
-                if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
-                    spelled = argument.value.replace("\\", "/")
-                    if any(spelled.endswith(f"/{head}") for head in finished.HEADS):
-                        return True
-    return False
+    """Whether this source builds a path through a finished-render store's name."""
+    return any(addresses_the_records(source, head) for head in finished.HEADS)
 
 
 @pytest.mark.slow

@@ -36,7 +36,7 @@ MAPS = sorted(
 NEW = "yas"
 
 
-def _carrier_text(names: list[str]) -> str:
+def carrier_text(names: list[str]) -> str:
     """The committed carrier record cut down to `names`, header recounted."""
     rows = carriers.read()
     header = dict(rows[0])
@@ -47,7 +47,7 @@ def _carrier_text(names: list[str]) -> str:
     return carriers.text_of([header, *kept])
 
 
-def _produced_text(names: list[str]) -> str:
+def produced_text(names: list[str]) -> str:
     return produced.text_of([row for row in produced.read() if row[produced.NAME_COLUMN] in names])
 
 
@@ -59,8 +59,8 @@ def library(tmp_path):
     for name in MAPS:
         shutil.copyfile(colormap_dir() / f"{name}.json", where / f"{name}.json")
     shutil.copyfile(groups.record_path(), where / groups.RECORD_NAME)
-    (where / produced.RECORD_NAME).write_text(_produced_text(MAPS), encoding="utf-8", newline="\n")
-    (where / carriers.RECORD_NAME).write_text(_carrier_text(MAPS), encoding="utf-8", newline="\n")
+    (where / produced.RECORD_NAME).write_text(produced_text(MAPS), encoding="utf-8", newline="\n")
+    (where / carriers.RECORD_NAME).write_text(carrier_text(MAPS), encoding="utf-8", newline="\n")
     outside = tmp_path / "incoming"
     outside.mkdir()
     shutil.copyfile(colormap_dir() / f"{NEW}.json", outside / f"{NEW}.json")
@@ -166,7 +166,7 @@ def test_the_carrier_splice_is_the_record_a_full_build_would_write(library) -> N
     where, outside = library
     shutil.copyfile(outside / f"{NEW}.json", where / f"{NEW}.json")
     made = admit.splice(NEW, _readings_from_rows(NEW), where)
-    want = _carrier_text(sorted([*MAPS, NEW]))
+    want = carrier_text(sorted([*MAPS, NEW]))
     assert carriers.record_path(where).read_text(encoding="utf-8") == want
     header = carriers.read(where)[0]
     assert header["maps"] == len(MAPS) + 1
@@ -186,7 +186,7 @@ def test_the_carrier_splice_is_the_record_a_full_build_would_write(library) -> N
 def test_a_record_about_another_library_is_refused_rather_than_spliced(library) -> None:
     where, outside = library
     (where / carriers.RECORD_NAME).write_text(
-        _carrier_text([name for name in MAPS if name != "twilight"]),
+        carrier_text([name for name in MAPS if name != "twilight"]),
         encoding="utf-8",
         newline="\n",
     )
@@ -382,13 +382,13 @@ def test_remove_takes_an_admitted_map_out_of_every_table_and_nothing_else(librar
     gone = "copper_arms"
     shutil.copyfile(colormap_dir() / f"{gone}.json", where / f"{gone}.json")
     names = sorted([*MAPS, gone])
-    (where / produced.RECORD_NAME).write_text(_produced_text(names), encoding="utf-8", newline="\n")
-    (where / carriers.RECORD_NAME).write_text(_carrier_text(names), encoding="utf-8", newline="\n")
+    (where / produced.RECORD_NAME).write_text(produced_text(names), encoding="utf-8", newline="\n")
+    (where / carriers.RECORD_NAME).write_text(carrier_text(names), encoding="utf-8", newline="\n")
     grouping = groups.read(where)
     report = admit.remove(gone, directory=where)
     assert not (where / f"{gone}.json").exists()
-    assert (where / produced.RECORD_NAME).read_text(encoding="utf-8") == _produced_text(MAPS)
-    assert (where / carriers.RECORD_NAME).read_text(encoding="utf-8") == _carrier_text(MAPS)
+    assert (where / produced.RECORD_NAME).read_text(encoding="utf-8") == produced_text(MAPS)
+    assert (where / carriers.RECORD_NAME).read_text(encoding="utf-8") == carrier_text(MAPS)
     assert groups.read(where) == [row for row in grouping if row.get("map") != gone]
     assert report["groups"] == 1 and report["maps"] == len(MAPS)
 
@@ -399,8 +399,8 @@ def test_rename_moves_a_map_through_every_table_and_back_byte_for_byte(library) 
     old, new = "copper_arms", "zz_renamed_arms"
     shutil.copyfile(colormap_dir() / f"{old}.json", where / f"{old}.json")
     names = sorted([*MAPS, old])
-    (where / produced.RECORD_NAME).write_text(_produced_text(names), encoding="utf-8", newline="\n")
-    (where / carriers.RECORD_NAME).write_text(_carrier_text(names), encoding="utf-8", newline="\n")
+    (where / produced.RECORD_NAME).write_text(produced_text(names), encoding="utf-8", newline="\n")
+    (where / carriers.RECORD_NAME).write_text(carrier_text(names), encoding="utf-8", newline="\n")
     before = _files(where)
     admit.rename(old, new, directory=where)
     assert not (where / f"{old}.json").exists()

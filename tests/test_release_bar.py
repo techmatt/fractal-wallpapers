@@ -17,7 +17,7 @@ from fractal_wallpapers.curation import floors, records, rejection, selection, s
 
 
 @pytest.fixture(autouse=True)
-def unbound(tmp_path, monkeypatch):
+def unbound(artifacts_on_disk):
     """Both tiers redirected, and at their roots.
 
     `records.use` moves the **tracked** tier, which is where a decision row goes.
@@ -33,11 +33,6 @@ def unbound(tmp_path, monkeypatch):
     *Redirecting a store: at the roots, never per accessor* is the rule and this
     is the third time it has been bought.
     """
-    from fractal_wallpapers import paths
-
-    monkeypatch.setenv(paths.HOT_ROOT_VARIABLE, str(tmp_path / "artifacts"))
-    monkeypatch.setenv(paths.ARCHIVE_ROOT_VARIABLE, "")
-    (tmp_path / "artifacts").mkdir(parents=True, exist_ok=True)
     records.use(None)
     yield
     records.use(None)

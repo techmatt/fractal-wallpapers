@@ -24,6 +24,7 @@ going missing, so the count is printed on every run that deselects anything.
 
 from __future__ import annotations
 
+import ast
 import functools
 import hashlib
 import itertools
@@ -55,6 +56,11 @@ needs_engine = pytest.mark.skipif(
     not engine.is_built(),
     reason="the engine is not built: cargo build --release --manifest-path engine/Cargo.toml",
 )
+
+
+def quiet(*_args, **_rest) -> None:
+    """A `log` that says nothing, so a suite of thousands of tests stays readable."""
+
 
 # --------------------------------------------------------------------------- #
 # The interpreter.
@@ -346,6 +352,35 @@ def tracked_sources() -> tuple[str, ...]:
         text=True,
     )
     return tuple(name for name in result.stdout.split(chr(0)) if name.endswith(".py"))
+
+
+def addresses_the_records(source: str, segment: str) -> bool:
+    """Whether this source builds a path through `segment`, a store directory's own name.
+
+    Read off the syntax tree rather than the text, and read as *path building*
+    rather than as the word: prose about a store in a docstring is not a second
+    reader of it, and neither is a report key that happens to be spelled the same.
+    What a second reader has to write is a join — `something / "<segment>"`, or a
+    path with the segment inside it.
+    """
+
+    def joined(node) -> bool:
+        return isinstance(node, ast.Constant) and node.value == segment
+
+    for node in ast.walk(ast.parse(source)):
+        if (
+            isinstance(node, ast.BinOp)
+            and isinstance(node.op, ast.Div)
+            and (joined(node.left) or joined(node.right))
+        ):
+            return True
+        if isinstance(node, ast.Call):
+            for argument in node.args:
+                if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
+                    spelled = argument.value.replace("\\", "/")
+                    if f"/{segment}/" in spelled or spelled.endswith(f"/{segment}"):
+                        return True
+    return False
 
 
 def tracked_records() -> dict:
@@ -646,6 +681,65 @@ def registered(store_dir):
     return register
 
 
+@pytest.fixture
+def drop(tmp_path, monkeypatch):
+    """An empty export drop, addressed the way the rig addresses it."""
+    directory = tmp_path / "labels"
+    monkeypatch.setattr(store, "export_dir", lambda: directory)
+    return directory
+
+
+# --------------------------------------------------------------------------- #
+# Whole-file setup, opted into by name: a file that wants one for every test says
+# `pytestmark = pytest.mark.usefixtures("<fixture>")`.
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def no_neutral_store(monkeypatch):
+    """An empty neutral embedding store, for files that solve over synthetic pools.
+
+    No place in a synthetic pool is in the real store, so the pre-selection would
+    sweep twenty-nine thousand rows to learn that it can see none of them — half a
+    second a test, over dozens of tests. An empty store is the same answer for none
+    of the cost, and it exercises the branch that has to hold anyway: **a location
+    with no descriptor is admitted, never dropped.** The pre-selection's own tests
+    hand in a store of their own, which wins because it is patched later.
+    """
+    from fractal_wallpapers.curation import embeddings
+
+    monkeypatch.setattr(embeddings, "read", lambda *_args, **_rest: [])
+
+
+@pytest.fixture
+def artifacts_on_disk(tmp_path, monkeypatch):
+    """The artifacts tier redirected at its roots, to a directory a test can plant in.
+
+    [`solve.pool`] asks whether a row's picture is **on disk**, not whether the row
+    names one, so a fixture that only names a path is a fixture the pool refuses —
+    and one that planted without this would plant into the checkout's own
+    `artifacts/`, where the picture outlives the run.
+    """
+    from fractal_wallpapers import paths
+
+    root = tmp_path / "artifacts"
+    root.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv(paths.HOT_ROOT_VARIABLE, str(root))
+    monkeypatch.setenv(paths.ARCHIVE_ROOT_VARIABLE, "")
+    return root
+
+
+@pytest.fixture
+def working_precision():
+    """The solvers' working precision, put back after the test: mpmath's is global."""
+    import mpmath
+
+    from fractal_wallpapers.discovery import nucleus
+
+    previous = mpmath.mp.dps
+    nucleus.set_precision()
+    yield
+    mpmath.mp.dps = previous
+
+
 # --------------------------------------------------------------------------- #
 # The tracked records, read once.
 # --------------------------------------------------------------------------- #
@@ -786,6 +880,24 @@ def shipped_label_pool():
             return render_folds.assignment(*args, **flags)
 
     return SimpleNamespace(pool=pool, assignment=assignment)
+
+
+@pytest.fixture(scope="module")
+def dealt(shipped_render_cache, shipped_label_pool):
+    """The finished-render population and its deal, derived once for a file's guards.
+
+    The population through [`shipped_label_pool`] — the session's one reading — and
+    the deal **derived** rather than read off disk. A written assignment is dealt
+    over the corpus of the day it was written, and these guards assert over row
+    indices into it, so a store that has grown since reds every one of them for a
+    reason that is not in the code. `assignment` is the same call a run makes.
+    """
+    from fractal_wallpapers.models import render_train
+
+    short = {kind: len(shipped_render_cache.missing(kind)) for kind in render_train.KINDS}
+    if any(short.values()):
+        pytest.skip(f"the render cache is short {short} — `renders plan` then `renders build`")
+    return shipped_label_pool.pool(), shipped_label_pool.assignment()
 
 
 @pytest.fixture(scope="session")
@@ -933,9 +1045,6 @@ def tracked_ledger():
 
     if not candidate_ledger.rows_path().is_file():
         pytest.skip("the candidate ledger has not been backfilled on this machine")
-
-    def quiet(*_args, **_flags) -> None:
-        """The census logs a line a mode; a fixture is not a place for it."""
 
     with pytest.MonkeyPatch.context() as patched:
         patched.delenv(paths.HOT_ROOT_VARIABLE, raising=False)

@@ -12,17 +12,12 @@ import struct
 
 import pytest
 
+from conftest import needs_engine
 from fractal_wallpapers import engine
 from fractal_wallpapers.palettes import strip
 from fractal_wallpapers.paths import colormap_dir
 
-# [`engine.is_built`] and not `engine_path().is_file()`: `engine_path` RAISES
-# when nothing is built, so asking it bare here turns a skip into a collection
-# error and takes the whole lane down with this one file.
-pytestmark = pytest.mark.skipif(
-    not engine.is_built(),
-    reason="the strip is drawn by the engine; build it in release first",
-)
+pytestmark = needs_engine
 
 
 def test_the_ramp_runs_end_to_end_in_every_row() -> None:

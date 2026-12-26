@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from fractal_wallpapers import cli, engine, style_sweep, styles
+from conftest import needs_engine
+from fractal_wallpapers import cli, style_sweep, styles
 
 
 def picture(path, colour, size=(40, 25), half=None):
@@ -205,7 +206,7 @@ def test_the_cli_parses_a_sweep_and_scout_refuses_a_count_below_one(capsys):
 
 
 @pytest.mark.slow
-@pytest.mark.skipif(not engine.is_built(), reason="the engine is not built")
+@needs_engine
 def test_a_sweep_draws_checks_and_lays_out_one_style(tmp_path):
     rows = style_sweep.sweep(
         tmp_path, ["yas"], seats=1, resolution=(48, 30), supersample=1, log=None

@@ -16,21 +16,9 @@ from __future__ import annotations
 
 import pytest
 
-from fractal_wallpapers.curation import ceiling, embeddings, headroom, mode_policy, solve
+from fractal_wallpapers.curation import ceiling, headroom, mode_policy, solve
 
-
-@pytest.fixture(autouse=True)
-def no_neutral_store(monkeypatch):
-    """An empty neutral embedding store, for every test in this file.
-
-    The pools here are synthetic and no place in them is in the real store, so the
-    pre-selection would sweep twenty-nine thousand rows to learn that it can see
-    none of them — half a second a test, over dozens of tests. An empty store is
-    the same answer for none of the cost, and it exercises the branch that has to
-    hold anyway: **a location with no descriptor is admitted, never dropped.** The
-    pre-selection's own tests hand in a store of their own.
-    """
-    monkeypatch.setattr(embeddings, "read", lambda *_args, **_rest: [])
+pytestmark = pytest.mark.usefixtures("no_neutral_store")
 
 
 def candidate(

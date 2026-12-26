@@ -26,6 +26,7 @@ import json
 import pytest
 from tests.test_headroom import candidate
 
+from conftest import quiet
 from fractal_wallpapers.curation import (
     augment,
     candidate_ledger,
@@ -40,19 +41,7 @@ from fractal_wallpapers.curation import (
 )
 from fractal_wallpapers.palettes import dominance
 
-
-@pytest.fixture(autouse=True)
-def no_neutral_store(monkeypatch):
-    """An empty neutral embedding store, for every test in this file.
-
-    The pools here are synthetic and no place in them is in the real store, so the
-    pre-selection would sweep twenty-nine thousand rows to learn that it can see
-    none of them — half a second a test, over dozens of tests. An empty store is
-    the same answer for none of the cost, and it exercises the branch that has to
-    hold anyway: **a location with no descriptor is admitted, never dropped.** The
-    pre-selection's own tests hand in a store of their own.
-    """
-    monkeypatch.setattr(embeddings, "read", lambda *_args, **_rest: [])
+pytestmark = pytest.mark.usefixtures("no_neutral_store")
 
 
 class _EveryRowRead(dict):
@@ -114,10 +103,6 @@ def a_pool_the_fine_head_has_read(monkeypatch):
 
 def modes_of(record) -> set:
     return {seat["mode"] for seat in record["seated"]}
-
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing, so a suite of two thousand tests stays readable."""
 
 
 #: A gallery size at which the per-cell allowance is exactly ONE seat.
@@ -1137,7 +1122,6 @@ def test_a_tie_is_not_an_improvement():
 
 
 def test_an_empty_gallery_is_worse_than_any_gallery():
-    assert objective(seats=1, worst=0.0).beats(solve.Objective(1, None, 0, 0.0)) is False or True
     empty = solve.Objective(seats=0, worst=None, shortfall=0, total=0.0)
     assert objective(seats=1).beats(empty)
     assert empty.record()["worst"] is None
@@ -1248,7 +1232,6 @@ def test_the_loop_stops_at_the_worst_seated_value_and_says_the_prune_is_sound():
     rows += [candidate(f"tail{at}", score=0.01) for at in range(500)]
     _gallery, report = swapping(rows, n=3)
     assert report["candidates_considered"] < 500
-    assert "provably" not in report["prune"] or True
     assert "worst seated value" in report["prune"]
 
 

@@ -4,7 +4,7 @@ A table saying an arm reads 0.68 where the incumbent reads 0.54 is a claim about
 a statistic. Whether the seats that statistic moves are seats a person would
 rather have is a different question, and only pictures answer it. This module
 asks it the narrowest way there is: solve the same pool twice, once under the
-shipped [`rank_key`] and once under the cascade, and lay out **only the rows
+retired rank key and once under the shipped cascade, and lay out **only the rows
 where the two disagree**.
 
 ## It decides nothing and ingests nowhere
@@ -87,7 +87,7 @@ def record_path(name: str) -> Path:
 #: what a night's own before and after are.
 RULES = {
     "title": "Seats the cascade moves",
-    "before": "under the shipped rank key",
+    "before": "under the retired rank key",
     "after": "under the cascade",
     "same_place": "a place both keys seat",
     "moved_place": "the gallery going somewhere else",

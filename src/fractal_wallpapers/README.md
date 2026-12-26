@@ -117,8 +117,8 @@ Reader pages (`artifacts/judges/`, `candidate_page/`, `trace/<stamp>/`,
 ## Continuing on a fresh box: `storage export` and `storage import`
 
 [`portable.ROSTER`](portable.py) is what a fresh clone needs to **continue every stage**
-(the Durables, every walk ledger, each leg's `sequence.jsonl` and `depth.json`, the kept
-records' text, pool scores, the colour census, label sheets' text, the `labels/` inbox, the
+(the Durables, every walk ledger, each leg's `sequence.jsonl` and `depth.json`, an unpublished
+kept record's text, pool scores, the colour census, label sheets' text, the `labels/` inbox, the
 gallery-grade arm's three `best.pt`; ~4 GiB). Its manifest is `portable.json`.
 
 **An export is Matt's backup, taken only at his direction**; the local instance is deleted

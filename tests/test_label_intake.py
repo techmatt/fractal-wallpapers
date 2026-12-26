@@ -34,14 +34,6 @@ def head_store(tmp_path, monkeypatch):
     return directory
 
 
-@pytest.fixture
-def drop(tmp_path, monkeypatch):
-    """An empty export drop, addressed the way the rig addresses it."""
-    directory = tmp_path / "labels"
-    monkeypatch.setattr(store, "export_dir", lambda: directory)
-    return directory
-
-
 def a_join(**changes) -> dict:
     join = {
         "family": {"kind": "julia", "degree": 2, "c": ["-0.4", "0.6"]},

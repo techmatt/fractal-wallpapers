@@ -13,6 +13,7 @@ import json
 
 import pytest
 
+from conftest import quiet
 from fractal_wallpapers.curation import pins, tentative
 
 
@@ -49,10 +50,6 @@ def row(
 
 def link(query: str) -> str:
     return "http://localhost:8000/explorer/?v=3&" + query
-
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing."""
 
 
 # --------------------------------------------------------------------------- #

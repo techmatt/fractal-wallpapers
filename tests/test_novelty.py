@@ -8,11 +8,10 @@ membership test that calls ground three runs already worked "novel".
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from conftest import needs_engine
+from fractal_wallpapers import jsonl
 from fractal_wallpapers.discovery import ledger as ledger_module
 from fractal_wallpapers.discovery.walk import lineage_distribution
 from fractal_wallpapers.supply import currency as money
@@ -30,13 +29,6 @@ OTHER_JULIA = {"kind": "julia", "degree": 2, "c": ["-0.4", "0.61"]}
 
 def frame(re: str = "0", im: str = "0", width: str = "0.01") -> dict:
     return {"center_re": re, "center_im": im, "width": width}
-
-
-def write_ledger(path, rows) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as handle:
-        for row in rows:
-            handle.write(json.dumps(row) + "\n")
 
 
 def root_row(root_id: int, family: dict, viewport: dict) -> dict:
@@ -158,7 +150,7 @@ def _walk(tmp_path):
 
 def test_a_root_any_run_has_ever_booked_from_is_not_a_member(tmp_path) -> None:
     """Membership is cross-run, so this run's own quiet says nothing."""
-    write_ledger(
+    jsonl.write(
         tmp_path / "earlier" / "walk.jsonl",
         [
             root_row(1, MANDELBROT, frame("0.30", "0.02", "0.01")),
@@ -181,7 +173,7 @@ def test_a_root_any_run_has_ever_booked_from_is_not_a_member(tmp_path) -> None:
 def test_membership_is_a_neighbourhood_and_the_parameter_is_part_of_it(tmp_path) -> None:
     """A `c` no run has walked is a lineage no run has walked, whatever the frame
     says — and inside one parameter the tolerance is the visit's own width."""
-    write_ledger(
+    jsonl.write(
         tmp_path / "earlier" / "walk.jsonl",
         [
             root_row(1, JULIA, frame("0", "0", "4")),

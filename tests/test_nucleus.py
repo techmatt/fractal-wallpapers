@@ -22,13 +22,7 @@ import pytest
 
 from fractal_wallpapers.discovery import nucleus as nuc
 
-
-@pytest.fixture(autouse=True)
-def working_precision():
-    previous = mp.mp.dps
-    nuc.set_precision()
-    yield
-    mp.mp.dps = previous
+pytestmark = pytest.mark.usefixtures("working_precision")
 
 
 def newton_without_the_abort(c0, period, *, degree=2, max_steps=nuc.NEWTON_STEPS, margin=6):

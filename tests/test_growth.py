@@ -23,17 +23,15 @@ from tests.test_solve import (
     a_pool_the_fine_head_has_read,  # noqa: F401 — autouse here too
 )
 
-from fractal_wallpapers.curation import embeddings, growth, growth_plot, rules, solve
+from conftest import quiet
+from fractal_wallpapers.curation import growth, growth_plot, rules, solve
+
+pytestmark = pytest.mark.usefixtures("no_neutral_store")
+
 
 # --------------------------------------------------------------------------- #
 # The fixtures the gallery leg needs to run at all.
 # --------------------------------------------------------------------------- #
-
-
-@pytest.fixture(autouse=True)
-def no_neutral_store(monkeypatch):
-    """An empty neutral embedding store — [`test_solve`]'s fixture, same reason."""
-    monkeypatch.setattr(embeddings, "read", lambda *_args, **_rest: [])
 
 
 @pytest.fixture(autouse=True)
@@ -46,10 +44,6 @@ def every_candidate_has_a_picture(monkeypatch):
     nothing.
     """
     monkeypatch.setattr(rules, "clouds_for", lambda candidates, **_rest: EveryPicture(candidates))
-
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing."""
 
 
 def ledger_row(key, *, location=None, leg="legA", seconds=0.5) -> dict:

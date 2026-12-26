@@ -58,14 +58,11 @@ from pathlib import Path
 import pytest
 from tests.test_candidate_ledger import decision, isolated  # noqa: F401  (a fixture)
 
+from conftest import quiet
 from fractal_wallpapers.curation import candidate_ledger, recipes, retention
 from fractal_wallpapers.labeling import finished, gallery_grade, store
 from fractal_wallpapers.labeling import registry as registry_module
 from fractal_wallpapers.paths import Tiers, rehome
-
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing."""
 
 
 @pytest.fixture

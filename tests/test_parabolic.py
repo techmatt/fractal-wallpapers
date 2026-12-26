@@ -26,19 +26,14 @@ import pytest
 from fractal_wallpapers.discovery import nucleus as nuc
 from fractal_wallpapers.discovery import parabolic as par
 
+pytestmark = pytest.mark.usefixtures("working_precision")
+
+
 #: The period-3 window's nucleus — the "airplane" — to more digits than `f64`.
 AIRPLANE = "-1.754877666246692760049508896358532800"
 
 #: The period-4 satellite on the real axis, hanging off the period-2 disc.
 SATELLITE_4 = "-1.310702641336832841153042900750000000"
-
-
-@pytest.fixture(autouse=True)
-def working_precision():
-    previous = mp.mp.dps
-    par.set_precision()
-    yield
-    mp.mp.dps = previous
 
 
 @pytest.mark.parametrize(

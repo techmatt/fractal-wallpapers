@@ -24,20 +24,10 @@ from __future__ import annotations
 import pytest
 from tests.test_headroom import candidate
 
+from conftest import quiet
 from fractal_wallpapers.curation import distinct, solve
 
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing."""
-
-
-@pytest.fixture(autouse=True)
-def no_neutral_store(monkeypatch):
-    """No place here is in the real embedding store, and sweeping it to learn that
-    is half a second a test. See `test_solve.py`'s fixture of the same name."""
-    from fractal_wallpapers.curation import embeddings
-
-    monkeypatch.setattr(embeddings, "read", lambda *_args, **_rest: [])
+pytestmark = pytest.mark.usefixtures("no_neutral_store")
 
 
 def column(rows: dict, monkeypatch) -> None:

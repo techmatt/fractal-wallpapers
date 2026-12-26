@@ -21,6 +21,7 @@ import numpy
 import pytest
 from tests.test_headroom import candidate
 
+from conftest import quiet
 from fractal_wallpapers.curation import ceiling, distinct
 
 
@@ -142,10 +143,6 @@ def store_of(angles: dict) -> list:
         {"key": key, "vector": embeddings.pack([math.cos(angle), math.sin(angle)])}
         for key, angle in angles.items()
     ]
-
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing."""
 
 
 # cos(0.1) is 0.995, so a pair an angle of 0.1 apart sits at 0.005 — inside the

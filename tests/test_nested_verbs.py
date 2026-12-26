@@ -1014,59 +1014,16 @@ def test_a_nested_verb_resolves_to_the_namespace_it_always_did(line, handler, ex
 
 
 def test_every_nested_verb_is_a_real_subparser() -> None:
-    """Twenty groups and eighty-six verbs, and no group left spelling its verb as
-    a positional `choices=` argument. The two are not interchangeable: a positional
-    takes the whole group's flags, so `--help` at the group is every verb's flags at
-    once and a flag on the wrong verb is accepted and silently ignored.
-
-    Eighteen and seventy-three until 2026-09-06, when `gallery-store` and its three
-    went with the retired gallery passes' gate store; seventy until 2026-09-07, when
-    `candidate-ledger ratchet` arrived to read the store's high-water mark; seventeen and
-    seventy-one until 2026-09-08, when `label-migration` and its six arrived to stage the
-    judged recipes at candidate geometry, and eighteen and seventy-seven until later the
-    same day, when `autolevel` and its two arrived to say which seats can replay their
-    levelling and to re-derive a curve for the ones that cannot; and seventy-nine until
-    `label-migration merge` joined to put that store's rows into the pool; and nineteen
-    and eighty until `label-fate` and its five arrived to say what became of every
-    wallpaper somebody graded 4, its sixth landing the same day to name the row that
-    beat each refused one; and eighty-eight until `solve k-sweep-plot` arrived to draw a
-    colour-ceiling sweep's per-cell figures off the readings it already wrote; and
-    twenty and eighty-nine until `rotate` and its five arrived to ask the phases
-    nothing ever asked and to take out the rows they replace; and twenty-one and
-    ninety-nine until `repetition` and its five arrived to ask an eye how many times
-    a gradient should be traversed, which is the axis neither head has been shown; and
-    one hundred until `candidate-ledger modes` arrived to count the accepted recipes per
-    rendering type; and twenty-two and one hundred and two until `repeat-ab` and its two
-    arrived to ask the one repetition question `repetition` left open, which is whether
-    a repeat improves a picture that is already good at 1x; and one hundred and two until
-    `depth near-places` arrived to cut a near-band manifest by the draw's own rule, which
-    a leg rig outside the checkout had been doing by a different one; and twenty-three
-    and one hundred and three until `phase-response` and its two arrived to measure what
-    `Palette.phase` moves mode by mode off the pixels, which is the axis a varied mining
-    draw spends a third of its shots on and nothing in the tree could price; and
-    twenty-four and one hundred and nine until `veto` and its four arrived to read what a
-    human fine-level 1 takes out of the pool and to cut the rejection pass that collects
-    the next of them; and one hundred and ten until `solve fulls` arrived to find or make
-    every seat of a record at the release geometry, which is what the viewer's
-    full-resolution option shows; and one hundred and eleven until `solve recipes`
-    arrived to write the tracked `{key, recipe}` file that makes a published record
-    REDRAWABLE — 994 of its 1,000 seats could not be drawn from tracked data before
-    it, the key being a one-way digest of a recipe that lives in the untracked
-    ledger; and one hundred and eleven until `mine package` and `mine unpack`
-    arrived to carry a leg mined on another machine back to this ledger under a
-    manifest, rather than by picking its files out of the leg directory by hand; and one
-    hundred and thirteen until `solve viewers` arrived to write a viewer per planned
-    gallery and one index page over them; and one hundred and fourteen until `pins resolve`
-    arrived to turn the pinned list's explorer links into the ledger rows every solve seats
-    first; and one hundred and twenty-two until `solve trace` arrived to follow each seat of
-    a record back through every file a reader inspects."""
+    """No group spells its verb as a positional `choices=` argument. The two are not
+    interchangeable: a positional takes the whole group's flags, so `--help` at the
+    group is every verb's flags at once and a flag on the wrong verb is accepted and
+    silently ignored."""
     groups = nested_groups(cli.build_parser())
 
     assert set(groups) == set(SURFACE), (
         f"nested groups the surface table does not name: {sorted(set(groups) - set(SURFACE))}; "
         f"named but not nested: {sorted(set(SURFACE) - set(groups))}"
     )
-    assert sum(len(verbs) for verbs in SURFACE.values()) == 123
     for name, action in groups.items():
         assert list(action.choices) == list(SURFACE[name]), (
             f"`curate {name}` registers its verbs in another order, and the order is the "

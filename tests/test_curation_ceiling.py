@@ -12,9 +12,8 @@ only caller. Twenty blocks went with them — the `Eyes` lens, the `offer` and
 `seat_them` drivers, and every claim whose subject was the walk rather than the
 allowance: the group cap's exemption, the twin test, the mandate-and-preference
 urgency ladder, the least-violating fallback, the replay, and the pass record.
-The rules they pinned are not unguarded: the group cap, the twin test and the
-mode floor are `curation.seating`'s now and `tests/test_seating.py` pins them
-where they live.
+The group cap, the twin test and the mode floor are `curation.rules`' and
+`curation.solve`'s now, pinned in `tests/test_rules.py` and `tests/test_solve.py`.
 
 The last section pins the **literals**. Everything above it is arithmetic in
 terms of the constants and would pass unchanged if one of them moved, and these
@@ -31,6 +30,7 @@ import numpy
 import pytest
 from tests.test_solve import a_pool_the_fine_head_has_read  # noqa: F401 — autouse here too
 
+from conftest import quiet
 from fractal_wallpapers.curation import ceiling
 from fractal_wallpapers.palettes import dominance, groups, pixel_clouds
 
@@ -421,10 +421,6 @@ def test_the_themed_cap_is_not_a_rule_a_caller_may_name():
     assert ceiling.THEMED not in ceiling.GROUP_CAP_RULES
     with pytest.raises(ValueError, match="group cap rule"):
         ceiling.group_cap(150, ceiling.THEMED)
-
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing — the solve leg is chatty and this file is not."""
 
 
 # --------------------------------------------------------------------------- #

@@ -19,6 +19,7 @@ import json
 
 import pytest
 from PIL import Image
+from tests.test_label_sheet import stub
 
 from fractal_wallpapers.labeling import finished, intake, pins, sheets, store
 from fractal_wallpapers.labeling import finished_import as finished_import_module
@@ -29,13 +30,6 @@ from fractal_wallpapers.supply import census
 from fractal_wallpapers.supply.partitions import ALL_PARTITIONS
 
 SEED = 11
-
-
-def stub(row, canonical, vivid, resolution, supersample):
-    del row, resolution, supersample
-    for path in (canonical, vivid):
-        path.write_bytes(b"")
-    return {"maxiter": 500}
 
 
 def units(count: int, spacing: float = 10.0) -> list[dict]:

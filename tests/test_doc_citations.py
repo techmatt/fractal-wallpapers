@@ -1,4 +1,4 @@
-"""Guard: a citation of a doc's heading names a heading that doc has.
+"""Guard: a citation of a doc's heading, or of a test file, names one that exists.
 
 `CLAUDE.md`'s naming rule says to cite a heading and a file, never a line number,
 and the form the tree uses is `` `<doc>.md`'s *Heading* ``. A heading renamed or
@@ -13,6 +13,9 @@ suffix. What it does not see: the link form (`` [`x.md`](...)'s *Heading* ``), a
 citation of a bold phrase rather than a heading, and citations into `.py`
 docstrings. A doc is found by its path from the citing file's directory, then from
 the repository root, then as the unique tracked doc whose path ends with it.
+
+A backticked `tests/<name>.py`, with or without a `::<test>` after it, has to be a
+tracked file. Only the path is checked, never the test's name.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[1]
 
 CITE = re.compile(r"`([\w./-]+\.md)`(?:'s|’s)\s+\*([^*]+?)\*", re.S)
+TEST_FILE = re.compile(r"`(tests/[\w/-]+\.py)(?:::[^`\s]+)?`")
 HEADING = re.compile(r"^#{1,6}\s+(.*)$", re.M)
 
 #: How many citations resolved when this guard was written (127, with none
@@ -103,3 +107,20 @@ def test_every_heading_citation_names_a_heading_its_doc_has():
         f"  {citing}: *{words}*" for citing, words in sorted(dangling)
     )
     assert resolved >= RESOLVED_FLOOR, f"only {resolved} citations resolved"
+
+
+def test_every_cited_test_file_is_tracked():
+    files = _tracked()
+    known = set(files)
+    cited = {
+        (citing, match.group(1))
+        for citing in files
+        for match in TEST_FILE.finditer(
+            (ROOT / citing).read_text(encoding="utf-8", errors="replace")
+        )
+    }
+    assert cited, "no test file is cited anywhere, so the pattern has stopped matching"
+    dangling = sorted((citing, path) for citing, path in cited if path not in known)
+    assert not dangling, "citations of a test file that is not tracked:\n" + "\n".join(
+        f"  {citing}: {path}" for citing, path in dangling
+    )

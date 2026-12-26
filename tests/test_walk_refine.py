@@ -26,8 +26,6 @@ from fractal_wallpapers.discovery.walk import Best, Limits, Policy, Walk
 from fractal_wallpapers.supply import ledgers
 from fractal_wallpapers.supply.location import key_of_row
 
-NODE = None  # resolved lazily by the fixtures that need a regime
-
 
 @dataclass
 class Reading:

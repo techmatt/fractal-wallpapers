@@ -13,11 +13,8 @@ from __future__ import annotations
 import pytest
 from tests.test_headroom import candidate
 
+from conftest import quiet
 from fractal_wallpapers.curation import ceiling, solve, view
-
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing."""
 
 
 def rule_of(n: int) -> ceiling.Rule:

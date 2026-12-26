@@ -32,13 +32,10 @@ import json
 
 import pytest
 
+from conftest import quiet
 from fractal_wallpapers.cli import curate_commands
 from fractal_wallpapers.curation import distinct, label_fate, release, solve, tentative
 from fractal_wallpapers.labeling.sheets import LABEL_RESOLUTION, LABEL_SUPERSAMPLE
-
-
-def quiet(*_args, **_rest) -> None:
-    """A `log` that says nothing."""
 
 
 def population_row(**over) -> dict:

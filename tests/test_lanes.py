@@ -6,10 +6,9 @@ other half, which is a module that never got collected at all.
 
 A module-level `pytest.importorskip` is not a skip of that module's tests — it
 stops the module being imported, so its tests are missing from the collected
-total rather than counted and skipped. Thirteen modules here gate that way on
-`torch` or `PIL`. On an interpreter without them the lane is 65 fast tests short
-and says nothing, and a reading taken there goes into the log looking like every
-other reading.
+total rather than counted and skipped. Some modules here gate that way on `torch`
+or `timm`. On an interpreter without them the lane is short and says nothing, and
+a reading taken there goes into the log looking like every other reading.
 
 The third thing this file owns, since 2026-09-15, is **the extras themselves**,
 because the two ways a lane meets one are different faults. A module-level import
@@ -228,11 +227,11 @@ def test_a_module_level_import_of_a_missing_extra_is_guarded() -> None:
     four seconds without executing a single test, and the badge said "failing"
     while the tree was green on the machine it was written on.
 
-    `pytest.importorskip` at module level is the fix and thirteen modules already
-    use it. This is what stops the fourteenth being a remembered step: the list
-    of what must be guarded is `cli.EXTRA_FOR` less whatever `dev` installs, so
-    moving a distribution into `dev` — which is what closed the `PIL` case — takes
-    it off this guard by itself, with nothing here to edit.
+    `pytest.importorskip` at module level is the fix, and this is what stops the
+    next module being a remembered step: the list of what must be guarded is
+    `cli.EXTRA_FOR` less whatever `dev` installs, so moving a distribution into
+    `dev` — which is what closed the `PIL` case — takes it off this guard by
+    itself, with nothing here to edit.
     """
     guarded_wanted = _must_be_guarded()
     assert guarded_wanted, "nothing is outside `dev`, so this guard is asserting nothing"

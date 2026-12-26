@@ -11,13 +11,12 @@ that holds no numbers.
 
 from __future__ import annotations
 
-import ast
 import json
 from pathlib import Path
 
 import pytest
 
-from conftest import tracked_sources
+from conftest import addresses_the_records, tracked_sources
 from fractal_wallpapers.labeling import attributes, intake, sheets
 from fractal_wallpapers.labeling import registry as registry_module
 
@@ -262,31 +261,6 @@ def test_the_page_reads_the_manifest_for_its_buttons() -> None:
 # --------------------------------------------------------------------------- #
 # The choke point.
 # --------------------------------------------------------------------------- #
-def addresses_the_records(source: str, segment: str) -> bool:
-    """Whether this source builds a path through an attribute store's own name.
-
-    The same reading `tests/test_label_store.py` takes of `data/labels`: path
-    building off the syntax tree, never the word. Prose about the spiral store in
-    a docstring is not a second reader of it, and neither is a report key.
-    """
-
-    def joined(node) -> bool:
-        return isinstance(node, ast.Constant) and node.value == segment
-
-    for node in ast.walk(ast.parse(source)):
-        if (
-            isinstance(node, ast.BinOp)
-            and isinstance(node.op, ast.Div)
-            and (joined(node.left) or joined(node.right))
-        ):
-            return True
-        if isinstance(node, ast.Call):
-            for argument in node.args:
-                if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
-                    spelled = argument.value.replace("\\", "/")
-                    if f"/{segment}/" in spelled or spelled.endswith(f"/{segment}"):
-                        return True
-    return False
 
 
 @pytest.mark.slow

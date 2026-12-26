@@ -13,11 +13,8 @@ import json
 
 from tests.test_headroom import candidate
 
+from conftest import quiet
 from fractal_wallpapers.curation import pool_draw, solve
-
-
-def quiet(*_args, **_rest) -> None:
-    return None
 
 
 def staged(monkeypatch, coverage: dict | None, *, count: int = 6):

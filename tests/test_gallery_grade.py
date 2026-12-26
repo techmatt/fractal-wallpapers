@@ -10,13 +10,12 @@ rows carry no `score`, and no batch of it can ever be an evaluation instrument.
 
 from __future__ import annotations
 
-import ast
 import json
 from pathlib import Path
 
 import pytest
 
-from conftest import tracked_sources
+from conftest import addresses_the_records, tracked_sources
 from fractal_wallpapers.labeling import finished, gallery_grade, intake, sheets
 from fractal_wallpapers.labeling import registry as registry_module
 
@@ -580,31 +579,6 @@ def test_a_drop_ingests_end_to_end_and_the_store_reads_it_back(tmp_path, monkeyp
 # --------------------------------------------------------------------------- #
 # The choke point.
 # --------------------------------------------------------------------------- #
-def addresses_the_records(source: str, segment: str) -> bool:
-    """Whether this source builds a path through the store's own name.
-
-    The reading `tests/test_attribute_store.py` takes, and for the same reason:
-    path building off the syntax tree, never the word, so prose about the store in
-    a docstring is not a second reader of it.
-    """
-
-    def joined(node) -> bool:
-        return isinstance(node, ast.Constant) and node.value == segment
-
-    for node in ast.walk(ast.parse(source)):
-        if (
-            isinstance(node, ast.BinOp)
-            and isinstance(node.op, ast.Div)
-            and (joined(node.left) or joined(node.right))
-        ):
-            return True
-        if isinstance(node, ast.Call):
-            for argument in node.args:
-                if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
-                    spelled = argument.value.replace("\\", "/")
-                    if f"/{segment}/" in spelled or spelled.endswith(f"/{segment}"):
-                        return True
-    return False
 
 
 @pytest.mark.slow

@@ -20,18 +20,11 @@ from pathlib import Path
 
 import pytest
 
-from fractal_wallpapers.labeling import finished, intake, server, sheets, store
+from fractal_wallpapers.labeling import finished, intake, server, sheets
 from fractal_wallpapers.paths import repo_root
 
 PAGE = Path(server.PAGE).read_text(encoding="utf-8")
 CONTROL = Path(server.CONTROL).read_text(encoding="utf-8")
-
-
-@pytest.fixture
-def drop(tmp_path, monkeypatch):
-    directory = tmp_path / "labels"
-    monkeypatch.setattr(store, "export_dir", lambda: directory)
-    return directory
 
 
 #: How often a serving thread looks for the stop it has been sent. The default is
