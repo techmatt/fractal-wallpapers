@@ -15,9 +15,8 @@ for its name; what no record can redraw, or nobody here made, is Matt's to decid
 | `votes/` | the website's vote store, `events.jsonl` | `fractal-website`'s `builder/votes.py` | no: votes cannot be redrawn |
 | `preserve/` | durable notes, listed in its `INDEX.md` | both repositories' docs | only on Matt's ruling |
 | `prose/`, `review/` | the article's text and review pages | `fractal-website`'s docs and `builder/prose.py` | no |
-| `reports/`, `prompts/` | copies of item reports and older prompts | people | Matt's call |
-| `palettes/` | the first palette generator's files | nothing here | Matt's call |
-| `unused-refs/` | `style refs --unused --sheet`'s output | people | yes, while the triage choices it read exist |
+| `reports/` | copies of item reports up to 180; conductor keeps the originals in `fractals-control/reports/` | nothing | Matt approved clearing it (2026-12-26); it waits until no memory note asks for the copy. Don't add to it |
+| `prompts/`, `palettes/`, `unused-refs/` | older prompts, the first palette generator's files, `style refs --unused --sheet`'s output | nothing | cleared on 2026-12-26, with two stray `0001-*.patch` files |
 
 The finals folders hold records without pictures: Matt moved the pictures to their own
 collection in December 2026. A record redraws its picture; a missing PNG is not a fault.

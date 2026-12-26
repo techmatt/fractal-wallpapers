@@ -107,9 +107,9 @@ Matt's rulings for drawing a mode in a target picture's colours (`style fit`;
   15,000 bytes for the style docs alone.
 - `CLAUDE.md` cleanup picks standing (2026-11-04): the build-era section stays until
   publication, and the lane rules stay in `CLAUDE.md`.
-- The memory note `final-statement-ends-with-report-filename` (Matt, 2026-11-19; 059's
-  audit): keep the drive copy of the report, drop its last-line rule (conductor's "Report
-  written to <path>" stands).
+- **No copy of an item's report goes to Drive** (Matt, 2026-12-26; replaces 059's audit
+  ruling of 2026-11-19 to keep one): conductor keeps the original, and its "Report written
+  to <path>" last line stands. A memory note that still asks for the copy is out of date.
 
 ## The website and zoom videos
 
