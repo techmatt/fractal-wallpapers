@@ -42,8 +42,8 @@ of median lightness). The saved picture is the keep; a redraw says so ([`REDRAWN
 at the keep's location and public palette (a draft `.json` named as the keep's stack, or
 it is refused), `style picker`, a choices file keeping it (`{name, rows: [{id, keys,
 notes}]}`), `style keep` (`--manifest <picker>/manifest.json` when the choices name
-none); then point the catalog's `show` at the new id and rebuild `style bundle` and
-`style gallery`. **When only the engine's bits moved** (the record unchanged, as 116's
+none); then point the catalog's `show` at the new id and rebuild `style bundle`.
+**When only the engine's bits moved** (the record unchanged, as 116's
 libm view turn moved flame-veil keeps), redraw in place instead: back up the saved
 picture, then `engine.render_report(spec_for(entry, record["stacks"], folder /
 entry["image"]))`; the id, record and catalog stay as they are.

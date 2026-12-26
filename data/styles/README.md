@@ -11,7 +11,7 @@ fractal-wallpapers style tones <name> <pictures…> [--reference <entry|image>] 
 fractal-wallpapers style picker <plan.json>  # a picker (step 6)
 fractal-wallpapers style keep <name> <picker>.choices.json  # save a picker's keeps
 fractal-wallpapers style refs [--unused <triage>.choices.json [--sheet <dir>]]  # references named; triage `yes` rows no row names
-fractal-wallpapers style gallery | bundle  # custom-modes/; the page's modes
+fractal-wallpapers style bundle  # the website's modes (custom-modes.json)
 fractal-wallpapers style wasm-parity [names…] | wasm-speed  # vs native: what is owed is style-wasm/README.md's table; frame time
 fractal-wallpapers style cost <name…> [--seat <seat>]  # explorer cost, against the 5-minute bar (CHECKS.md)
 fractal-wallpapers style sweep --out <dir> [names…]  # the checker (CHECKS.md)
@@ -92,7 +92,7 @@ zoomed in, and its structure reads as the fractal's own (`docs/rulings.md`). Bac
    density**: accumulated density (a flame's veils) needs several `view`s or a new
    primitive, and round one says so. Drafts may use atlas points
    (`artifacts/atlas/<plane>/dots.json`), a picker only by step 4's exception. **First
-   ask whether an existing mode's stack fits** (the gallery's cards); a plain escape-time
+   ask whether an existing mode's stack fits** (the website shows each); a plain escape-time
    reference always does (`smooth_bands`, `teal_filaments`, `lit_petals`). If one fits,
    the result is **a palette entry, not a style**: author the map (step 3), admit it with
    `palettes add <map.json> --mode <mode>`, tune its values on `style render <mode>
@@ -186,7 +186,7 @@ zoomed in, and its structure reads as the fractal's own (`docs/rulings.md`). Bac
     `rank` (last in `okay` till a level round), `variant`, `show`, `public`, and
     `references` naming its reference (an entry's round adds its file there and to the
     entry's `reference`, kept or not); then `style palettes <name> --sync` to lay its keeps' maps
-    in (each entry Matt's score) and `style gallery`. A `drop` row keeps its default
+    in (each entry Matt's score). A `drop` row keeps its default
     entry: only discarded and round-one rows have `"palettes": []`. A new style whose stack is an
     existing mode's is merged into it.
 

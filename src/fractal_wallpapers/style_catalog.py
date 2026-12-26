@@ -1,4 +1,4 @@
-"""The custom-mode catalog: one row per style, and the page Matt marks them on.
+"""The custom-mode catalog: one row per style.
 
 `data/styles/catalog.json` (tracked) is the single record of where each style stands
 as a custom mode for the explorer's dropdown:
@@ -16,7 +16,7 @@ as a custom mode for the explorer's dropdown:
                 "public": {"name": "<public name>", "palette": "<matched colormap>",
                            "knobs": ["<knob name in the style file's public block>", ...]},
                 "what": "<one line>", "kept": "<what was kept, in words>",
-                "note": "<the card's footnote>",
+                "note": "<anything more to know>",
                 "palettes": [{"colormap": "<map>", "values": {...}, "keeps": [...],
                               "score": 1-5}, ...],
                 "aliases": ["<a style name merged into this mode>", ...],
@@ -68,38 +68,27 @@ levels build|serve|read`, then `style levels land` writes them here). Every publ
 carries three to five public knobs (`KNOBS`), and may show an **example** in place of a
 keep: a round-one draft's location and map (its picture under `artifacts/pickers/`), a
 place the mode opens at and draws.
-
-`style gallery` rebuilds `fractal-drive-sync/custom-modes/`: `index.html` and the
-downscaled pictures in `img/` (each style's reference and the keeps the row shows,
-read from `fractal-drive-sync/style-refs/` and `style-keeps/<style>/`), the Publish /
-Maybe / Drop toggles starting from each row's status.
 """
 
 from __future__ import annotations
 
-import hashlib
-import html
 import json
-import os
 from pathlib import Path
 from typing import Any
 
-from fractal_wallpapers.paths import drive_sync
 from fractal_wallpapers.style_levels import LEVELS
 
 #: The one schema the catalog carries today.
 SCHEMA = 1
 
-#: A row's status: shown with a toggle (`publish`, `drop`), or listed as discarded.
+#: A row's status: on the site (`publish`), kept off it (`drop`), or discarded.
 STATUSES = ("publish", "drop", "discarded")
 
 #: How many public knobs a published mode carries (Matt's ruling: every mode shows
 #: whatever knobs an artist would plausibly want; `data/styles/README.md`'s *Public knobs*).
 KNOBS = (3, 5)
 
-#: The page's picture sizes: a keep and a reference, at most this wide.
-KEEP_WIDTH = 960
-REFERENCE_WIDTH = 1280
+#: The JPEG quality of a picker page's thumbnails ([`shrink`]).
 JPEG_QUALITY = 85
 
 
@@ -112,11 +101,6 @@ def catalog_path() -> Path:
     from fractal_wallpapers import styles
 
     return styles.styles_dir() / styles.CATALOG_FILE
-
-
-def gallery_folder() -> Path:
-    """Where the page goes: beside the reference pictures, never git."""
-    return drive_sync() / "custom-modes"
 
 
 def load(path: Path | None = None) -> dict[str, Any]:
@@ -192,7 +176,7 @@ def check(catalog: dict[str, Any]) -> list[str]:
         if row.get("reference") != document["reference"]["image"]:
             problems.append(f"{name}: reference {row.get('reference')} is not the style's")
         problems += [f"{name}: {problem}" for problem in check_references(row)]
-        # No status is a mode Matt has not ruled on yet: its toggles start unmarked.
+        # No status is a mode Matt has not ruled on yet.
         if "status" in row and row["status"] not in STATUSES:
             problems.append(f"{name}: status {row.get('status')} is not one of {STATUSES}")
         # Neither score nor status is a round-one row: catalogued, not yet scored.
@@ -530,13 +514,12 @@ def check_example(shown: dict[str, Any], maps: Any) -> list[str]:
 
 
 def shown_of(row: dict[str, Any]) -> list[dict[str, Any]]:
-    """Each picture a row shows, as a page opens it: `{caption, location, colormap, stack,
-    picture}` (`keep` too for a keep), a keep's own render record or an example's draft.
+    """Each picture a row shows, as a page opens it: `{caption, location, colormap, stack}`
+    (`keep` too for a keep), a keep's own render record or an example's draft.
 
-    An example draws the mode's own stack; `picture` is its draft (a `Path`), or None.
+    An example draws the mode's own stack.
     """
     from fractal_wallpapers import style_keeps, styles
-    from fractal_wallpapers.paths import repo_root
 
     keeps = keeps_of(row["style"])
     stacks = style_keeps.read_record(row["style"])["stacks"]
@@ -553,19 +536,15 @@ def shown_of(row: dict[str, Any]) -> list[dict[str, Any]]:
                     # The stack the keep was drawn with, which an earlier round's keep may
                     # have drawn before the published stack settled.
                     "stack": stacks[render["stack"]],
-                    "picture": style_keeps.keeps_folder(row["style"])
-                    / keeps[shown["keep"]]["image"],
                 }
             )
         else:
-            picture = shown.get("picture")
             out.append(
                 {
                     "caption": shown["caption"],
                     "location": shown["location"],
                     "colormap": shown["colormap"],
                     "stack": styles.load(row["style"])["style"],
-                    "picture": repo_root() / picture if picture else None,
                 }
             )
     return out
@@ -695,8 +674,8 @@ def unused_sheets(rows: list[dict[str, str]], folder: Path) -> dict[str, Any]:
     return {"sheets": sheets, "list": listing, "drawn": len(drawn), "missing": len(missing)}
 
 
-#: Beside the page's pictures: which source and stamp each was shrunk from, so a rebuild
-#: redraws a picture only when its row now shows another keep or the keep was redrawn.
+#: Beside a picker page's thumbnails (`style_levels.py`, `style_wallpapers.py`): which
+#: source and stamp each was shrunk from, so a rebuild redraws only what changed.
 SOURCES_FILE = "sources.json"
 
 
@@ -717,306 +696,3 @@ def shrink(source: Path, target: Path, width: int, drawn: dict[str, str]) -> boo
             image = image.resize((width, round(image.height * width / image.width)), Image.LANCZOS)
         image.save(target, "JPEG", quality=JPEG_QUALITY, optimize=True)
     return True
-
-
-def stars(score: int | None) -> str:
-    """A score as five stars; a round-one row's, not yet given, says so."""
-    if score is None:
-        return "unscored"
-    return "★" * score + "☆" * (5 - score)
-
-
-def link(target: Path, folder: Path) -> str:
-    """`target` relative to the page, as a URL path; a `file://` URL when the page is on
-    another drive (Windows has no relative path across drives: `--out` there raised)."""
-    try:
-        relative = Path(os.path.relpath(target, folder)).as_posix()
-    except ValueError:
-        relative = Path(target).resolve().as_uri()
-    return html.escape(relative, quote=True)
-
-
-STYLE_SHEET = """\
-:root{--bg:#111316;--panel:#1a1d22;--ink:#e8e6e1;--mute:#9aa0a8;--line:#2c3138;--acc:#d9b26a;\
---pub:#3f8f5a;--may:#b08a2e;--drop:#8f3f3f}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);\
-font:15px/1.45 system-ui,Segoe UI,sans-serif}
-main{max-width:1600px;margin:0 auto;padding:20px 16px 60px}h1{font-size:24px;margin:0 0 4px}\
-.sub{color:var(--mute);margin:0 0 16px}
-.bar{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 0;\
-border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.bar button{background:var(--panel);color:var(--ink);border:1px solid var(--line);\
-padding:6px 12px;border-radius:6px;cursor:pointer}
-#tally{color:var(--mute)}.mode{background:var(--panel);border:1px solid var(--line);\
-border-radius:10px;padding:14px;margin:16px 0}
-.mode header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}h2{margin:0;\
-font-size:19px;font-family:ui-monospace,Consolas,monospace}
-.score{color:var(--acc);letter-spacing:2px}.meta{color:var(--mute);font-size:13px}\
-.pub{margin-left:auto;display:flex;gap:6px}
-.pub button{background:transparent;color:var(--mute);border:1px solid var(--line);\
-padding:4px 10px;border-radius:6px;cursor:pointer}
-.pub button.on[data-v=publish]{background:var(--pub);color:#fff;border-color:var(--pub)}\
-.pub button.on[data-v=maybe]{background:var(--may);color:#fff;border-color:var(--may)}\
-.pub button.on[data-v=drop]{background:var(--drop);color:#fff;border-color:var(--drop)}
-.what{margin:6px 0 10px}.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-figure{margin:0}figure img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:6px;\
-display:block;background:#000}
-figure.ref img{outline:2px solid var(--acc);outline-offset:-2px}figcaption{font-size:12px;\
-color:var(--mute);margin-top:4px;overflow-wrap:anywhere}
-.foot{font-size:12px;color:var(--mute);margin:10px 0 0}h3{margin:28px 0 8px}
-.public{font-size:13px;margin:8px 0 0}.public b{color:var(--acc)}
-.sets{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;font-size:12px;color:var(--mute)}\
-.sw{display:flex;flex-direction:column;gap:3px;width:150px}.sw i{display:block;height:16px;\
-border-radius:4px;border:1px solid var(--line)}.sw.trial{opacity:.5}
-.dis{display:flex;gap:12px;align-items:center;margin:8px 0;color:var(--mute)}\
-.dis img{width:200px;aspect-ratio:16/10;object-fit:cover;border-radius:6px;opacity:.75}
-ul{color:var(--mute)}textarea{width:100%;height:110px;background:var(--panel);color:var(--ink);\
-border:1px solid var(--line);border-radius:6px;font:12px ui-monospace,monospace;display:none;\
-margin-top:8px}
-@media(max-width:900px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}.pub{margin-left:0}}
-#lb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);display:none;\
-align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:24px;\
-cursor:zoom-out}
-#lb.on{display:flex}#lb img{max-width:96vw;max-height:88vh;object-fit:contain;\
-border-radius:6px;cursor:default;box-shadow:0 8px 40px #000}
-#lb .cap{color:#cfd3d8;font-size:13px;text-align:center;max-width:90vw}#lb .x{position:absolute;\
-top:12px;right:18px;color:#cfd3d8;font-size:28px;background:none;border:0;cursor:pointer}
-"""
-
-OVERLAY = (
-    '<div id="lb" role="dialog" aria-modal="true" aria-label="Expanded image">'
-    '<button class="x" aria-label="Close">×</button><img alt=""><div class="cap"></div></div>'
-)
-
-OVERLAY_SCRIPT = """\
-(()=>{const lb=document.getElementById('lb'),im=lb.querySelector('img'),\
-cap=lb.querySelector('.cap');
-function close(){lb.classList.remove('on');im.removeAttribute('src')}
-document.addEventListener('click',e=>{const a=e.target.closest('a.zoom');if(!a)return;\
-e.preventDefault();im.src=a.getAttribute('href');cap.textContent=a.dataset.cap||'';\
-lb.classList.add('on')});
-lb.addEventListener('click',e=>{if(e.target!==im)close()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&lb.classList.contains('on'))\
-close()})})();
-"""
-
-SCRIPT = """\
-const S=__STATUS__;const K='custom-modes-choices-__HASH__';let c={...S};
-try{const s=JSON.parse(localStorage.getItem(K)||'null');if(s)c=s}catch(e){}
-const ids=new Set([...document.querySelectorAll('.mode')].map(s=>s.dataset.id));
-for(const k in c)if(!ids.has(k))delete c[k];
-function save(){try{localStorage.setItem(K,JSON.stringify(c))}catch(e){}}
-function paint(){let n={publish:0,maybe:0,drop:0},t=0;document.querySelectorAll('.mode')\
-.forEach(s=>{t++;const v=c[s.dataset.id];if(v)n[v]++;s.querySelectorAll('.pub button')\
-.forEach(b=>b.classList.toggle('on',b.dataset.v===v))});
-document.getElementById('tally').textContent=`${t} modes · publish ${n.publish} · maybe \
-${n.maybe} · drop ${n.drop} · unmarked ${t-n.publish-n.maybe-n.drop}`}
-document.querySelectorAll('.pub button').forEach(b=>b.onclick=()=>{const id=b.closest('.mode')\
-.dataset.id;c[id]=c[id]===b.dataset.v?undefined:b.dataset.v;if(!c[id])delete c[id];save();\
-paint()});
-document.getElementById('copy').onclick=async()=>{const txt='custom-modes choices: '+\
-JSON.stringify(c);const o=document.getElementById('out');o.value=txt;o.style.display='block';\
-o.select();try{await navigator.clipboard.writeText(txt)}catch(e){}};
-paint();
-"""
-
-INTRO = (
-    "Each render mode beside the reference that guided it, your score, and up to three of "
-    "your keeps (click any image for full size; Esc closes it). Each toggle starts from the "
-    "catalog's status (data/styles/catalog.json); mark each one to publish to Mandelnaut's "
-    "custom-modes dropdown."
-)
-
-
-def zoom(full: str, small: str, caption: str) -> str:
-    """A thumbnail that opens `full` in the page's overlay, captioned mode and picture.
-
-    `full` is already a URL path (`link`); the href stays the full picture, so the page
-    still works with scripts off.
-    """
-    return (
-        f'<a class="zoom" href="{full}" data-cap="{html.escape(caption, quote=True)}">'
-        f'<img loading="lazy" src="{small}" alt=""></a>'
-    )
-
-
-def gradient(colormap: str) -> str:
-    """A library map as a CSS gradient, stop for stop (a sequential map unmirrored)."""
-    from fractal_wallpapers.paths import colormap_dir
-
-    path = colormap_dir() / f"{colormap}.json"
-    if not path.is_file():
-        return "#000"
-    stops = json.loads(path.read_text(encoding="utf-8"))["stops"]
-    parts = [f"rgb({r},{g},{b}) {100 * float(at):.1f}%" for at, (r, g, b) in stops]
-    return f"linear-gradient(90deg,{','.join(parts)})"
-
-
-def swatches(row: dict[str, Any]) -> str:
-    """The mode's palette set as swatches, the default first; an entry still in its first
-    round (no keeps yet) is dimmed."""
-    esc = html.escape
-    chips = []
-    for index, entry in enumerate(row.get("palettes", [])):
-        keeps = len(entry.get("keeps", []))
-        score = f" · {entry['score']}/5" if "score" in entry else ""
-        was = f" (was {entry['was']})" if entry.get("was") else ""
-        tip = f"{entry['colormap']}{was}{score} · {keeps} kept" + (
-            " · default" if not index else ""
-        )
-        style = f"background:{gradient(entry['colormap'])}"
-        chips.append(
-            f'<span class="sw{"" if keeps else " trial"}" title="{esc(tip, quote=True)}">'
-            f'<i style="{esc(style, quote=True)}"></i>{esc(entry["colormap"])}{esc(score)}</span>'
-        )
-    return f'\n <p class="sets">{"".join(chips)}</p>' if chips else ""
-
-
-def showcase_note(row: dict[str, Any]) -> str:
-    """Matt's showcase picker note for the card's footnote, escaped, or nothing."""
-    note = (row.get("showcase") or {}).get("note")
-    return f"<br>Showcase: {html.escape(note)}" if note else ""
-
-
-def level_title(row: dict[str, Any]) -> str:
-    """A published row's sub-group and place in it, as the site lists it: `Custom: Good #3`."""
-    from fractal_wallpapers.style_levels import TITLES
-
-    return f"{TITLES[row['level']]} #{row['rank']}" if row.get("level") else "Custom"
-
-
-def card(row: dict[str, Any], document: dict[str, Any], images: dict[str, str]) -> str:
-    """One mode's section: header and toggles, its line, the reference and keeps."""
-    name = row["style"]
-    esc = html.escape
-    meta = f"item {row['item']} · kept: {row['kept']}" if row.get("kept") else f"item {row['item']}"
-    if "showcase" in row:
-        held = " (held)" if row["showcase"].get("held") else ""
-        meta += f" · showcase {row['showcase']['passes']}/{SHOWCASE_CELLS}{held}"
-    reference = f"reference · {row['reference']}"
-    title = f' title="{row["score"]}/5"' if "score" in row else ""
-    figures = [
-        f'<figure class="ref">{zoom(images["ref_link"], images["ref"], f"{name} · {reference}")}'
-        f"<figcaption>{esc(reference)}</figcaption></figure>"
-    ]
-    for shown, (small, full) in zip(row.get("show", []), images["keeps"], strict=True):
-        figures.append(
-            f"<figure>{zoom(full, small, name + ' · ' + shown['caption'])}"
-            f"<figcaption>{esc(shown['caption'])}</figcaption></figure>"
-        )
-    public = ""
-    if row.get("public"):
-        knobs = (document.get("public") or {}).get("knobs") or []
-        dials = ", ".join(
-            f"{esc(knob['label'])} ({knob['range'][0]:g}–{knob['range'][1]:g})" for knob in knobs
-        )
-        public = (
-            f'\n <p class="public">Public ({esc(level_title(row))}): '
-            f"<b>{esc(row['public']['name'])}</b> · palette "
-            f"{esc(row['public']['palette'])} · variant {esc(row['variant'])} · knobs: {dials}</p>"
-        )
-    return (
-        f'<section class="mode" data-id="{esc(name)}">\n'
-        f' <header><h2>{esc(name)}</h2><span class="score"{title}>'
-        f'{stars(row.get("score"))}</span><span class="meta">{esc(meta)}</span>\n'
-        ' <div class="pub" role="group"><button data-v="publish">Publish</button>'
-        '<button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div>'
-        "</header>\n"
-        f' <p class="what">{esc(row.get("what", document["description"]))}</p>\n'
-        f' <div class="row">{"".join(figures)}</div>{swatches(row)}{public}\n'
-        f' <p class="foot">{esc(row.get("note", ""))}{showcase_note(row)}</p>\n'
-        "</section>"
-    )
-
-
-def page(catalog: dict[str, Any], cards: list[str], discarded: list[str], rest: list[str]) -> str:
-    """The whole page."""
-    shown = [row for row in catalog["modes"] if row.get("status") != "discarded"]
-    status = {row["style"]: row["status"] for row in shown if row.get("status")}
-    digest = hashlib.sha256(json.dumps(status, sort_keys=True).encode("utf-8")).hexdigest()[:8]
-    script = SCRIPT.replace("__STATUS__", json.dumps(status)).replace("__HASH__", digest)
-    parts = [
-        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" '
-        'content="width=device-width,initial-scale=1">',
-        f"<title>Custom Modes</title><style>\n{STYLE_SHEET}</style></head><body><main>",
-        f'<h1>Custom modes</h1><p class="sub">{html.escape(INTRO)}</p>',
-        '<div class="bar"><span id="tally"></span><button id="copy">Copy choices</button>'
-        '<span class="sub" style="margin:0">then paste them to Claude</span></div>',
-        '<textarea id="out" readonly></textarea>',
-        *cards,
-        "<h3>Discarded</h3>" + "".join(discarded),
-    ]
-    if rest:
-        items = "".join(f"<li>{html.escape(name)}</li>" for name in rest)
-        parts.append(f"<h3>In the library, not yet catalogued</h3><ul>{items}</ul>")
-    parts.append(
-        f"</main><script>\n{script}</script>{OVERLAY}<script>\n{OVERLAY_SCRIPT}</script>"
-        "</body></html>\n"
-    )
-    return "\n".join(parts)
-
-
-def gallery(folder: Path, catalog: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Rebuild the page in `folder` and its pictures in `folder/img/`.
-
-    A picture is redrawn only when the source it was shrunk from changed (another keep, or
-    the same file redrawn: `img/sources.json`); an `img/` file no row names is
-    removed, since the folder is the page's own.
-    """
-    from fractal_wallpapers import styles
-
-    catalog = catalog or load()
-    img = folder / "img"
-    img.mkdir(parents=True, exist_ok=True)
-    ledger = img / SOURCES_FILE
-    drawn = json.loads(ledger.read_text("utf-8")) if ledger.is_file() else {}
-    wanted: set[str] = set()
-    written = 0
-    cards, discarded = [], []
-    for row in catalog["modes"]:
-        name = row["style"]
-        document = styles.load(name)
-        reference = styles.reference_path(document)
-        ref_small = f"{name}__ref.jpg"
-        written += shrink(reference, img / ref_small, REFERENCE_WIDTH, drawn)
-        wanted.add(ref_small)
-        if row.get("status") == "discarded":
-            esc = html.escape
-            full = link(reference, folder)
-            caption = f"{name} · reference · {row['reference']}"
-            discarded.append(
-                f'<div class="dis">{zoom(full, f"img/{ref_small}", caption)}<div>'
-                f"<b>{esc(name)}</b> (item {esc(row['item'])}) {stars(row.get('score'))}<br>"
-                f"{esc(row.get('note', ''))}</div></div>"
-            )
-            continue
-        pictures = []
-        for index, shown in enumerate(shown_of(row)):
-            source = shown["picture"]
-            if source is None:
-                raise CatalogError(f"{name}: example {index} names no picture to show")
-            small = f"{name}__{index}.jpg"
-            written += shrink(source, img / small, KEEP_WIDTH, drawn)
-            wanted.add(small)
-            pictures.append((f"img/{small}", link(source, folder)))
-        images = {"ref": f"img/{ref_small}", "ref_link": link(reference, folder), "keeps": pictures}
-        cards.append(card(row, document, images))
-    for stale in img.glob("*.jpg"):
-        if stale.name not in wanted:
-            stale.unlink()
-    with ledger.open("w", encoding="utf-8", newline="\n") as handle:
-        kept = {name: drawn[name] for name in sorted(wanted)}
-        handle.write(json.dumps(kept, indent=1, ensure_ascii=False) + "\n")
-    catalogued = {row["style"] for row in catalog["modes"]}
-    rest = [name for name in styles.names() if name not in catalogued]
-    target = folder / "index.html"
-    with target.open("w", encoding="utf-8", newline="\n") as handle:
-        handle.write(page(catalog, cards, discarded, rest))
-    return {
-        "page": target,
-        "modes": len(catalog["modes"]),
-        "shown": len(cards),
-        "discarded": len(discarded),
-        "images": len(wanted),
-        "written": written,
-    }

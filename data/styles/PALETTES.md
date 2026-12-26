@@ -70,9 +70,8 @@ files are gone, refusing a map the grouping's cut placed or another map joined.
 A test or doc naming the mode is repointed; its shown keeps leave the parity run with it.
 `style delete <mode>` (`--dry-run` first) runs this recipe and lists what still names it.
 
-`style gallery` builds one card per mode from the kept pictures (`docs/drive-sync.md`:
-cleared, so it stops until they are redrawn); `style bundle` (the website's
-`custom-modes.json`) carries each published mode's kept entries.
+`style bundle` (the website's `custom-modes.json`) carries each published mode's kept
+entries.
 **Re-drawing a shown keep** under a changed default is a one-row picker
 (`style_keeps.py`'s docstring has the steps).
 

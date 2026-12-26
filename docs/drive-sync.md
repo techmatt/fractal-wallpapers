@@ -6,12 +6,12 @@ for its name; what no record can redraw, or nobody here made, is Matt's to decid
 
 | folder | what it is | who reads it | safe to clear? |
 | --- | --- | --- | --- |
-| `style-refs/` | reference images | every style file's `reference`, `style gallery` | no |
+| `style-refs/` | reference images | every style file's `reference` | no |
 | `final-selection/` | the last selection's records: `renders.jsonl`, `alternates.jsonl` (the unchosen, with recipes), `maps/`, `repalette-targets.json` (target palettes as hex) | `style final-selection` | no: the recipes redraw it |
 | `target-palette-finals/` | each target-palette master's `renders.jsonl` row and `maps/` | `style finals` (a logged pick is skipped), `style ledger` | no, same reason |
 | `final-wallpapers/` | kept wallpaper finals' log; `target-palettes/`, the first masters' records | `style wallpapers` | no, same reason |
 | `wallpapers-custom/` | each round's render logs, a folder per mode | `style wallpapers` | no, same reason |
-| `style-keeps/`, `custom-modes/` | kept tiles' pictures; the page `style gallery` builds from them | `style gallery`, `style levels build` | cleared on 2026-12-13; `style keep` adds only its own picker's pictures |
+| `style-keeps/` | kept tiles' pictures | `style levels build` | cleared on 2026-12-13; `style keep` adds only its own picker's pictures |
 | `votes/` | the website's vote store, `events.jsonl` | `fractal-website`'s `builder/votes.py` | no: votes cannot be redrawn |
 | `preserve/` | durable notes, listed in its `INDEX.md` | both repositories' docs | only on Matt's ruling |
 | `prose/`, `review/` | the article's text and review pages | `fractal-website`'s docs and `builder/prose.py` | no |
@@ -21,8 +21,8 @@ The finals folders hold records without pictures: Matt moved the pictures to the
 collection in December 2026. A record redraws its picture; a missing PNG is not a fault.
 
 **A kept picture under `style-keeps/` is the picker's JPEG**, not a full render, and the
-keep record in `data/styles/<name>.keeps.json` draws it again. `style gallery` copies the
-pictures, so until the cleared ones are redrawn it stops at the first one missing.
+keep record in `data/styles/<name>.keeps.json` draws it again. `style levels build` reads
+the pictures, so until the cleared ones are redrawn it stops, naming the first one missing.
 
 **Exporting JPEGs.** `style wallpapers keep` writes quality 95 at 4:4:4. The final
 selection's one-off export used quality 97, 4:4:4, `optimize`. The engine's PNGs carry no

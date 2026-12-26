@@ -1,4 +1,4 @@
-"""The custom-mode catalog, the published modes' public knobs, and the page built from them."""
+"""The custom-mode catalog and the published modes' public knobs."""
 
 from __future__ import annotations
 
@@ -34,7 +34,6 @@ def test_a_round_one_row_has_neither_score_nor_status():
     others = [other for other in catalog["modes"] if other is not row]
     assert style_catalog.check({**catalog, "modes": [*others, unscored]}) == []
     assert row["reference"] in style_catalog.named_references({"modes": [unscored]})
-    assert style_catalog.stars(None) == "unscored"
     ruled = {**unscored, "status": "discarded"}
     problems = style_catalog.check({**catalog, "modes": [*others, ruled]})
     assert problems == [f"{row['style']}: score None is not 1 to 5"]
@@ -136,7 +135,7 @@ def test_a_record_past_its_knob_s_range_is_caught():
 
 def test_a_catalog_garbled_by_hand_is_refused_not_raised(tmp_path, monkeypatch):
     """The README sends a person into catalog.json to tune an entry's values; a typo
-    there once raised a JSON traceback from the gallery, the bundle and every alias."""
+    there once raised a JSON traceback from the bundle and every alias."""
     garbled = tmp_path / styles.CATALOG_FILE
     garbled.write_text('{"schema": 1, "modes": [', encoding="utf-8")
     with pytest.raises(style_catalog.CatalogError, match="not JSON"):
@@ -330,41 +329,12 @@ def test_knob_arguments_parse_and_refuse_a_bad_pair():
             styles.parse_knobs([bad])
 
 
-def test_the_cli_parses_a_knob_and_the_gallery():
+def test_the_cli_parses_a_knob():
     parser = cli.build_parser()
     args = parser.parse_args(
         ["style", "render", "yas", "--location", "x.json", "--knob", "swirl=0.4"]
     )
     assert args.knob == ["swirl=0.4"]
-    assert parser.parse_args(["style", "gallery", "--out", "x"]).out == "x"
-
-
-def test_the_gallery_starts_each_toggle_from_the_status(tmp_path, monkeypatch):
-    from PIL import Image
-
-    reference = tmp_path / "ref.png"
-    Image.new("RGB", (2000, 1250), (40, 60, 90)).save(reference)
-    monkeypatch.setattr(styles, "reference_path", lambda document: reference)
-    rows = [
-        {**row, "show": []}
-        for row in style_catalog.load()["modes"]
-        if row["style"] in ("yas", "field_lines", "leaf_veins")
-    ]
-    folder = tmp_path / "page"
-    (folder / "img").mkdir(parents=True)
-    (folder / "img" / "stale.jpg").write_bytes(b"")
-    done = style_catalog.gallery(folder, {"schema": 1, "modes": rows})
-    assert (done["shown"], done["discarded"], done["written"]) == (2, 1, 3)
-    page = (folder / "index.html").read_text(encoding="utf-8")
-    assert json.dumps({"yas": "publish", "field_lines": "drop"}) in page
-    assert 'data-id="yas"' in page and "glass-whorl" in page and "Discarded" in page
-    assert 'id="lb"' in page and "Escape" in page and 'target="_blank"' not in page
-    assert page.count('class="zoom"') == 3 and 'data-cap="leaf_veins · reference · ' in page
-    assert not (folder / "img" / "stale.jpg").exists()
-    with Image.open(folder / "img" / "yas__ref.jpg") as small:
-        assert small.width == style_catalog.REFERENCE_WIDTH
-    again = style_catalog.gallery(folder, {"schema": 1, "modes": rows})
-    assert again["written"] == 0
 
 
 def test_a_post_stages_opacity_left_out_reads_as_its_default():

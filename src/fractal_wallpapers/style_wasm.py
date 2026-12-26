@@ -202,7 +202,7 @@ def bundle() -> dict[str, Any]:
         # and the mode's `stack` at its location is close. An example (no `keep`) is a
         # draft's location under the mode's own stack.
         for item in style_catalog.shown_of(row):
-            shown.append({key: value for key, value in item.items() if key != "picture"})
+            shown.append(item)
             maps.setdefault(item["colormap"], colormap_of(item["colormap"]))
         palette = row["public"]["palette"]
         maps.setdefault(palette, colormap_of(palette))

@@ -98,7 +98,7 @@ def style_wasm_command(args: argparse.Namespace) -> int:
     try:
         return wasm_verb(args, style_wasm)
     except style_catalog.CatalogError as refusal:
-        # The catalog out of step with the style files, as `style gallery` prints it.
+        # The catalog out of step with the style files.
         print(refusal)
         return 1
 
@@ -254,23 +254,6 @@ def wasm_verb(args: argparse.Namespace, style_wasm) -> int:
         f"rows in {folder / 'parity.jsonl'}"
     )
     return 0 if same == len(rows) else 1
-
-
-def build_gallery(args: argparse.Namespace) -> int:
-    """Rebuild the custom-modes page from the catalog, the keeps and the references."""
-    from fractal_wallpapers import style_catalog
-
-    out = resolve_output(args.out) if args.out else style_catalog.gallery_folder()
-    try:
-        done = style_catalog.gallery(out)
-    except style_catalog.CatalogError as refusal:
-        print(refusal)
-        return 1
-    print(
-        f"{done['modes']} modes ({done['shown']} shown, {done['discarded']} discarded), "
-        f"{done['images']} images ({done['written']} written) into {done['page']}"
-    )
-    return 0
 
 
 def level_picker(args: argparse.Namespace) -> int:
@@ -1419,7 +1402,6 @@ VERBS = {
     "picker": build_picker,
     "knobs": list_knobs,
     "palettes": show_palettes,
-    "gallery": build_gallery,
     "levels": level_picker,
     "wallpapers": wallpaper_picker,
     "refs": list_references,
@@ -1913,16 +1895,6 @@ def add_commands(subcommands) -> None:
         "--sync",
         action="store_true",
         help="first lay every keep's map into the set (after step 10 writes a new row)",
-    )
-
-    gallery = verbs.add_parser(
-        "gallery",
-        help="rebuild the custom-modes page (index.html and its downscaled images) from "
-        "data/styles/catalog.json, the keeps and the references",
-    )
-    gallery.add_argument(
-        "--out",
-        help="the page's folder (default: fractal-drive-sync/custom-modes/ beside this checkout)",
     )
 
     levels = verbs.add_parser(

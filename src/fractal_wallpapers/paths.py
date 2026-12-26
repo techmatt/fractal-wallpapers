@@ -200,7 +200,7 @@ def source_commit() -> str | None:
 
 
 #: The synced folder beside this checkout that holds what a style round shows and
-#: keeps: reference pictures, kept pictures, the custom-modes page. Never git.
+#: keeps: reference pictures, kept pictures. Never git.
 DRIVE_SYNC_NAME = "fractal-drive-sync"
 
 
